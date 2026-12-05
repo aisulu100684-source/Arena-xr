@@ -81,10 +81,10 @@
       <h2>Онлайн-матч</h2>
       <div class="row2">
         <label>Ваш ник <input id="nick" maxlength="16" placeholder="Игрок"></label>
-        <label>Комната <input id="room" maxlength="24" value="main"></label>
+        <label>Комната <input id="room" maxlength="24" value="Общая"></label>
       </div>
       <label>Карта (для новой комнаты) <select id="online-map"></select></label>
-      <label id="server-row">Сервер <input id="server" placeholder="этот же сайт" autocomplete="off" spellcheck="false"></label>
+      <label id="server-row">Сервер <input id="server" placeholder="общий сервер — оставьте пустым" autocomplete="off" spellcheck="false"></label>
       <div class="rooms-head"><span>Открытые комнаты</span><button id="rooms-refresh" class="small">Обновить</button></div>
       <div id="rooms" class="rooms"><p class="muted">Нет открытых комнат — создайте свою.</p></div>
       <div class="actions">
@@ -96,7 +96,7 @@
         <button class="primary go" data-mode="online" data-vr="0">Войти на ПК</button>
         <button class="vr go" data-mode="online" data-vr="1">Войти в VR</button>
       </div>
-      <p class="muted small-note">Чтобы играть с другом: оба открывают один и тот же адрес сайта и вводят одинаковое название комнаты.</p>
+      <p class="muted small-note" id="p2p-note">Общий сервер работает у всех без настройки: в комнате «Общая» собираются все игроки сайта. Хотите играть только с друзьями — придумайте своё название комнаты и скажите его им.</p>
     </div>
 
     <!-- Арсенал -->

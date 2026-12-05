@@ -8,5 +8,6 @@
 | Персонажи (солдат, противник) с анимациями | Quaternius — «Toon Shooter Game Kit» | CC0 | там же |
 | Движок | three.js | MIT | https://threejs.org |
 | Коллизии | three-mesh-bvh (Garrett Johnson) | MIT | https://github.com/gkjohnson/three-mesh-bvh |
+| Онлайн без сервера (WebRTC + Nostr) | Trystero (Dan Motzenbecker), @noble/secp256k1 (Paul Miller) | MIT | https://github.com/dmotz/trystero |
 
 Скины, коллиматор, лазер, звуки, эффекты и весь код игры написаны специально для этого проекта.

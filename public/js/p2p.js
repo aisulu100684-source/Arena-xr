@@ -1,0 +1,100 @@
+// «Общий сервер» без сервера: игроки соединяются напрямую по WebRTC,
+// а находят друг друга через публичные Nostr-ретрансляторы (библиотека Trystero).
+// Модуль даёт тот же интерфейс, что и комнаты claude.ai (presence/peers/join),
+// поэтому вся логика онлайна в net.js общая.
+import { joinRoom } from '../vendor/trystero/trystero.mjs';
+
+const APP_ID = 'arena-xr-webxr-shooter-v1';
+function roomConfig() {
+  const cfg = { appId: APP_ID, identity: 'none' }; // каждая вкладка — отдельный игрок
+  const c = window.ARENA_CONFIG || {};
+  if (Array.isArray(c.relays) && c.relays.length) cfg.relayConfig = { urls: c.relays, redundancy: Math.min(c.relays.length, 5) };
+  if (Array.isArray(c.turn) && c.turn.length) cfg.turnConfig = c.turn;
+  if (Array.isArray(c.ice)) cfg.rtcConfig = { iceServers: c.ice };
+  return cfg;
+}
+
+class P2PRoom {
+  constructor(name) {
+    this.name = name;
+    this.room = joinRoom(roomConfig(), name);
+    this.state = this.room.makeUserState('p', {}, { maxBytes: 16384 });
+    this.map = new Map(); this.subs = new Set(); this.conn = new Set();
+    this.pending = { joined: [], left: [], updated: [] }; this.snap = null; this.sched = false;
+    this.mine = {}; this.selfId = null; this.closed = false;
+    this.ready = this.room.getSelf().then((s) => { this.selfId = s.userId; this.put(s.userId, this.mine, true); });
+    this.unsubs = [
+      this.state.onChange((value, ctx) => {
+        if (ctx.self || this.closed) return;
+        if (ctx.removed || !value || typeof value !== 'object') this.drop(ctx.userId);
+        else this.put(ctx.userId, value, false);
+      }, { replay: true }),
+      this.room.onUserLeave(({ userId }) => this.drop(userId)),
+    ];
+  }
+  mk(id, presence) {
+    const me = id === this.selfId;
+    return Object.freeze({ peer: id, presence: Object.freeze({ ...presence }), sameTab: me, isMe: me, kind: 'viewer', guest: false, by: null, updatedAt: Date.now() });
+  }
+  put(id, presence, isSelf) {
+    if (!isSelf && id === this.selfId) return;
+    const had = this.map.has(id); const p = this.mk(id, presence);
+    this.map.set(id, p); this.snap = null;
+    (had ? this.pending.updated : this.pending.joined).push(p); this.flush();
+  }
+  drop(id) {
+    const p = this.map.get(id); if (!p || id === this.selfId) return;
+    this.map.delete(id); this.snap = null; this.pending.left.push(p); this.flush();
+  }
+  flush() {
+    if (this.sched) return; this.sched = true;
+    requestAnimationFrame(() => {
+      this.sched = false; if (this.closed) return;
+      const c = { peers: this.peers(), ...this.pending };
+      this.pending = { joined: [], left: [], updated: [] };
+      for (const f of this.subs) { try { f(c); } catch (e) { console.error(e); } }
+    });
+  }
+  peers() { return this.snap || (this.snap = Object.freeze([...this.map.values()])); }
+  async presence(patch) {
+    await this.ready;
+    const next = { ...this.mine };
+    for (const [k, v] of Object.entries(patch)) { if (v === null) delete next[k]; else next[k] = v; }
+    this.mine = next; this.put(this.selfId, next, true);
+    await this.state.set(next);
+  }
+  onPeers(fn) {
+    this.subs.add(fn);
+    queueMicrotask(() => { if (!this.closed && this.subs.has(fn)) fn({ peers: this.peers(), joined: this.peers(), left: [], updated: [] }); });
+    return () => this.subs.delete(fn);
+  }
+  onConnection(fn) { queueMicrotask(() => fn(true)); return () => { }; }
+  connected() { return true; }
+  async leave() {
+    if (this.closed) return; this.closed = true;
+    for (const u of this.unsubs) { try { u(); } catch { } }
+    this.subs.clear();
+    try { await this.room.leave(); } catch { }
+  }
+}
+
+let lobby = null;
+/** Лобби (для списка комнат) и вход в игровую комнату — интерфейс как у комнат claude.ai. */
+export function getP2PApi() {
+  if (!lobby) {
+    const l = new P2PRoom('lobby');
+    const rooms = new Map();
+    lobby = {
+      presence: (p) => l.presence(p),
+      peers: () => l.peers(),
+      onPeers: (f) => l.onPeers(f),
+      async join(name) {
+        let r = rooms.get(name);
+        if (!r || r.closed) { r = new P2PRoom('g.' + name); rooms.set(name, r); }
+        await r.ready;
+        return r;
+      },
+    };
+  }
+  return lobby;
+}

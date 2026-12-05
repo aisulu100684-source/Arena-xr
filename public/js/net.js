@@ -56,6 +56,23 @@ function getRoomApi() {
   if (!roomApi) roomApi = isClaudeSite() ? window.claude.use('room').catch(() => null) : Promise.resolve(null);
   return roomApi;
 }
+let p2pApi;
+function getP2P() {
+  if (!p2pApi) p2pApi = import('./p2p.js').then(m => m.getP2PApi()).catch((e) => { console.error(e); p2pApi = null; return null; });
+  return p2pApi;
+}
+// Какой онлайн использовать: свой сервер (server.js) или общий P2P-сервер.
+let modeCache = null;
+export function resetNetMode() { modeCache = null; }
+export function netMode() {
+  if (isClaudeSite()) return Promise.resolve('claude');
+  if (serverSetting()) return Promise.resolve('ws');
+  if (/(^|\.)github\.io$/.test(location.hostname)) return Promise.resolve('p2p');
+  if (!modeCache) modeCache = fetch('api/rooms', { cache: 'no-store' })
+    .then(r => (r.ok && (r.headers.get('content-type') || '').includes('json') ? 'ws' : 'p2p'))
+    .catch(() => 'p2p');
+  return modeCache;
+}
 // Имя комнаты платформы: латиница, цифры, точка, дефис.
 function roomKey(name) {
   const ascii = name.toLowerCase().replace(/[^a-z0-9_-]+/g, '');
@@ -68,7 +85,11 @@ export class Net {
   on(type, fn) { this.handlers[type] = fn; }
   emit(type, msg) { this.handlers[type]?.(msg); }
 
-  connect(opts) { return isClaudeSite() ? this.connectRoom(opts) : this.connectWS(opts); }
+  async connect(opts) {
+    const mode = await netMode();
+    if (mode === 'ws') return this.connectWS(opts);
+    return this.connectRoom(opts, mode);
+  }
 
   connectWS({ name, room, map, loadout }) {
     return new Promise((resolve, reject) => {
@@ -93,10 +114,10 @@ export class Net {
     });
   }
 
-  async connectRoom({ name, room, map, loadout }) {
-    const api = await getRoomApi();
-    if (!api) throw new Error('Не удалось подключиться: онлайн-комнаты недоступны в этом просмотре.');
-    const t = new RoomTransport(this, api);
+  async connectRoom({ name, room, map, loadout }, mode) {
+    const api = mode === 'p2p' ? await getP2P() : await getRoomApi();
+    if (!api) throw new Error(mode === 'p2p' ? 'Не удалось запустить онлайн: обновите страницу и попробуйте ещё раз.' : 'Не удалось подключиться: онлайн-комнаты недоступны в этом просмотре.');
+    const t = new RoomTransport(this, api, mode === 'p2p' ? 5000 : 1500);
     this.room = t;
     try { return await t.join({ name, room, map, loadout }); }
     catch (e) { t.close(); this.room = null; throw e; }
@@ -121,8 +142,8 @@ export class Net {
 //   sh последние выстрелы [{q,o,e,w,s}], hi попадания [[q, цель, урон, голова, оружие]],
 //   kb последняя смерть {q, by, w, h}.
 class RoomTransport {
-  constructor(net, api) {
-    this.net = net; this.api = api; this.g = null; this.unsubs = [];
+  constructor(net, api, waitMs = 1500) {
+    this.net = net; this.api = api; this.waitMs = waitMs; this.g = null; this.unsubs = [];
     this.known = new Map(); // peer -> {p: последний presence, shotQ, hitQ, kbQ}
     this.me = null; this.dirty = new Set(); this.q = 1; this.dmgIn = new Map();
   }
@@ -130,13 +151,17 @@ class RoomTransport {
   async join({ name, room, map, loadout }) {
     const display = clean(room, 24) || 'main';
     let g;
-    try { g = await this.api.join(roomKey(display)); }
+    try { g = await this.api.join(roomKey(display + '|' + (map === 'arena' ? 'arena' : 'sponza'))); }
     catch (e) { throw new Error(e?.code === 'not_permitted' ? 'Нет доступа к онлайн-комнатам на этой странице.' : 'Не удалось войти в комнату. Попробуйте ещё раз.'); }
     this.g = g;
     // ждём, пока платформа сообщит, кто уже в комнате
     await new Promise((res) => {
-      let t = setTimeout(res, 1500);
-      const u = g.onPeers(() => { clearTimeout(t); t = setTimeout(res, 700); });
+      const start = Date.now();
+      let t = setTimeout(res, this.waitMs);
+      const u = g.onPeers((c) => {
+        if (!c.peers.some(p => !p.sameTab && typeof p.presence?.n === 'string')) return;
+        clearTimeout(t); t = setTimeout(res, Math.min(700, Math.max(0, this.waitMs - (Date.now() - start))));
+      });
       this.unsubs.push(u);
     });
     const others = g.peers().filter(p => !p.sameTab && p.presence && typeof p.presence.n === 'string');
@@ -320,8 +345,9 @@ class RoomTransport {
 
 /** Список открытых комнат: с сервера или из общего лобби claude.ai. null — онлайн недоступен. */
 export async function fetchRooms() {
-  if (isClaudeSite()) {
-    const api = await getRoomApi();
+  const mode = await netMode();
+  if (mode !== 'ws') {
+    const api = mode === 'p2p' ? await getP2P() : await getRoomApi();
     if (!api) return null;
     const rooms = new Map();
     for (const p of api.peers()) {

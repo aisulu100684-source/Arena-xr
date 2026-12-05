@@ -3,7 +3,7 @@ import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GA
 import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, weaponStats } from './weapons.js';
 import { SKINS } from './skins.js';
 import { MAPS } from './world.js';
-import { fetchRooms, isClaudeSite, serverSetting, setServerSetting } from './net.js';
+import { fetchRooms, isClaudeSite, serverSetting, setServerSetting, resetNetMode } from './net.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,12 +16,15 @@ export function toast(text, ms = 2600) {
 export function initUI(app) {
   // ---------- вкладки ----------
   const tabs = [...document.querySelectorAll('#tabs button')];
+  let roomsTimer = 0;
   function openTab(name) {
     tabs.forEach(b => b.classList.toggle('on', b.dataset.tab === name));
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('hidden', t.id !== 'tab-' + name));
     $('menu').classList.toggle('arsenal', name === 'arsenal');
     app.state.tab = name;
     if (name === 'online') refreshRooms();
+    clearInterval(roomsTimer);
+    if (name === 'online') roomsTimer = setInterval(() => { if (!app.state.running && !$('menu').classList.contains('hidden')) refreshRooms(); }, 3000);
     if (name === 'arsenal') renderArsenal();
   }
   tabs.forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
@@ -52,7 +55,7 @@ export function initUI(app) {
   // ---------- онлайн ----------
   if (isClaudeSite()) { $('online-note').classList.remove('hidden'); $('server-row').classList.add('hidden'); }
   $('server').value = serverSetting();
-  $('server').addEventListener('change', () => { setServerSetting($('server').value); refreshRooms(); });
+  $('server').addEventListener('change', () => { setServerSetting($('server').value); resetNetMode(); refreshRooms(); });
   $('nick').value = settings.name || '';
   $('nick').addEventListener('change', () => { settings.name = $('nick').value.trim().slice(0, 16); saveSettings('name'); });
   async function refreshRooms() {
@@ -60,10 +63,10 @@ export function initUI(app) {
     const el = $('rooms');
     if (list === null) { el.innerHTML = isClaudeSite() ? '<p class="muted">Онлайн-комнаты недоступны в этом просмотре — см. подсказку ниже.</p>' : '<p class="muted">Сервер не найден. Укажите адрес игрового сервера в поле «Сервер» (или запустите игру через npm start).</p>'; return; }
     if (!list.length) { el.innerHTML = '<p class="muted">Нет открытых комнат — создайте свою.</p>'; return; }
-    el.innerHTML = list.map(r => `<div class="room" data-room="${esc(r.name)}"><span>${esc(r.name)}</span><span class="muted">${esc(MAPS[r.map]?.name || r.map)} · ${r.players}/16</span></div>`).join('');
+    el.innerHTML = list.map(r => `<div class="room" data-room="${esc(r.name)}" data-map="${r.map === 'arena' ? 'arena' : 'sponza'}"><span>${esc(r.name)}</span><span class="muted">${esc(MAPS[r.map]?.name || r.map)} · ${r.players}/16</span></div>`).join('');
   }
   $('rooms-refresh').addEventListener('click', refreshRooms);
-  $('rooms').addEventListener('click', (e) => { const r = e.target.closest('.room'); if (r) $('room').value = r.dataset.room; });
+  $('rooms').addEventListener('click', (e) => { const r = e.target.closest('.room'); if (!r) return; $('room').value = r.dataset.room; if (r.dataset.map) $('online-map').value = r.dataset.map; });
   $('btn-connect').addEventListener('click', async () => {
     settings.name = $('nick').value.trim().slice(0, 16); saveSettings('name');
     $('btn-connect').disabled = true; $('net-status').textContent = 'Подключение…'; $('online-go').classList.add('hidden');
