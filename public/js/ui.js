@@ -3,7 +3,7 @@ import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GA
 import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, weaponStats } from './weapons.js';
 import { SKINS } from './skins.js';
 import { MAPS } from './world.js';
-import { fetchRooms, isClaudeSite, serverSetting, setServerSetting, resetNetMode } from './net.js';
+import { fetchRooms, isClaudeSite, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,6 +61,10 @@ export function initUI(app) {
   async function refreshRooms() {
     const list = await fetchRooms();
     const el = $('rooms');
+    const ns = netStatus();
+    if (ns) $('p2p-status').textContent = ns.total === 0 ? 'Общий сервер: подключение…'
+      : ns.open === 0 ? 'Общий сервер: нет связи с сетью поиска игроков. Проверьте интернет или попробуйте другую сеть (например, раздачу с телефона).'
+      : `Общий сервер: связь есть (${ns.open} из ${ns.total} узлов). Сейчас на сайте ещё игроков: ${Math.max(0, ns.peers)}.`;
     if (list === null) { el.innerHTML = isClaudeSite() ? '<p class="muted">Онлайн-комнаты недоступны в этом просмотре — см. подсказку ниже.</p>' : '<p class="muted">Сервер не найден. Укажите адрес игрового сервера в поле «Сервер» (или запустите игру через npm start).</p>'; return; }
     if (!list.length) { el.innerHTML = '<p class="muted">Нет открытых комнат — создайте свою.</p>'; return; }
     el.innerHTML = list.map(r => `<div class="room" data-room="${esc(r.name)}" data-map="${r.map === 'arena' ? 'arena' : 'sponza'}"><span>${esc(r.name)}</span><span class="muted">${esc(MAPS[r.map]?.name || r.map)} · ${r.players}/16</span></div>`).join('');

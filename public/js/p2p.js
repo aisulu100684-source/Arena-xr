@@ -2,13 +2,15 @@
 // а находят друг друга через публичные Nostr-ретрансляторы (библиотека Trystero).
 // Модуль даёт тот же интерфейс, что и комнаты claude.ai (presence/peers/join),
 // поэтому вся логика онлайна в net.js общая.
-import { joinRoom } from '../vendor/trystero/trystero.mjs';
+import { joinRoom, getRelaySockets } from '../vendor/trystero/trystero.mjs';
 
 const APP_ID = 'arena-xr-webxr-shooter-v1';
+const RELAYS = 10;
 function roomConfig() {
-  const cfg = { appId: APP_ID, identity: 'none' }; // каждая вкладка — отдельный игрок
+  // каждая вкладка — отдельный игрок; 10 ретрансляторов, чтобы поиск работал, даже если часть из них недоступна
+  const cfg = { appId: APP_ID, identity: 'none', relayConfig: { redundancy: RELAYS, warnOnRelayFailure: false } };
   const c = window.ARENA_CONFIG || {};
-  if (Array.isArray(c.relays) && c.relays.length) cfg.relayConfig = { urls: c.relays, redundancy: Math.min(c.relays.length, 5) };
+  if (Array.isArray(c.relays) && c.relays.length) cfg.relayConfig = { urls: c.relays, redundancy: c.relays.length };
   if (Array.isArray(c.turn) && c.turn.length) cfg.turnConfig = c.turn;
   if (Array.isArray(c.ice)) cfg.rtcConfig = { iceServers: c.ice };
   return cfg;
@@ -48,12 +50,12 @@ class P2PRoom {
   }
   flush() {
     if (this.sched) return; this.sched = true;
-    requestAnimationFrame(() => {
+    setTimeout(() => { // не requestAnimationFrame: в VR он у окна не вызывается
       this.sched = false; if (this.closed) return;
       const c = { peers: this.peers(), ...this.pending };
       this.pending = { joined: [], left: [], updated: [] };
       for (const f of this.subs) { try { f(c); } catch (e) { console.error(e); } }
-    });
+    }, 16);
   }
   peers() { return this.snap || (this.snap = Object.freeze([...this.map.values()])); }
   async presence(patch) {
@@ -76,6 +78,13 @@ class P2PRoom {
     this.subs.clear();
     try { await this.room.leave(); } catch { }
   }
+}
+
+/** Состояние связи: сколько ретрансляторов подключено и сколько игроков видно в лобби. */
+export function p2pStatus() {
+  let open = 0, total = 0;
+  try { for (const ws of Object.values(getRelaySockets())) { total++; if (ws.readyState === 1) open++; } } catch { }
+  return { open, total, peers: lobby ? lobby.peers().length - 1 : 0 };
 }
 
 let lobby = null;
