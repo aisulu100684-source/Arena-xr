@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 THREE=$(node -p "require('./node_modules/three/package.json').version")
 BVH=$(node -p "require('./node_modules/three-mesh-bvh/package.json').version")
 rm -rf site && mkdir -p site
-cp -r public/index.html public/style.css public/js public/assets site/
+cp -r public/index.html public/style.css public/config.js public/js public/assets site/
 python3 - "$THREE" "$BVH" <<'PY'
 import sys, re
 three, bvh = sys.argv[1], sys.argv[2]
