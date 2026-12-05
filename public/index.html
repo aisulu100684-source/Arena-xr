@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Arena XR — шутер для Meta Quest 3 и ПК</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.min.js",
+    "three/addons/": "./vendor/three/addons/",
+    "three-mesh-bvh": "./vendor/three-mesh-bvh/index.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- ===== HUD (ПК) ===== -->
+<div id="hud" class="hidden">
+  <div id="crosshair"><i></i><i></i><i></i><i></i></div>
+  <div id="hitmarker"></div>
+  <div id="vignette"></div>
+  <div id="killfeed"></div>
+  <div id="center-msg"></div>
+  <div id="hud-bottom">
+    <div id="hp-box"><span id="hp-num">100</span><div id="hp-bar"><div id="hp-fill"></div></div></div>
+    <div id="ammo-box"><div id="weapon-name">—</div><div><span id="ammo-num">0</span><span id="ammo-max">/0</span></div><div id="att-line"></div></div>
+  </div>
+  <div id="score-top"><span id="kd">0 / 0</span><span id="ping"></span><span id="fps"></span></div>
+  <div id="weapon-bar"></div>
+  <div id="scoreboard" class="hidden"><h3>Счёт</h3><table><thead><tr><th>Игрок</th><th>Убийства</th><th>Смерти</th></tr></thead><tbody id="sb-body"></tbody></table></div>
+  <div id="click-to-play" class="hidden">Нажмите, чтобы играть</div>
+</div>
+
+<!-- ===== МЕНЮ ===== -->
+<div id="menu">
+  <aside id="side">
+    <div class="logo"><b>ARENA</b><span>XR</span></div>
+    <p class="tag">Шутер для Meta Quest 3 и ПК</p>
+    <nav id="tabs">
+      <button data-tab="play" class="on">Играть с ботами</button>
+      <button data-tab="online">Онлайн</button>
+      <button data-tab="arsenal">Арсенал</button>
+      <button data-tab="settings">Настройки</button>
+      <button data-tab="help">Управление</button>
+    </nav>
+    <div id="pause-box" class="hidden">
+      <button id="btn-resume" class="primary">Продолжить</button>
+      <button id="btn-resume-vr" class="vr hidden">Вернуться в VR</button>
+      <button id="btn-leave">Выйти из матча</button>
+    </div>
+    <div id="load"><div id="load-bar"><i></i></div><span id="load-txt">Загрузка…</span></div>
+    <div id="xr-status"></div>
+  </aside>
+
+  <section id="panel">
+    <!-- Играть с ботами -->
+    <div class="tab" id="tab-play">
+      <h2>Тренировка с ботами</h2>
+      <label>Карта
+        <select id="bots-map"></select>
+      </label>
+      <div id="map-cards" class="cards"></div>
+      <div class="row2">
+        <label>Количество ботов <output id="bots-n-out">5</output><input type="range" id="bots-n" min="1" max="10" value="5"></label>
+        <label>Сложность
+          <select id="bots-diff"><option value="0">Новичок</option><option value="1" selected>Боец</option><option value="2">Ветеран</option><option value="3">Элита</option></select>
+        </label>
+      </div>
+      <div class="actions">
+        <button class="primary go" data-mode="bots" data-vr="0">Играть на ПК</button>
+        <button class="vr go" data-mode="bots" data-vr="1">Играть в VR</button>
+      </div>
+    </div>
+
+    <!-- Онлайн -->
+    <div class="tab hidden" id="tab-online">
+      <h2>Онлайн-матч</h2>
+      <div class="row2">
+        <label>Ваш ник <input id="nick" maxlength="16" placeholder="Игрок"></label>
+        <label>Комната <input id="room" maxlength="24" value="main"></label>
+      </div>
+      <label>Карта (для новой комнаты) <select id="online-map"></select></label>
+      <label id="server-row">Сервер <input id="server" placeholder="этот же сайт" autocomplete="off" spellcheck="false"></label>
+      <div class="rooms-head"><span>Открытые комнаты</span><button id="rooms-refresh" class="small">Обновить</button></div>
+      <div id="rooms" class="rooms"><p class="muted">Нет открытых комнат — создайте свою.</p></div>
+      <div class="actions">
+        <button id="btn-connect" class="primary">Подключиться</button>
+      </div>
+      <p id="net-status" class="muted"></p>
+      <p id="online-note" class="muted small-note hidden">Сайт на claude.ai: играть вместе могут те, кто вошёл в claude.ai и кого владелец пригласил к этой странице (кнопка «Поделиться»). Введите одинаковое название комнаты — и вы в одном матче. По публичной ссылке доступна игра с ботами.</p>
+      <div class="actions hidden" id="online-go">
+        <button class="primary go" data-mode="online" data-vr="0">Войти на ПК</button>
+        <button class="vr go" data-mode="online" data-vr="1">Войти в VR</button>
+      </div>
+      <p class="muted small-note">Чтобы играть с другом: оба открывают один и тот же адрес сайта и вводят одинаковое название комнаты.</p>
+    </div>
+
+    <!-- Арсенал -->
+    <div class="tab hidden" id="tab-arsenal">
+      <h2>Арсенал</h2>
+      <div id="weapon-tabs" class="chips"></div>
+      <div id="stats"></div>
+      <div id="slots"></div>
+      <h3>Скин</h3>
+      <div id="skins" class="skins"></div>
+      <p class="muted small-note">Вращайте оружие мышью или пальцем. Всё сохраняется автоматически и видно другим игрокам.</p>
+    </div>
+
+    <!-- Настройки -->
+    <div class="tab hidden" id="tab-settings">
+      <h2>Настройки графики</h2>
+      <div class="chips" id="presets">
+        <button data-p="low">Низкие</button><button data-p="medium">Средние</button><button data-p="high">Высокие</button><button data-p="ultra">Ультра</button>
+      </div>
+      <p class="muted" id="preset-hint"></p>
+      <div id="settings-list"></div>
+      <h2>Игра</h2>
+      <div id="settings-game"></div>
+      <div class="actions"><button id="btn-reset-settings" class="small">Сбросить настройки</button></div>
+    </div>
+
+    <!-- Управление -->
+    <div class="tab hidden" id="tab-help">
+      <h2>Управление</h2>
+      <div class="help-grid">
+        <div>
+          <h3>ПК (клавиатура и мышь)</h3>
+          <ul class="keys">
+            <li><kbd>W A S D</kbd> движение</li>
+            <li><kbd>Мышь</kbd> обзор, <kbd>ЛКМ</kbd> огонь</li>
+            <li><kbd>ПКМ</kbd> прицеливание (оптика работает по-настоящему)</li>
+            <li><kbd>Shift</kbd> бег, <kbd>Ctrl</kbd>/<kbd>C</kbd> присесть, <kbd>Пробел</kbd> прыжок</li>
+            <li><kbd>R</kbd> перезарядка, <kbd>F</kbd> фонарь/лазер</li>
+            <li><kbd>1</kbd>–<kbd>6</kbd> или колесо — смена оружия</li>
+            <li><kbd>Tab</kbd> счёт, <kbd>Esc</kbd> пауза</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Meta Quest 3</h3>
+          <ul class="keys">
+            <li><kbd>Левый стик</kbd> движение, нажатие — бег</li>
+            <li><kbd>Правый стик</kbd> поворот, вниз — присесть</li>
+            <li><kbd>Правый курок</kbd> огонь</li>
+            <li><kbd>Левый хват</kbd> у цевья — держать двумя руками</li>
+            <li><kbd>A</kbd> перезарядка, <kbd>B</kbd> следующее оружие</li>
+            <li><kbd>X</kbd> прыжок, <kbd>Y</kbd> фонарь/лазер</li>
+            <li>Смотрите в оптику — в линзе настоящее увеличенное изображение</li>
+          </ul>
+        </div>
+      </div>
+      <h3>Об игре</h3>
+      <p class="muted">Карты: Crytek Sponza (Frank Meinl, Crytek), тренировочная арена из примеров three.js. Оружие и обвесы: Quaternius «50 Low Poly Guns» (CC0). Персонажи: Quaternius «Toon Shooter Game Kit» (CC0). Лицензии: Sponza — CRYENGINE Limited License (glTF-версия Khronos Group), арена и three.js — MIT, модели Quaternius — CC0, three-mesh-bvh — MIT.</p>
+    </div>
+  </section>
+</div>
+
+<div id="toast"></div>
+<script src="config.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

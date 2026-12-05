@@ -1,0 +1,10 @@
+# Бесплатный хостинг на Render.com: HTTPS и WebSocket работают из коробки,
+# поэтому игра откроется и в Chrome на Windows, и в браузере Meta Quest 3 (включая VR).
+services:
+  - type: web
+    name: arena-xr
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/rooms

@@ -1,0 +1,29 @@
+{
+  "name": "arena-xr",
+  "version": "1.0.0",
+  "description": "Arena XR — онлайн-шутер для Meta Quest 3 (WebXR) и ПК в браузере",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "start:https": "node server.js --https",
+    "build:maps": "bash scripts/build-maps.sh"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "selfsigned": "^5.5.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
+    "three": "^0.170.0",
+    "three-mesh-bvh": "^0.8.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

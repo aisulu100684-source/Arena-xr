@@ -1,0 +1,174 @@
+// Боты для одиночной игры: ходят по карте, ищут врагов в прямой видимости и стреляют.
+import * as THREE from 'three';
+import { Avatar } from './avatar.js';
+import { WEAPONS, weaponStats } from './weapons.js';
+import { SKINS } from './skins.js';
+
+const NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
+const DIFF = [
+  { react: 0.9, err: 0.075, fire: 0.55, view: 40, head: 0.05, speed: 0.8 },
+  { react: 0.6, err: 0.045, fire: 0.75, view: 55, head: 0.12, speed: 0.92 },
+  { react: 0.4, err: 0.028, fire: 0.9, view: 70, head: 0.2, speed: 1.0 },
+  { react: 0.25, err: 0.017, fire: 1.0, view: 90, head: 0.3, speed: 1.08 },
+];
+const BOT_WEAPONS = ['ak', 'm4', 'smg', 'shotgun', 'pistol', 'ak', 'm4', 'sniper'];
+const _push = new THREE.Vector3(), _d = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _dir = new THREE.Vector3();
+
+export class Bot {
+  constructor(game, idx, diff) {
+    this.game = game; this.world = game.world;
+    this.id = 'bot' + idx; this.name = NAMES[idx % NAMES.length]; this.isBot = true;
+    this.d = DIFF[diff] || DIFF[1];
+    this.avatar = new Avatar(game.scene, { name: this.name, bot: true, envMap: game.envMap });
+    this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
+    this.yaw = 0; this.pitch = 0; this.hp = 100; this.alive = false; this.kills = 0; this.deaths = 0;
+    this.respawnT = 0.5 + idx * 0.3; this.onGround = false; this.radius = 0.32; this.height = 1.75;
+    this.pickWeapon();
+  }
+
+  pickWeapon() {
+    this.weaponId = BOT_WEAPONS[(Math.random() * BOT_WEAPONS.length) | 0];
+    const w = WEAPONS[this.weaponId];
+    const pick = (arr) => arr[(Math.random() * arr.length) | 0];
+    this.cfg = { optic: pick(w.slots.optic), muzzle: pick(w.slots.muzzle), under: pick(w.slots.under), side: 'none', skin: pick(SKINS).id };
+    this.stats = weaponStats(this.weaponId, this.cfg);
+    this.ammo = this.stats.mag; this.reloadT = 0; this.nextShot = 0;
+    this.avatar.setWeapon(this.weaponId, this.cfg);
+  }
+
+  spawn() {
+    const avoid = this.game.allEntities().filter(e => e !== this && e.alive).map(e => e.pos);
+    this.pos.copy(this.world.randomSpawn(avoid)); this.vel.set(0, 0, 0);
+    this.hp = 100; this.alive = true; this.target = null; this.seenT = 0; this.waypoint = null;
+    this.yaw = Math.random() * Math.PI * 2; this.spawnT = performance.now();
+    this.pickWeapon(); this.avatar.respawn();
+  }
+
+  takeDamage(dmg, attacker, head) {
+    if (!this.alive) return false;
+    if (performance.now() - this.spawnT < 1200) return false;
+    this.hp -= dmg; this.avatar.hitReact();
+    if (attacker && attacker !== this) { this.target = attacker; this.seenT = Math.max(this.seenT, this.d.react * 0.6); }
+    if (this.hp <= 0) {
+      this.alive = false; this.deaths++; this.respawnT = 3.5; this.avatar.die();
+      return true;
+    }
+    return false;
+  }
+
+  findTarget() {
+    let best = null, bestD = this.d.view;
+    this.eye(_a);
+    for (const e of this.game.allEntities()) {
+      if (e === this || !e.alive) continue;
+      const dist = e.pos.distanceTo(this.pos);
+      if (dist > bestD) continue;
+      // поле зрения 200° (сзади видят только вблизи)
+      _d.subVectors(e.pos, this.pos); _d.y = 0; _d.normalize();
+      const fwd = Math.cos(this.yaw) * -_d.z - Math.sin(this.yaw) * _d.x;
+      if (fwd < -0.2 && dist > 6) continue;
+      e.chest(_b);
+      if (!this.world.visible(_a, _b)) continue;
+      best = e; bestD = dist;
+    }
+    return best;
+  }
+
+  eye(out) { return out.set(this.pos.x, this.pos.y + 1.55, this.pos.z); }
+  chest(out) { return out.set(this.pos.x, this.pos.y + 1.15, this.pos.z); }
+
+  update(dt, now) {
+    if (!this.alive) {
+      this.respawnT -= dt;
+      if (this.respawnT <= 0) this.spawn();
+      this.avatar.update(dt, { pos: this.pos, yaw: this.yaw, pitch: 0, moving: 0 });
+      return;
+    }
+    // восприятие (не каждый кадр)
+    this.thinkT = (this.thinkT || 0) - dt;
+    if (this.thinkT <= 0) {
+      this.thinkT = 0.15 + Math.random() * 0.1;
+      const t = this.findTarget();
+      if (t !== this.target) { this.target = t; this.seenT = 0; }
+      if (t) this.lastSeen = t.pos.clone();
+    }
+    let wishX = 0, wishZ = 0, shooting = false;
+    const sp = 3.6 * this.d.speed * this.stats.mobility;
+    if (this.target && this.target.alive) {
+      this.seenT += dt;
+      this.target.chest(_b); this.eye(_a);
+      if (Math.random() < this.d.head) _b.y += 0.45;
+      _dir.subVectors(_b, _a);
+      const dist = _dir.length();
+      const wantYaw = Math.atan2(-_dir.x, -_dir.z), wantPitch = Math.asin(THREE.MathUtils.clamp(_dir.y / dist, -1, 1));
+      this.yaw = lerpAngle(this.yaw, wantYaw, 1 - Math.exp(-8 * dt));
+      this.pitch += (wantPitch - this.pitch) * (1 - Math.exp(-8 * dt));
+      // стрейф
+      this.strafeT = (this.strafeT || 0) - dt;
+      if (this.strafeT <= 0) { this.strafeT = 0.6 + Math.random() * 1.2; this.strafe = Math.random() < 0.5 ? -1 : 1; if (Math.random() < 0.3) this.strafe = 0; }
+      const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
+      const approach = dist > this.stats.range * 0.9 ? 1 : dist < 5 ? -0.5 : 0;
+      wishX = (rx * this.strafe * 0.7 - Math.sin(this.yaw) * approach) * sp;
+      wishZ = (rz * this.strafe * 0.7 - Math.cos(this.yaw) * approach) * sp;
+      // стрельба
+      if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) this.ammo = this.stats.mag; }
+      else if (this.seenT > this.d.react && now >= this.nextShot) {
+        if (this.ammo <= 0) { this.reloadT = WEAPONS[this.weaponId].reload * 1.2; }
+        else {
+          shooting = true; this.ammo--;
+          const interval = 60 / this.stats.rpm / this.d.fire;
+          const burst = WEAPONS[this.weaponId].auto ? 1 : 1.6;
+          this.nextShot = now + interval * burst + (WEAPONS[this.weaponId].auto && Math.random() < 0.12 ? 0.35 : 0);
+          const err = this.d.err * (1 + Math.min(dist, 40) / 40) * (this.target.moving > 0.3 ? 1.4 : 1);
+          this.game.botFire(this, _a, _dir.normalize(), err);
+        }
+      }
+    } else {
+      // патрулирование
+      if (!this.waypoint || this.pos.distanceTo(this.waypoint) < 1.2 || this.stuckT > 1.6) {
+        this.waypoint = this.lastSeen && Math.random() < 0.6 ? this.lastSeen : this.world.spawns[(Math.random() * this.world.spawns.length) | 0].clone();
+        this.lastSeen = null; this.stuckT = 0;
+      }
+      _d.subVectors(this.waypoint, this.pos); _d.y = 0;
+      const l = _d.length();
+      if (l > 0.01) {
+        _d.divideScalar(l);
+        const wantYaw = Math.atan2(-_d.x, -_d.z);
+        this.yaw = lerpAngle(this.yaw, wantYaw, 1 - Math.exp(-5 * dt));
+        wishX = -Math.sin(this.yaw) * sp; wishZ = -Math.cos(this.yaw) * sp;
+      }
+      this.pitch *= 0.9;
+      if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) this.ammo = this.stats.mag; }
+      else if (this.ammo < this.stats.mag * 0.5) this.reloadT = WEAPONS[this.weaponId].reload;
+    }
+    // физика
+    const k = 1 - Math.exp(-(this.onGround ? 10 : 2) * dt);
+    this.vel.x += (wishX - this.vel.x) * k; this.vel.z += (wishZ - this.vel.z) * k; this.vel.y -= 22 * dt;
+    const before = this.pos.clone();
+    _d.copy(this.vel).multiplyScalar(dt);
+    const steps = Math.max(1, Math.ceil(_d.length() / 0.14)); _d.divideScalar(steps);
+    this.onGround = false;
+    for (let i = 0; i < steps; i++) {
+      this.pos.add(_d);
+      if (this.world.collideCapsule(this.pos, this.radius, this.height, _push)) this.onGround = true;
+      if (_push.lengthSq() > 1e-10) { _push.normalize(); const v = this.vel.dot(_push); if (v < 0) this.vel.addScaledVector(_push, -v); }
+    }
+    // застревание — прыжок и новая цель
+    const moved = Math.hypot(this.pos.x - before.x, this.pos.z - before.z) / Math.max(dt, 1e-3);
+    if (Math.hypot(wishX, wishZ) > 1 && moved < 0.4) { this.stuckT = (this.stuckT || 0) + dt; if (this.onGround && this.stuckT > 0.5) this.vel.y = 6.5; }
+    else this.stuckT = Math.max(0, (this.stuckT || 0) - dt);
+    if (this.pos.y < this.world.killY) { this.hp = 0; this.alive = false; this.deaths++; this.respawnT = 2; this.avatar.die(); }
+    this.moving = Math.hypot(this.vel.x, this.vel.z) / 6.5;
+    this.avatar.update(dt, { pos: this.pos, yaw: this.yaw, pitch: this.pitch, moving: this.moving * 1.5, shooting: shooting || (this.target && this.seenT > this.d.react) });
+  }
+
+  hitTest(o, d, max) { return this.avatar.hitTest(o, d, max); }
+  muzzle(out) { return this.avatar.muzzlePos(out); }
+  dispose() { this.avatar.dispose(); }
+}
+
+function lerpAngle(a, b, t) {
+  let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}

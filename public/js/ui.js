@@ -1,0 +1,165 @@
+// Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, PRESETS } from './settings.js';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, weaponStats } from './weapons.js';
+import { SKINS } from './skins.js';
+import { MAPS } from './world.js';
+import { fetchRooms, isClaudeSite, serverSetting, setServerSetting } from './net.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export function toast(text, ms = 2600) {
+  const t = $('toast'); t.textContent = text; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+export function initUI(app) {
+  // ---------- вкладки ----------
+  const tabs = [...document.querySelectorAll('#tabs button')];
+  function openTab(name) {
+    tabs.forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('hidden', t.id !== 'tab-' + name));
+    $('menu').classList.toggle('arsenal', name === 'arsenal');
+    app.state.tab = name;
+    if (name === 'online') refreshRooms();
+    if (name === 'arsenal') renderArsenal();
+  }
+  tabs.forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
+  app.openTab = openTab;
+
+  // ---------- карты ----------
+  const mapOpts = Object.entries(MAPS).map(([id, m]) => `<option value="${id}">${esc(m.name)}</option>`).join('');
+  $('bots-map').innerHTML = mapOpts; $('online-map').innerHTML = mapOpts;
+  const savedMap = settings.lastMap && MAPS[settings.lastMap] ? settings.lastMap : 'sponza';
+  $('bots-map').value = savedMap; $('online-map').value = savedMap;
+  function renderMapCards() {
+    $('map-cards').innerHTML = Object.entries(MAPS).map(([id, m]) =>
+      `<div class="card ${$('bots-map').value === id ? 'on' : ''}" data-map="${id}" tabindex="0"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></div>`).join('');
+  }
+  renderMapCards();
+  $('map-cards').addEventListener('click', (e) => {
+    const c = e.target.closest('.card'); if (!c) return;
+    $('bots-map').value = c.dataset.map; $('bots-map').dispatchEvent(new Event('change'));
+  });
+  $('bots-map').addEventListener('change', () => { renderMapCards(); settings.lastMap = $('bots-map').value; saveSettings('lastMap'); app.selectMap($('bots-map').value); });
+  $('bots-n').value = settings.bots ?? 5; $('bots-n-out').textContent = $('bots-n').value;
+  $('bots-diff').value = settings.botDiff ?? 1;
+  $('bots-n').addEventListener('input', () => { $('bots-n-out').textContent = $('bots-n').value; settings.bots = +$('bots-n').value; saveSettings('bots'); });
+  $('bots-diff').addEventListener('change', () => { settings.botDiff = +$('bots-diff').value; saveSettings('botDiff'); });
+
+  document.querySelectorAll('.go').forEach(b => b.addEventListener('click', () => app.startGame(b.dataset.mode, b.dataset.vr === '1')));
+
+  // ---------- онлайн ----------
+  if (isClaudeSite()) { $('online-note').classList.remove('hidden'); $('server-row').classList.add('hidden'); }
+  $('server').value = serverSetting();
+  $('server').addEventListener('change', () => { setServerSetting($('server').value); refreshRooms(); });
+  $('nick').value = settings.name || '';
+  $('nick').addEventListener('change', () => { settings.name = $('nick').value.trim().slice(0, 16); saveSettings('name'); });
+  async function refreshRooms() {
+    const list = await fetchRooms();
+    const el = $('rooms');
+    if (list === null) { el.innerHTML = isClaudeSite() ? '<p class="muted">Онлайн-комнаты недоступны в этом просмотре — см. подсказку ниже.</p>' : '<p class="muted">Сервер не найден. Укажите адрес игрового сервера в поле «Сервер» (или запустите игру через npm start).</p>'; return; }
+    if (!list.length) { el.innerHTML = '<p class="muted">Нет открытых комнат — создайте свою.</p>'; return; }
+    el.innerHTML = list.map(r => `<div class="room" data-room="${esc(r.name)}"><span>${esc(r.name)}</span><span class="muted">${esc(MAPS[r.map]?.name || r.map)} · ${r.players}/16</span></div>`).join('');
+  }
+  $('rooms-refresh').addEventListener('click', refreshRooms);
+  $('rooms').addEventListener('click', (e) => { const r = e.target.closest('.room'); if (r) $('room').value = r.dataset.room; });
+  $('btn-connect').addEventListener('click', async () => {
+    settings.name = $('nick').value.trim().slice(0, 16); saveSettings('name');
+    $('btn-connect').disabled = true; $('net-status').textContent = 'Подключение…'; $('online-go').classList.add('hidden');
+    try {
+      const info = await app.connectOnline({ name: settings.name || 'Игрок', room: $('room').value.trim() || 'main', map: $('online-map').value });
+      $('net-status').textContent = `Комната «${info.room}», карта: ${MAPS[info.map]?.name}. Игроков в комнате: ${info.players.length + 1}.`;
+      $('online-go').classList.remove('hidden');
+    } catch (err) {
+      $('net-status').textContent = err.message || String(err);
+    }
+    $('btn-connect').disabled = false;
+  });
+
+  // ---------- пауза ----------
+  $('btn-resume').addEventListener('click', () => app.resume(false));
+  $('btn-resume-vr').addEventListener('click', () => app.resume(true));
+  $('btn-leave').addEventListener('click', () => app.leave());
+
+  // ---------- арсенал ----------
+  let current = app.state.arsenalWeapon || 'ak';
+  function renderArsenal() {
+    const lo = app.getLoadout();
+    $('weapon-tabs').innerHTML = WEAPON_ORDER.map(w => `<button data-w="${w}" class="${w === current ? 'on' : ''}">${esc(WEAPONS[w].cls)}</button>`).join('');
+    const cfg = lo[current], w = WEAPONS[current];
+    const st = weaponStats(current, cfg);
+    const bars = [
+      ['Урон', st.dmg * st.pellets / 130, Math.round(st.dmg) + (st.pellets > 1 ? '×' + st.pellets : '')],
+      ['Скорострельность', st.rpm / 900, st.rpm],
+      ['Контроль отдачи', 1 - st.recoil / 5, Math.round((1 - st.recoil / 5) * 100)],
+      ['Точность', 1 - Math.min(1, st.spreadHip / 0.09), Math.round((1 - Math.min(1, st.spreadHip / 0.09)) * 100)],
+      ['Мобильность', st.mobility, Math.round(st.mobility * 100)],
+      ['Кратность', st.zoom / 8, st.zoom + 'x'],
+    ];
+    $('stats').innerHTML = `<div class="muted" style="margin-bottom:4px"><b style="color:var(--ink)">${esc(w.name)}</b> · ${esc(w.cls)} · магазин ${w.mag}</div>` +
+      bars.map(([n, v, t]) => `<div class="stat"><span>${n}</span><div class="bar"><i style="width:${Math.round(Math.max(0.03, Math.min(1, v)) * 100)}%"></i></div><span>${t}</span></div>`).join('');
+    $('slots').innerHTML = ['optic', 'muzzle', 'under', 'side'].map(s => {
+      const opts = w.slots[s];
+      return `<div class="slot"><div class="slot-name">${SLOT_NAMES[s]}</div><div class="chips">` +
+        opts.map(o => `<button data-slot="${s}" data-v="${o}" class="${cfg[s] === o ? 'on' : ''}" ${opts.length === 1 ? 'disabled' : ''}>${esc(ATTACHMENTS[s][o].name)}</button>`).join('') + '</div></div>';
+    }).join('');
+    $('skins').innerHTML = SKINS.map(s => `<button class="skin ${cfg.skin === s.id ? 'on' : ''}" data-skin="${s.id}"><i style="background:${s.css}"></i><span>${esc(s.name)}</span></button>`).join('');
+    app.previewWeapon(current);
+  }
+  $('weapon-tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; current = b.dataset.w; app.state.arsenalWeapon = current; renderArsenal(); });
+  $('slots').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    const lo = app.getLoadout(); lo[current][b.dataset.slot] = b.dataset.v; app.setLoadout(lo); renderArsenal();
+  });
+  $('skins').addEventListener('click', (e) => {
+    const b = e.target.closest('.skin'); if (!b) return;
+    const lo = app.getLoadout(); lo[current].skin = b.dataset.skin; app.setLoadout(lo); renderArsenal();
+  });
+  app.renderArsenal = renderArsenal;
+
+  // ---------- настройки ----------
+  function fieldHTML(f) {
+    const v = settings[f.key];
+    let ctl;
+    if (f.type === 'range') ctl = `<input type="range" id="set-${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}">`;
+    else if (f.type === 'check') ctl = `<input type="checkbox" class="chk" id="set-${f.key}" ${v ? 'checked' : ''}>`;
+    else {
+      const vals = f.values || f.options.map((_, i) => i);
+      ctl = `<select id="set-${f.key}">${f.options.map((o, i) => `<option value="${i}" ${vals[i] === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    }
+    const out = f.type === 'range' ? ` <output id="out-${f.key}">${f.fmt(v)}</output>` : '';
+    return `<div class="set"><div><div class="n">${esc(f.name)}${out}</div>${f.desc ? `<div class="d">${esc(f.desc)}</div>` : ''}</div>${ctl}</div>`;
+  }
+  function renderSettings() {
+    $('settings-list').innerHTML = GRAPHICS_FIELDS.map(fieldHTML).join('');
+    $('settings-game').innerHTML = GAME_FIELDS.map(fieldHTML).join('');
+    document.querySelectorAll('#presets button').forEach(b => b.classList.toggle('on', b.dataset.p === settings.preset));
+    $('preset-hint').textContent = settings.preset === 'custom' ? 'Свои настройки' : `Пресет: ${({ low: 'низкие — для максимального FPS', medium: 'средние — рекомендуется для Quest 3', high: 'высокие — для ПК', ultra: 'ультра — для мощных видеокарт' })[settings.preset]}`;
+  }
+  renderSettings();
+  function bindFields(fields) {
+    for (const f of fields) {
+      const el = $('set-' + f.key); if (!el) continue;
+      el.addEventListener(f.type === 'range' ? 'input' : 'change', () => {
+        let v;
+        if (f.type === 'range') { v = +el.value; $('out-' + f.key).textContent = f.fmt(v); }
+        else if (f.type === 'check') v = el.checked;
+        else { const vals = f.values || f.options.map((_, i) => i); v = vals[+el.value]; }
+        settings[f.key] = v;
+        if (GRAPHICS_FIELDS.includes(f)) { settings.preset = 'custom'; document.querySelectorAll('#presets button').forEach(b => b.classList.remove('on')); $('preset-hint').textContent = 'Свои настройки'; }
+        saveSettings(f.key);
+        if (f.key === 'msaa') toast('Сглаживание применится после перезагрузки страницы');
+        if (f.key === 'textures') toast('Качество текстур применится при следующей загрузке карты');
+      });
+    }
+  }
+  function rebindAll() { renderSettings(); bindFields(GRAPHICS_FIELDS); bindFields(GAME_FIELDS); }
+  rebindAll();
+  document.querySelectorAll('#presets button').forEach(b => b.addEventListener('click', () => {
+    const prevMsaa = settings.msaa;
+    applyPreset(b.dataset.p); rebindAll();
+    if (prevMsaa !== PRESETS[b.dataset.p].msaa) toast('Сглаживание применится после перезагрузки страницы');
+  }));
+  $('btn-reset-settings').addEventListener('click', () => { resetSettings(); rebindAll(); toast('Настройки сброшены'); });
+}

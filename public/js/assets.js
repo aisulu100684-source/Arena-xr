@@ -1,0 +1,63 @@
+// Загрузка моделей с прогрессом и кэшем.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const manager = new THREE.LoadingManager();
+// На claude.ai страница не может запрашивать data:-ссылки (политика безопасности),
+// а blob:-ссылки — может. Поэтому встроенные в glTF данные отдаём загрузчику как blob:.
+const blobUrls = [];
+manager.setURLModifier((url) => {
+  if (!url.startsWith('data:')) return url;
+  const comma = url.indexOf(',');
+  const meta = url.slice(5, comma), body = url.slice(comma + 1);
+  let bytes;
+  if (/;base64$/i.test(meta)) {
+    const bin = atob(body); bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  } else bytes = new TextEncoder().encode(decodeURIComponent(body));
+  const blobUrl = URL.createObjectURL(new Blob([bytes], { type: meta.split(';')[0] || 'application/octet-stream' }));
+  blobUrls.push(blobUrl);
+  return blobUrl;
+});
+let pending = 0;
+function loadDone() { if (--pending === 0) { for (const u of blobUrls) URL.revokeObjectURL(u); blobUrls.length = 0; } }
+const loader = new GLTFLoader(manager);
+loader.setMeshoptDecoder(MeshoptDecoder);
+
+const cache = new Map();
+const progress = new Map(); // url -> [loaded, total]
+let onProgress = () => { };
+export function setProgressHandler(fn) { onProgress = fn; }
+
+function report() {
+  let l = 0, t = 0;
+  for (const [a, b] of progress.values()) { l += a; t += b || a || 1; }
+  onProgress(t ? l / t : 1, l, t);
+}
+
+export function loadGLTF(url, sizeHint = 1e6) {
+  if (cache.has(url)) return cache.get(url);
+  progress.set(url, [0, sizeHint]);
+  pending++;
+  const p = new Promise((resolve, reject) => {
+    loader.load(url, (g) => { const e = progress.get(url); progress.set(url, [e[1], e[1]]); report(); loadDone(); resolve(g); },
+      (ev) => { progress.set(url, [ev.loaded, ev.total || sizeHint]); report(); },
+      (err) => { cache.delete(url); progress.delete(url); report(); loadDone(); reject(err); });
+  });
+  cache.set(url, p);
+  return p;
+}
+
+export const WEAPON_FILES = ['pistol-4', 'submachinegun-2', 'assaultrifle-2', 'assaultrifle2-2', 'shotgun-shortstock', 'sniperrifle-4',
+  'scope-1', 'scope-2', 'scope-3', 'silencer-short', 'silencer-long', 'grip', 'flashlight', 'bipod'];
+
+export const assets = { weapons: {}, soldier: null, enemy: null };
+
+export async function loadCoreAssets() {
+  const ws = WEAPON_FILES.map(n => loadGLTF(`assets/weapons/${n}.glb`, 60e3).then(g => { assets.weapons[n] = g.scene; }));
+  const s = loadGLTF('assets/characters/soldier.glb', 2.3e6).then(g => { assets.soldier = g; });
+  const e = loadGLTF('assets/characters/enemy.glb', 2.3e6).then(g => { assets.enemy = g; });
+  await Promise.all([...ws, s, e]);
+  return assets;
+}

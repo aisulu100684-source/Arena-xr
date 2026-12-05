@@ -1,0 +1,166 @@
+// HUD: DOM-интерфейс для ПК и 3D-панели для VR.
+import * as THREE from 'three';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS } from './weapons.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+class CanvasPanel {
+  constructor(w, h, pxW, pxH) {
+    this.c = document.createElement('canvas'); this.c.width = pxW; this.c.height = pxH;
+    this.g = this.c.getContext('2d');
+    this.tex = new THREE.CanvasTexture(this.c); this.tex.colorSpace = THREE.SRGBColorSpace;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    this.mesh.renderOrder = 1000; this.key = '';
+  }
+  draw(key, fn) { if (key === this.key) return; this.key = key; this.g.clearRect(0, 0, this.c.width, this.c.height); fn(this.g, this.c.width, this.c.height); this.tex.needsUpdate = true; }
+}
+
+export class HUD {
+  constructor() {
+    this.feed = []; this.msgT = 0; this.hitT = 0; this.dmgT = 0;
+    this.vr = null;
+  }
+  show(on) { $('hud').classList.toggle('hidden', !on); }
+
+  setHP(hp) {
+    $('hp-num').textContent = Math.max(0, Math.round(hp));
+    const f = $('hp-fill'); f.style.width = Math.max(0, hp) + '%';
+    f.style.background = hp > 60 ? 'var(--green)' : hp > 30 ? '#ffc94a' : 'var(--red)';
+    this.hp = hp;
+  }
+  setAmmo(n, max, reloading) {
+    $('ammo-num').textContent = reloading ? '…' : n; $('ammo-max').textContent = '/' + max;
+    this.ammo = n; this.ammoMax = max; this.reloading = reloading;
+  }
+  setWeapon(id, cfg, idx) {
+    $('weapon-name').textContent = WEAPONS[id].name;
+    const att = ['optic', 'muzzle', 'under', 'side'].map(s => cfg[s] && cfg[s] !== 'none' ? ATTACHMENTS[s][cfg[s]]?.name : null).filter(Boolean);
+    $('att-line').textContent = att.join(' · ');
+    $('weapon-bar').innerHTML = WEAPON_ORDER.map((w, i) => `<div class="${i === idx ? 'on' : ''}">${i + 1} ${esc(WEAPONS[w].cls)}</div>`).join('');
+    this.weaponName = WEAPONS[id].name;
+  }
+  setKD(k, d) { $('kd').textContent = `Убийства ${k} · Смерти ${d}`; this.k = k; this.d = d; }
+  setPing(p) { $('ping').textContent = p ? `Пинг ${p} мс` : ''; }
+  setFps(f) { $('fps').textContent = f ? `${f} FPS` : ''; }
+  crosshair(spreadPx, ads) {
+    const ch = $('crosshair'); ch.classList.toggle('ads', ads);
+    const s = Math.max(4, spreadPx);
+    const [a, b, c, d] = ch.children;
+    a.style.top = (-s - 9) + 'px'; b.style.top = s + 'px'; c.style.left = (-s - 9) + 'px'; d.style.left = s + 'px';
+  }
+  hit(head) {
+    const h = $('hitmarker'); h.classList.toggle('head', head); h.classList.add('show');
+    clearTimeout(this._hm); this._hm = setTimeout(() => h.classList.remove('show'), 90);
+    this.hitT = 0.15; this.hitHead = head;
+  }
+  damage(amount) { this.dmgT = Math.min(1, this.dmgT + amount / 40); }
+  message(text, time = 2) { $('center-msg').textContent = text; this.msgT = time; this.msg = text; }
+  kill(killer, victim, weapon, head, mine) {
+    const wn = weapon === 'fall' ? 'упал' : (WEAPONS[weapon]?.cls || weapon);
+    const text = killer === victim ? `${victim} — ${wn}` : `${killer} [${wn}${head ? ' • в голову' : ''}] ${victim}`;
+    this.feed.unshift({ text, mine, head, t: 5 });
+    this.feed = this.feed.slice(0, 5);
+    this.renderFeed();
+  }
+  renderFeed() { $('killfeed').innerHTML = this.feed.map(f => `<div class="${f.mine ? 'me' : ''} ${f.head ? 'hs' : ''}">${esc(f.text)}</div>`).join(''); }
+  scoreboard(show, rows) {
+    $('scoreboard').classList.toggle('hidden', !show);
+    if (show) $('sb-body').innerHTML = rows.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
+      .map(r => `<tr class="${r.me ? 'me' : ''}"><td>${esc(r.name)}</td><td>${r.kills}</td><td>${r.deaths}</td></tr>`).join('');
+    this.rows = rows;
+  }
+  clickToPlay(on) { $('click-to-play').classList.toggle('hidden', !on); }
+
+  update(dt) {
+    if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) { $('center-msg').textContent = ''; this.msg = ''; } }
+    let changed = false;
+    for (const f of this.feed) { f.t -= dt; }
+    const before = this.feed.length; this.feed = this.feed.filter(f => f.t > 0); if (before !== this.feed.length) { changed = true; }
+    if (changed) this.renderFeed();
+    this.dmgT = Math.max(0, this.dmgT - dt * 0.8);
+    $('vignette').style.opacity = this.dmgT.toFixed(2);
+    if (this.hitT > 0) this.hitT -= dt;
+    if (this.vr) this.updateVR(dt);
+  }
+
+  // ---------- VR ----------
+  initVR(camera, leftGrip) {
+    if (this.vr) return;
+    const head = new CanvasPanel(0.62, 0.31, 768, 384);
+    head.mesh.position.set(0, 0.05, -0.9); camera.add(head.mesh);
+    const wrist = new CanvasPanel(0.11, 0.07, 352, 224);
+    wrist.mesh.position.set(0.0, 0.035, 0.06); wrist.mesh.rotation.set(-Math.PI / 2.4, 0, 0);
+    leftGrip.add(wrist.mesh);
+    const vign = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), new THREE.MeshBasicMaterial({ color: 0xaa0000, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+    vign.renderOrder = 999; camera.add(vign);
+    const gunAmmo = new CanvasPanel(0.07, 0.035, 224, 112);
+    const hitX = new THREE.Sprite(new THREE.SpriteMaterial({ map: xTexture(), depthTest: false, transparent: true, toneMapped: false }));
+    hitX.scale.set(0.12, 0.12, 1); hitX.renderOrder = 1001; hitX.visible = false;
+    this.vr = { head, wrist, vign, gunAmmo, hitX, camera };
+  }
+  attachGunAmmo(wm) {
+    if (!this.vr) return;
+    const m = this.vr.gunAmmo.mesh; m.removeFromParent();
+    wm.group.add(m);
+    wm.ammoAnchor.getWorldPosition(m.position); wm.group.worldToLocal(m.position);
+    m.rotation.set(0, -Math.PI / 2, 0); m.rotateX(-0.5);
+    this.vr.gunAmmo.key = '';
+  }
+  showHitAt(point, scene) {
+    if (!this.vr) return;
+    const s = this.vr.hitX; if (!s.parent) scene.add(s);
+    s.position.copy(point); s.visible = true; s.material.color.set(this.hitHead ? 0xff3030 : 0xffffff);
+    const d = point.distanceTo(this.vr.camera.getWorldPosition(new THREE.Vector3()));
+    s.scale.setScalar(0.03 * d + 0.03);
+  }
+  setVRVisible(on) { if (!this.vr) return; this.vr.head.mesh.visible = on; this.vr.wrist.mesh.visible = on; this.vr.vign.visible = on; }
+
+  updateVR() {
+    const v = this.vr;
+    v.vign.material.opacity = this.dmgT * 0.5;
+    if (this.hitT <= 0) v.hitX.visible = false;
+    const feed = this.feed.slice(0, 3).map(f => f.text).join('|');
+    const show = this.msg || feed;
+    v.head.mesh.visible = !!show && v.wrist.mesh.visible;
+    v.head.draw(this.msg + '#' + feed, (g, W, H) => {
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      if (this.msg) {
+        g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.roundRect(40, H * 0.55 - 40, W - 80, 80, 16); g.fill();
+        g.fillStyle = '#fff'; g.font = 'bold 44px Segoe UI, Roboto, sans-serif'; g.fillText(this.msg, W / 2, H * 0.55);
+      }
+      g.font = '26px Segoe UI, Roboto, sans-serif'; g.textAlign = 'right';
+      this.feed.slice(0, 3).forEach((f, i) => {
+        const tw = g.measureText(f.text).width + 20;
+        g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(W - tw - 10, 10 + i * 40, tw, 34);
+        g.fillStyle = f.head ? '#ffb35c' : '#fff'; g.fillText(f.text, W - 20, 27 + i * 40);
+      });
+    });
+    const hp = Math.max(0, Math.round(this.hp ?? 100));
+    v.wrist.draw(`${hp}|${this.k}|${this.d}|${this.weaponName}`, (g, W, H) => {
+      g.fillStyle = 'rgba(10,13,17,0.85)'; g.beginPath(); g.roundRect(0, 0, W, H, 22); g.fill();
+      g.fillStyle = hp > 60 ? '#5fe08a' : hp > 30 ? '#ffc94a' : '#ff4040';
+      g.font = 'bold 76px Segoe UI, Roboto, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillText('✚ ' + hp, 22, 66);
+      g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(22, 116, W - 44, 12);
+      g.fillStyle = hp > 60 ? '#5fe08a' : hp > 30 ? '#ffc94a' : '#ff4040'; g.fillRect(22, 116, (W - 44) * hp / 100, 12);
+      g.fillStyle = '#e9edf2'; g.font = '30px Segoe UI, Roboto, sans-serif';
+      g.fillText(`Убийства ${this.k ?? 0}  Смерти ${this.d ?? 0}`, 22, 160);
+      g.fillStyle = '#8d97a5'; g.font = '24px Segoe UI, Roboto, sans-serif'; g.fillText(this.weaponName || '', 22, 198);
+    });
+    v.gunAmmo.draw(`${this.ammo}|${this.ammoMax}|${this.reloading}`, (g, W, H) => {
+      g.fillStyle = 'rgba(0,0,0,0.6)'; g.beginPath(); g.roundRect(0, 0, W, H, 14); g.fill();
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = this.reloading ? '#ffb35c' : (this.ammo <= Math.ceil((this.ammoMax || 1) * 0.25) ? '#ff4040' : '#fff');
+      g.font = 'bold 64px Segoe UI, Roboto, sans-serif';
+      g.fillText(this.reloading ? 'ПЕРЕЗАР.' : `${this.ammo}/${this.ammoMax}`, W / 2, H / 2 + 4);
+    });
+  }
+}
+
+function xTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'round';
+  for (const [a, b, cc, d] of [[12, 12, 26, 26], [52, 12, 38, 26], [12, 52, 26, 38], [52, 52, 38, 38]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(cc, d); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
