@@ -2,8 +2,8 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612062129';
-import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612062129';
+import { assets } from './assets.js?v=202612062147';
+import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612062147';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.0065;     // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -119,7 +119,7 @@ function geometries() {
 // draw — анимация доставания.
 export const KNIVES = {
   butterfly: { name: 'Нож-бабочка', draw: 'butterfly', drawDur: 0.62 },
-  karambit: { name: 'Керамбит', file: 'karambit', rot: [-Math.PI / 2, 0, 0], pose: [1.9, 1.45, 0.5, 0], hip: [0.17, -0.15, -0.42], grip: [0.035, 0.022, 0], ring: [0.08, 0.014, 0], draw: 'ring', drawDur: 0.95, raw: true },
+  karambit: { name: 'Керамбит', file: 'karambit', rot: [-Math.PI / 2, 0, 0], pose: [1.9, 1.45, 0.5, 0], hip: [0.17, -0.15, -0.42], grip: [0.035, 0.022, 0], ring: [0.08, 0.014, 0], draw: 'ring', drawDur: 0.95, raw: true, shift: [0.016, -0.038, 0.007] },
   m9: { name: 'Боевой нож', file: 'combat', rot: [0, 0, 0], grip: [-0.1, 0, 0], draw: 'toss', drawDur: 0.85 },
   extrema: { name: 'Нож Extrema Ratio', file: 'extrema', rot: [0, Math.PI, 0], grip: [0.095, -0.004, 0], draw: 'twirl', drawDur: 0.8 },
   bayonet: { name: 'Штык-нож M9', file: 'm9bayonet', rot: [0, Math.PI, 0], grip: [0.095, -0.025, 0], draw: 'twirl', drawDur: 0.9 },
@@ -163,6 +163,7 @@ function buildModelKnife(kd, cfg, opts, stats, src) {
   const spin = new THREE.Group(); hold.add(spin);
   const piv = kd.ring ? new THREE.Vector3(...kd.ring).applyQuaternion(q).add(model.position) : gripLocal.clone();
   spin.position.copy(piv); model.position.sub(piv); spin.add(model);
+  if (kd.shift) spin.position.add(new THREE.Vector3(...kd.shift));   // керамбит: кольцо надето на указательный палец
   // острие: самая дальняя от ладони вершина
   group.updateMatrixWorld(true);
   const holdInv = hold.matrixWorld.clone().invert();

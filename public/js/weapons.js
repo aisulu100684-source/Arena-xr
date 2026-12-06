@@ -1,9 +1,9 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612062129';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612062129';
-import { buildKnife, KNIVES } from './knife.js?v=202612062129';
-import { settings } from './settings.js?v=202612062129';
+import { assets } from './assets.js?v=202612062147';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612062147';
+import { buildKnife, KNIVES } from './knife.js?v=202612062147';
+import { settings } from './settings.js?v=202612062147';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -14,7 +14,7 @@ export const WEAPONS = {
     name: 'Desert Eagle', cls: 'Пистолет', model: 'real/deagle', real: true, len: 0.27, att: 0.12,
     dmg: 53, head: 2.0, rpm: 267, auto: false, mag: 7, reload: 2.1, pellets: 1, spread: [0.022, 0.003], recoil: 2.6, range: 45, mobility: 1.0,
     mounts: { optic: [0.18, 0.5], under: [0.62, 0.88], sideUnder: true }, relief: 0.42,
-    hand: [0.1, -0.15, -0.41], hipRot: [-0.12, 0.3, -0.15], slots: { optic: ['none', 'reddot'], muzzle: ['none', 'silencer-short'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.075, -0.15, -0.39], hipRot: [-0.03, -0.02, 0.02], slots: { optic: ['none', 'reddot'], muzzle: ['none', 'silencer-short'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
   },
   smg: {
     name: 'MP5', cls: 'Пистолет-пулемёт', model: 'real/smg', real: true, len: 0.7, att: 0.165,
