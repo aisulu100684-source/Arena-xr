@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612061700';
-import { TouchControls } from './touch.js?v=202612061700';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612061700';
-import { World, MAPS } from './world.js?v=202612061700';
-import { Player } from './player.js?v=202612061700';
-import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612061700';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612061700';
-import { skinTime } from './skins.js?v=202612061700';
-import { ViewAnim } from './viewarms.js?v=202612061700';
-import { Avatar, viewer } from './avatar.js?v=202612061700';
-import { Bot } from './bots.js?v=202612061700';
-import { FX, Audio } from './fx.js?v=202612061700';
-import { HUD } from './hud.js?v=202612061700';
-import { Net } from './net.js?v=202612061700';
-import { initUI, toast } from './ui.js?v=202612061700';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612061714';
+import { TouchControls } from './touch.js?v=202612061714';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612061714';
+import { World, MAPS } from './world.js?v=202612061714';
+import { Player } from './player.js?v=202612061714';
+import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612061714';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612061714';
+import { skinTime } from './skins.js?v=202612061714';
+import { ViewAnim } from './viewarms.js?v=202612061714';
+import { Avatar, viewer } from './avatar.js?v=202612061714';
+import { Bot } from './bots.js?v=202612061714';
+import { FX, Audio } from './fx.js?v=202612061714';
+import { HUD } from './hud.js?v=202612061714';
+import { Net } from './net.js?v=202612061714';
+import { initUI, toast } from './ui.js?v=202612061714';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -77,6 +77,7 @@ function syncVM() {
   camera.updateMatrixWorld();
   camera.matrixWorld.decompose(vmCam.position, vmCam.quaternion, vmCam.scale);
   vmCam.aspect = camera.aspect;
+  vmCam.layers.mask = scopedNow ? 0 : 1 << VM_LAYER;   // в полноэкранном прицеле оружие и руки не рисуем
   const f = THREE.MathUtils.lerp(fitFov(VM_FOV), camera.fov, W.ads);
   if (Math.abs(vmCam.fov - f) > 0.01) vmCam.fov = f;
   vmCam.updateProjectionMatrix(); vmCam.updateMatrixWorld();
@@ -156,6 +157,10 @@ function fitFov(v) {
   return THREE.MathUtils.radToDeg(2 * Math.atan(h / a));
 }
 const NO_POSE = [0, 0, 0, 0, 0, 0];
+// снайперка с встроенной оптикой на ПК/телефоне: прицел во весь экран, как в CS2
+const isFullScope = (wm) => !state.vr && !!wm.scope && curId() === 'sniper';
+let scopedNow = false;
+function setScoped(on) { if (on !== scopedNow) { scopedNow = on; document.body.classList.toggle('scoped', on); } }
 function curModel() {
   const id = curId();
   if (!W.models[id]) W.models[id] = buildWeapon(id, loadout[id], { envMap, scopeRes: settings.scopeRes });   // своё оружие всегда с отражениями: без них металл чёрный
@@ -849,7 +854,7 @@ function updateGame(dt, now) {
     const eyeY = player.alive ? player.eye : THREE.MathUtils.lerp(player.eye, 0.35, 0.9);
     rig.position.copy(player.pos); camera.position.set(0, eyeY, 0);
     camera.rotation.set(player.pitch, player.yaw, player.alive ? 0 : 0.5, 'YXZ');
-    const zoom = 1 + ((wm.sightInfo.iron || wm.sightInfo.dot ? wm.zoom : 1.25) - 1) * W.ads;
+    const zoom = 1 + ((wm.sightInfo.iron || wm.sightInfo.dot || isFullScope(wm) ? wm.zoom : 1.25) - 1) * W.ads;
     const fov = fitFov(settings.fov) / zoom;
     if (Math.abs(camera.fov - fov) > 0.01 || camera.far !== settings.drawDist) { camera.fov = fov; camera.far = settings.drawDist; camera.updateProjectionMatrix(); }
     // положение оружия: от бедра -> к прицелу
@@ -1156,7 +1161,8 @@ renderer.setAnimationLoop(() => {
     fx.update(dt); hud.update(dt);
     world.sky.position.copy(rig.position);
     const wm = curModel();
-    if (wm.scope && player.alive && (state.vr || W.ads > 0.3)) {
+    setScoped(player.alive && isFullScope(wm) && W.ads > 0.85);
+    if (wm.scope && player.alive && !isFullScope(wm) && (state.vr || W.ads > 0.3)) {
       camera.getWorldPosition(_v1);
       updateScope(wm, renderer, scene, _v1, [wm.group, laser, laserDot, ...(hud.vr ? [hud.vr.head.mesh, hud.vr.vign] : [])]);
     }
@@ -1166,6 +1172,7 @@ renderer.setAnimationLoop(() => {
     else if (settings.bloom) { ensureComposer(); bloomPass.enabled = true; composer.render(); }
     else { renderer.render(scene, camera); renderVM(); }
   } else {
+    setScoped(false);
     renderArsenal(dt);
   }
 });

@@ -1,9 +1,9 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612061700';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612061700';
-import { buildKnife, KNIVES } from './knife.js?v=202612061700';
-import { settings } from './settings.js?v=202612061700';
+import { assets } from './assets.js?v=202612061714';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612061714';
+import { buildKnife, KNIVES } from './knife.js?v=202612061714';
+import { settings } from './settings.js?v=202612061714';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -11,8 +11,8 @@ export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', '
 // hand — где у камеры находится рукоять (хват правой рукой) в положении «от бедра».
 export const WEAPONS = {
   pistol: {
-    name: 'M1911', cls: 'Пистолет', model: 'real/pistol', real: true, len: 0.22, att: 0.12,
-    dmg: 28, head: 2.0, rpm: 420, auto: false, mag: 7, reload: 1.35, pellets: 1, spread: [0.022, 0.003], recoil: 1.6, range: 45, mobility: 1.0,
+    name: 'Desert Eagle', cls: 'Пистолет', model: 'real/deagle', real: true, len: 0.27, att: 0.12,
+    dmg: 53, head: 2.0, rpm: 267, auto: false, mag: 7, reload: 2.1, pellets: 1, spread: [0.022, 0.003], recoil: 2.6, range: 45, mobility: 1.0,
     mounts: { optic: [0.18, 0.5], under: [0.62, 0.88], sideUnder: true }, relief: 0.42,
     hand: [0.11, -0.15, -0.45], hipRot: [-0.12, 0.3, -0.15], slots: { optic: ['none', 'reddot'], muzzle: ['none', 'silencer-short'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
   },
@@ -41,8 +41,8 @@ export const WEAPONS = {
     hand: [0.175, -0.155, -0.46], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
   },
   sniper: {
-    name: 'M40', cls: 'Снайперская винтовка', model: 'real/sniper', real: true, len: 1.06, att: 0.165,
-    dmg: 95, head: 2.5, rpm: 42, auto: false, mag: 5, reload: 2.9, pellets: 1, spread: [0.09, 0.0006], recoil: 4.5, range: 200, mobility: 0.85,
+    name: 'AWP', cls: 'Снайперская винтовка', model: 'real/awp', real: true, len: 1.18, att: 0.165,
+    dmg: 115, head: 2.5, rpm: 41, auto: false, mag: 10, reload: 2.9, pellets: 1, spread: [0.09, 0.0006], recoil: 4.5, range: 200, mobility: 0.85,
     mounts: { optic: null, under: 'marker' }, relief: 0.2,
     hand: [0.175, -0.16, -0.44], slots: { optic: ['builtin'], muzzle: ['none', 'silencer-long'], under: ['none', 'bipod'], side: ['none', 'laser'] },
   },
@@ -88,7 +88,7 @@ export function defaultLoadout() {
     ak: { optic: 'reddot', muzzle: 'none', under: 'none', side: 'none', skin: 'default' },
     m4: { optic: 'scope-2', muzzle: 'silencer-short', under: 'grip', side: 'none', skin: 'forest' },
     shotgun: { optic: 'none', muzzle: 'none', under: 'none', side: 'flashlight', skin: 'default' },
-    sniper: { optic: 'builtin', muzzle: 'none', under: 'bipod', side: 'none', skin: 'arctic' },
+    sniper: { optic: 'builtin', muzzle: 'none', under: 'none', side: 'none', skin: 'default' },
     knife: { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default', model: 'butterfly' },
   };
 }
@@ -177,7 +177,7 @@ function partOf(name) {
 
 // Клонирует модель и назначает материалы скина.
 // У реалистичных моделей скин рисуется поверх их PBR-текстур (нормали и износ сохраняются).
-const SKINNABLE = /^(Weapon|Cover|Scope)$/;
+const SKINNABLE = /^(Weapon|Cover|Scope)(\.\d+)?$/;   // Blender добавляет .001 к одинаковым именам
 function cloneSkinned(name, skin, envMap) {
   const src = assets.weapons[name];
   const obj = src.clone(true);

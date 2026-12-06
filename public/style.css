@@ -221,3 +221,10 @@ html.touch-play #click-to-play{display:none}
   .actions{margin-top:10px}
 }
 html.touch .go[data-vr="1"]{display:none}
+
+/* полноэкранный прицел снайперки (как в CS2) */
+#scope-ov{position:absolute;inset:0;pointer-events:none;display:none;background:radial-gradient(circle closest-side,transparent 78%,rgba(0,0,0,.28) 94%,rgba(0,0,0,.85) 99%,#000 100%)}
+#scope-ov::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;margin-top:-.5px;background:#000}
+#scope-ov::after{content:'';position:absolute;top:0;bottom:0;left:50%;width:1px;margin-left:-.5px;background:#000}
+body.scoped #scope-ov{display:block}
+body.scoped #crosshair{display:none}

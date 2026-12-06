@@ -4,7 +4,9 @@
 |---|---|---|---|
 | Карта «Палаццо Спонза» (Crytek Sponza) | Frank Meinl, Crytek; PBR-текстуры — Alexandre Pestana; glTF — Khronos Group | CRYENGINE Limited License Agreement (свободно используется в демо и обучении; для коммерческого релиза проверьте условия) | https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Sponza |
 | Карта «Тренировочная арена» (collision-world) | авторы three.js | MIT | https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf |
-| Оружие: AK-47, M1911, MP5, M700/M40 (снайперская) | Stein Games — «Free Classic Weapons Pack» v1.1; доработка (разбивка на подвижные детали, масштаб, линии прицеливания, оптика M40) — проект JedBorseth/shooter | CC0 | https://stein-indie.itch.io/classic-weapons-pack, https://github.com/JedBorseth/shooter |
+| Оружие: AK-47, MP5 | Stein Games — «Free Classic Weapons Pack» v1.1; доработка (разбивка на подвижные детали, масштаб, линии прицеливания, оптика M40) — проект JedBorseth/shooter | CC0 | https://stein-indie.itch.io/classic-weapons-pack, https://github.com/JedBorseth/shooter |
+| Оружие: AWP (снайперская) | forestie, «AWP», Sketchfab; разбивка на детали, масштаб, линза прицела — scripts/weapon-import.py | CC-BY 4.0 | https://sketchfab.com/3d-models/awp-b7101f0325aa4b0dad8512d0ec67bfa1 |
+| Оружие: Desert Eagle (пистолет) | ELIZION, «Desert Eagle», Sketchfab; разбивка на детали и масштаб — scripts/weapon-import.py | CC-BY 4.0 | https://sketchfab.com/3d-models/desert-eagle-cabde59f5cf24effaf80536e35d04e95 |
 | Оружие: M4A1 | 3dmodelscc0 — «Free CC0 Guns & Explosives Pack»; доработка — JedBorseth/shooter | CC0 | https://3dmodelscc0.itch.io/free-cc0-guns-explosives-pack |
 | Оружие: M870 (дробовик) | JedBorseth/shooter (смоделирован по реальным размерам), сканы поверхностей ambientCG (Lennart Demes) | CC0 | https://github.com/JedBorseth/shooter, https://ambientcg.com |
 | Обвесы (прицелы, глушители, рукоять, фонарь, сошки) | Quaternius — «50 Low Poly Guns» | CC0 | https://quaternius.com, сборка GLB: https://github.com/Touhid-HZ/shooter-asset-library |

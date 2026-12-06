@@ -1,0 +1,19 @@
+{
+  "src": "/tmp/claude-0/s/758713121636/scratchpad/sf/deagle.glb",
+  "out": "/home/user/vr-shooter/public/assets/weapons/real/deagle.glb",
+  "srcLength": 27.675, "length": 0.27,
+  "delete": ["^Bullet"],
+  "origin": [0, 11.5, 26.0],
+  "parts": {
+    "Slide": ["^Slide_low", "^BoltAdd", "^BoltBack", "^BoltButton", "^BoltMain", "^FrontSight", "^RearSight", "^Safety", "^SlidePart"],
+    "Magazine": ["^Magazine_low", "^MagazineBase", "^BaseInside"],
+    "Hammer": ["^Hammer_low"], "Trigger": ["^Trigger_low"]
+  },
+  "pivots": { "Slide": "center", "Magazine": "center", "Hammer": [0, 13.6, 22.0], "Trigger": [0, 5.6, 21.0] },
+  "materials": { "^(MainBody|Slide|Magazine)": "Weapon" },
+  "markers": {
+    "Muzzle": [0, -10.84, 23.34], "Ejection": [-1.0, 5.0, 24.6],
+    "GripRight": [0, 11.6, 17.5], "GripLeft": [0, 10.6, 14.5]
+  },
+  "tex": 1024
+}

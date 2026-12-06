@@ -1,0 +1,15 @@
+{
+  "src": "/tmp/claude-0/s/758713121636/scratchpad/sf/awp_b.glb",
+  "out": "/home/user/vr-shooter/public/assets/weapons/real/awp.glb",
+  "srcLength": 27.227, "length": 1.18,
+  "origin": [0, 5.4, 3.088],
+  "parts": { "Bolt": ["^Object_10$"], "Magazine": ["^Object_12$"] },
+  "pivots": { "Bolt": [0, 3.3, 1.861], "Magazine": "center" },
+  "materials": { "aiStandardSurface8SG": "Scope", "aiStandardSurface\\d+SG": "Weapon" },
+  "scope": { "object": "Object_11", "z": 3.088, "x": 0, "band": 0.25, "rk": 0.9 },
+  "markers": {
+    "Muzzle": [0, -15.87, 1.861], "Ejection": [-0.35, 2.6, 2.05],
+    "GripRight": [0, 5.4, 0.0], "GripLeft": [0, -3.2, 0.75]
+  },
+  "tex": 512
+}

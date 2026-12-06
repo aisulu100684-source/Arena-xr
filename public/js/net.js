@@ -5,12 +5,12 @@
 //    проверяет и засчитывает попадания по себе (те же лимиты, что и на сервере).
 
 const WEAPON_LIMITS = {
-  pistol: { max: 28 * 2.0, rpm: 420, pellets: 1 },
+  pistol: { max: 53 * 2.0, rpm: 300, pellets: 1 },
   smg: { max: 19 * 1.8, rpm: 850, pellets: 1 },
   ak: { max: 31 * 2.0, rpm: 600, pellets: 1 },
   m4: { max: 27 * 2.0, rpm: 760, pellets: 1 },
   shotgun: { max: 14 * 1.5, rpm: 75, pellets: 9 },
-  sniper: { max: 95 * 2.5, rpm: 45, pellets: 1 },
+  sniper: { max: 115 * 2.5, rpm: 45, pellets: 1 },
   knife: { max: 180, rpm: 150, pellets: 1 },
 };
 const SLOT_KEYS = ['optic', 'muzzle', 'under', 'side', 'skin'];
@@ -61,7 +61,7 @@ let p2pApi, p2pMod = null;
 /** Для индикатора в меню: null, если режим не P2P или модуль ещё не загружен. */
 export function netStatus() { return p2pMod ? p2pMod.p2pStatus() : null; }
 function getP2P() {
-  if (!p2pApi) p2pApi = import('./p2p.js?v=202612061700').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
+  if (!p2pApi) p2pApi = import('./p2p.js?v=202612061714').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
   return p2pApi;
 }
 // Какой онлайн использовать: свой сервер (server.js) или общий P2P-сервер.
