@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612061512';
-import { TouchControls } from './touch.js?v=202612061512';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612061512';
-import { World, MAPS } from './world.js?v=202612061512';
-import { Player } from './player.js?v=202612061512';
-import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612061512';
-import { knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612061512';
-import { skinTime } from './skins.js?v=202612061512';
-import { ViewAnim } from './viewarms.js?v=202612061512';
-import { Avatar, viewer } from './avatar.js?v=202612061512';
-import { Bot } from './bots.js?v=202612061512';
-import { FX, Audio } from './fx.js?v=202612061512';
-import { HUD } from './hud.js?v=202612061512';
-import { Net } from './net.js?v=202612061512';
-import { initUI, toast } from './ui.js?v=202612061512';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612061516';
+import { TouchControls } from './touch.js?v=202612061516';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612061516';
+import { World, MAPS } from './world.js?v=202612061516';
+import { Player } from './player.js?v=202612061516';
+import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612061516';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612061516';
+import { skinTime } from './skins.js?v=202612061516';
+import { ViewAnim } from './viewarms.js?v=202612061516';
+import { Avatar, viewer } from './avatar.js?v=202612061516';
+import { Bot } from './bots.js?v=202612061516';
+import { FX, Audio } from './fx.js?v=202612061516';
+import { HUD } from './hud.js?v=202612061516';
+import { Net } from './net.js?v=202612061516';
+import { initUI, toast } from './ui.js?v=202612061516';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -133,7 +133,7 @@ addEventListener('resize', () => {
 // ================= Состояние =================
 const state = {
   running: false, paused: false, mode: null, vr: false, tab: 'play', mapReady: false,
-  kills: 0, deaths: 0, lastDamage: 0, respawnT: 0, killerName: '', regenAcc: 0,
+  kills: 0, deaths: 0, lastDamage: 0, respawnT: 0, killerName: '', killer: null, dmgGiven: new Map(), dmgTaken: new Map(), regenAcc: 0,
 };
 function loadLoadout() { try { return validLoadout(JSON.parse(localStorage.getItem('arenaxr.loadout') || 'null')); } catch { return validLoadout(null); } }
 let loadout = loadLoadout();
@@ -371,10 +371,11 @@ const me = {
   },
   takeDamage(dmg, attacker, head) {
     if (!player.alive || performance.now() - state.spawnTime < 1200) return false;
+    addDmg(state.dmgTaken, attacker, Math.min(dmg, Math.max(0, player.hp)));
     player.hp -= dmg; state.lastDamage = performance.now();
     hud.setHP(player.hp); hud.damage(dmg); audio.hurt();
     if (state.vr) { haptic(xr.gunCtrl, 0.8, 80); haptic(xr.offCtrl, 0.8, 80); }
-    if (player.hp <= 0) { die(attacker?.name || '???'); return true; }
+    if (player.hp <= 0) { die({ name: attacker?.name || '???', ent: attacker, weapon: attacker?.weaponId, cfg: attacker?.cfg, head }); return true; }
     return false;
   },
 };
@@ -514,8 +515,10 @@ function fire(now, heavy = false) {
   }
   for (const [e, h] of hits) {
     if (state.mode === 'online') {
+      if (e instanceof Remote) addDmg(state.dmgGiven, e, Math.min(h.dmg, Math.max(0, e.hp ?? h.dmg)));
       if (e instanceof Remote) net.send({ t: 'hit', target: e.id, dmg: Math.round(h.dmg * 10) / 10, head: h.head, w: id });
     } else if (e.isBot) {
+      addDmg(state.dmgGiven, e, Math.min(h.dmg, Math.max(0, e.hp ?? h.dmg)));
       if (e.takeDamage(h.dmg, me, h.head)) onKill(me, e, id, h.head);
     }
     hud.showHitAt(h.point, scene);
@@ -574,7 +577,7 @@ function meleeHit(e, dmg, head, point, dir, origin) {
   if (head) dmg *= w.head;
   dmg = Math.min(dmg, 180);
   if (state.mode === 'online') { if (e instanceof Remote) net.send({ t: 'hit', target: e.id, dmg: Math.round(dmg * 10) / 10, head, w: 'knife' }); }
-  else if (e.isBot) { if (e.takeDamage(dmg, me, head)) onKill(me, e, 'knife', head); }
+  else if (e.isBot) { addDmg(state.dmgGiven, e, Math.min(dmg, Math.max(0, e.hp))); if (e.takeDamage(dmg, me, head)) onKill(me, e, 'knife', head); }
   fx.impact(point, dir.clone().negate(), 'blood');
   hud.showHitAt(point, scene); hud.hit(head || back); audio.stab();
   if (back && !state.vr) hud.message('Удар в спину!', 0.8);
@@ -626,16 +629,32 @@ function onKill(killer, victim, weapon, head) {
   hud.kill(killer.name, victim.name, weapon, head, killer === me || victim === me);
 }
 
-function die(killerName) {
+// урон по каждому противнику за жизнь — для экрана смерти
+function addDmg(map, ent, d) {
+  if (!ent || !(d > 0)) return;
+  const k = ent.id ?? ent.name, r = map.get(k) || { d: 0, n: 0 };
+  r.d += d; r.n++; map.set(k, r);
+}
+function die(info) {
   if (!player.alive) return;
+  if (typeof info === 'string') info = { name: info };
   player.alive = false; state.deaths++; me.deaths = state.deaths;
-  state.respawnT = 3; state.killerName = killerName;
+  state.respawnT = 3; state.killerName = info.name; state.killer = info;
   hud.setKD(state.kills, state.deaths);
   W.reloadT = 0; mouseDown = false; vanim?.stop();
-  if (state.mode !== 'online') hud.kill(killerName, me.name, '', false, true);
+  if (state.mode !== 'online') hud.kill(info.name, me.name, info.weapon || '', !!info.head, true);
+  const e = info.ent, k = e ? (e.id ?? e.name) : null;
+  const w = WEAPONS[info.weapon];
+  hud.deathPanel({
+    name: info.name, head: !!info.head, hp: e && e !== me ? e.hp : null,
+    weaponName: info.weapon === 'fall' ? 'Падение' : w ? (w.melee ? knifeName(info.cfg) : `${w.name} · ${w.cls}`) : '',
+    dist: e?.pos && e !== me ? e.pos.distanceTo(player.pos) : null,
+    given: k != null ? state.dmgGiven.get(k) : null, taken: k != null ? state.dmgTaken.get(k) : null,
+  });
 }
 
 function respawn() {
+  hud.deathPanel(null); state.killer = null; state.dmgGiven.clear(); state.dmgTaken.clear();
   const avoid = game.allEntities().filter(e => e !== me && e.alive).map(e => e.pos);
   const p = world.randomSpawn(avoid);
   player.spawn(p, Math.random() * Math.PI * 2);
@@ -662,7 +681,7 @@ function setupNet() {
     r.flags |= 4;
   });
   net.on('dmg', (m) => {
-    if (m.target === net.id) { const d = player.hp - m.hp; player.hp = m.hp; state.lastDamage = performance.now(); hud.setHP(m.hp); hud.damage(d); audio.hurt(); if (state.vr) { haptic(xr.gunCtrl, 0.8, 80); haptic(xr.offCtrl, 0.8, 80); } }
+    if (m.target === net.id) { const d = player.hp - m.hp; const att = remotes.get(m.by); if (att) addDmg(state.dmgTaken, att, Math.max(0, d)); player.hp = m.hp; state.lastDamage = performance.now(); hud.setHP(m.hp); hud.damage(d); audio.hurt(); if (state.vr) { haptic(xr.gunCtrl, 0.8, 80); haptic(xr.offCtrl, 0.8, 80); } }
     else { const r = remotes.get(m.target); if (r) { r.hp = m.hp; r.avatar.hitReact(); } }
   });
   net.on('hp', (m) => { if (m.id === net.id) { player.hp = m.hp; hud.setHP(m.hp); } });
@@ -670,7 +689,7 @@ function setupNet() {
     const name = (id) => id === net.id ? me.name : remotes.get(id)?.name || '???';
     const killer = m.killer === net.id ? me : remotes.get(m.killer), victim = m.victim === net.id ? me : remotes.get(m.victim);
     if (killer && m.killer !== m.victim) { killer.kills = m.kills; if (killer === me) { state.kills = m.kills; hud.setKD(state.kills, state.deaths); hud.message(m.head ? 'Убийство в голову!' : 'Убийство', 1.2); } }
-    if (victim) { victim.deaths = m.deaths; if (victim === me) { state.deaths = m.deaths - 1; die(name(m.killer)); } else { victim.alive = false; victim.avatar.die(); } }
+    if (victim) { victim.deaths = m.deaths; if (victim === me) { state.deaths = m.deaths - 1; die({ name: name(m.killer), ent: killer, weapon: m.w, cfg: killer?.cfg, head: m.head }); } else { victim.alive = false; victim.avatar.die(); } }
     hud.kill(name(m.killer), name(m.victim), m.w, m.head, m.killer === net.id || m.victim === net.id);
   });
   net.on('score', (m) => { const r = remotes.get(m.id); if (r) { r.kills = m.kills; r.deaths = m.deaths; } });
@@ -732,7 +751,7 @@ function resume(vr) {
   else { hud.show(true); lockPointer(); }
 }
 function leave() {
-  state.running = false; state.paused = false;
+  state.running = false; state.paused = false; hud.deathPanel(null);
   if (xr.session) xr.session.end();
   for (const b of bots) b.dispose(); bots.length = 0;
   clearRemotes();
@@ -789,7 +808,17 @@ function updateGame(dt, now) {
   // --- смерть / возрождение ---
   if (!player.alive) {
     state.respawnT -= dt;
-    hud.message(`Вас убил: ${state.killerName}. Возрождение через ${Math.max(0, Math.ceil(state.respawnT))}…`, 0.2);
+    hud.deathTimer(Math.max(0, Math.ceil(state.respawnT)));
+    if (!state.killer) { state.killer = { name: state.killerName, weapon: 'fall' }; hud.deathPanel({ name: state.killerName, weaponName: 'Падение' }); }
+    // камера поворачивается к убийце (как в CS2)
+    const ke = state.killer?.ent;
+    if (ke && ke !== me && ke.pos && !state.vr) {
+      const dx = ke.pos.x - player.pos.x, dz = ke.pos.z - player.pos.z, dy = ke.pos.y + 1.2 - (player.pos.y + 0.35);
+      const ty = Math.atan2(-dx, -dz), tp = Math.atan2(dy, Math.hypot(dx, dz));
+      let dyaw = ty - player.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+      const a = 1 - Math.exp(-dt * 4);
+      player.yaw += dyaw * a; player.pitch += (tp - player.pitch) * a;
+    }
     if (state.respawnT <= 0) respawn();
   } else if (performance.now() - state.lastDamage > 5000 && player.hp < 100) {
     if (state.mode === 'online') { state.regenAcc += dt; if (state.regenAcc > 0.5) { state.regenAcc = 0; net.send({ t: 'regen', v: 6 }); } }

@@ -1,7 +1,7 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS } from './weapons.js?v=202612061512';
-import { knifeName } from './knife.js?v=202612061512';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS } from './weapons.js?v=202612061516';
+import { knifeName } from './knife.js?v=202612061516';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -59,12 +59,26 @@ export class HUD {
   damage(amount) { this.dmgT = Math.min(1, this.dmgT + amount / 40); }
   message(text, time = 2) { $('center-msg').textContent = text; this.msgT = time; this.msg = text; }
   kill(killer, victim, weapon, head, mine) {
-    const wn = weapon === 'fall' ? 'упал' : (WEAPONS[weapon]?.cls || weapon);
+    const wn = weapon === 'fall' ? 'упал' : (WEAPONS[weapon]?.melee ? 'нож' : WEAPONS[weapon]?.name || weapon);
     const text = killer === victim ? `${victim} — ${wn}` : `${killer} [${wn}${head ? ' • в голову' : ''}] ${victim}`;
     this.feed.unshift({ text, mine, head, t: 5 });
     this.feed = this.feed.slice(0, 5);
     this.renderFeed();
   }
+  // экран смерти как в CS2: кто убил, чем, в голову ли, дистанция, его здоровье и урон друг другу
+  deathPanel(d) {
+    if (!d) { $('death-panel').classList.add('hidden'); return; }
+    const hits = (x) => x && x.d > 0 ? `${Math.round(x.d)} урона · ${x.n} ${x.n === 1 ? 'попадание' : x.n < 5 ? 'попадания' : 'попаданий'}` : '0 урона';
+    $('dp-name').textContent = d.name;
+    $('dp-hp').textContent = d.hp != null ? `${Math.max(0, Math.round(d.hp))} HP` : '';
+    $('dp-wname').textContent = d.weaponName || '';
+    $('dp-hs').classList.toggle('hidden', !d.head);
+    $('dp-dist').textContent = d.dist != null ? `${d.dist.toFixed(1)} м` : '';
+    $('dp-given').textContent = hits(d.given);
+    $('dp-taken').textContent = hits(d.taken);
+    $('death-panel').classList.remove('hidden');
+  }
+  deathTimer(sec) { $('dp-timer').textContent = sec > 0 ? `Возрождение через ${sec}…` : ''; }
   renderFeed() { $('killfeed').innerHTML = this.feed.map(f => `<div class="${f.mine ? 'me' : ''} ${f.head ? 'hs' : ''}">${esc(f.text)}</div>`).join(''); }
   scoreboard(show, rows) {
     $('scoreboard').classList.toggle('hidden', !show);

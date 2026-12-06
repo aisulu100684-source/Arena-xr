@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Arena XR — шутер для Meta Quest 3 и ПК</title>
-<meta name="arena-ver" content="202612061512">
-<link rel="stylesheet" href="style.css?v=202612061512">
+<meta name="arena-ver" content="202612061516">
+<link rel="stylesheet" href="style.css?v=202612061516">
 <script type="importmap">
 {
   "imports": {
@@ -26,6 +26,12 @@
   <div id="vignette"></div>
   <div id="killfeed"></div>
   <div id="center-msg"></div>
+  <div id="death-panel" class="hidden">
+    <div class="dp-head"><span class="dp-tag">УБИТ</span><span id="dp-name"></span><span id="dp-hp"></span></div>
+    <div class="dp-weapon"><span id="dp-wname"></span><span id="dp-hs" class="hidden">В ГОЛОВУ</span><span id="dp-dist"></span></div>
+    <div class="dp-dmg"><div><b>Нанесено</b><span id="dp-given"></span></div><div><b>Получено</b><span id="dp-taken"></span></div></div>
+    <div id="dp-timer"></div>
+  </div>
   <div id="hud-bottom">
     <div id="hp-box"><span id="hp-num">100</span><div id="hp-bar"><div id="hp-fill"></div></div></div>
     <div id="ammo-box"><div id="weapon-name">—</div><div><span id="ammo-num">0</span><span id="ammo-max">/0</span></div><div id="att-line"></div></div>
@@ -183,7 +189,7 @@
 </div>
 
 <div id="toast"></div>
-<script src="config.js?v=202612061512"></script>
-<script type="module" src="js/main.js?v=202612061512"></script>
+<script src="config.js?v=202612061516"></script>
+<script type="module" src="js/main.js?v=202612061516"></script>
 </body>
 </html>
