@@ -7,9 +7,16 @@ if src.endswith('.blend'): bpy.ops.wm.open_mainfile(filepath=src)
 else:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if src.lower().endswith('.fbx'): bpy.ops.import_scene.fbx(filepath=src)
+    elif src.lower().endswith(('.glb', '.gltf')): bpy.ops.import_scene.gltf(filepath=src)
     else: bpy.ops.wm.obj_import(filepath=src)
+import os, re
+keep = os.environ.get('KEEP')   # оставить только меши с подходящим именем (например, один вариант из набора)
+# у моделей со Sketchfab меши лежат под узлами с масштабом и поворотом — переносим их в мировые координаты
+for o in bpy.data.objects:
+    if o.type == 'MESH' and o.parent:
+        mw = o.matrix_world.copy(); o.parent = None; o.matrix_world = mw
 for o in list(bpy.data.objects):
-    if o.type != 'MESH': bpy.data.objects.remove(o)
+    if o.type != 'MESH' or (keep and not re.search(keep, o.name)): bpy.data.objects.remove(o)
 meshes = [o for o in bpy.data.objects if o.type == 'MESH']
 bpy.ops.object.select_all(action='DESELECT')
 for o in meshes: o.select_set(True)
@@ -18,7 +25,7 @@ if len(meshes) > 1: bpy.ops.object.join()
 o = bpy.context.view_layer.objects.active
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 # rotation (degrees) in Blender space (Z up): glTF export maps Blender (x,y,z) -> three (x,z,-y)
-o.rotation_euler = (math.radians(rx), math.radians(ry), math.radians(rz))
+o.rotation_mode = "XYZ"; o.rotation_euler = (math.radians(rx), math.radians(ry), math.radians(rz))
 bpy.ops.object.transform_apply(rotation=True)
 dims = o.dimensions; s = length / max(dims)
 o.scale = (s, s, s); bpy.ops.object.transform_apply(scale=True)

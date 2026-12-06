@@ -1,0 +1,27 @@
+<!DOCTYPE html><html><body style="margin:0;background:#556">
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const f = new URLSearchParams(location.search).get('f');
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x556070);
+s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+s.add(new THREE.DirectionalLight(0xffffff, 2));
+const g = await new GLTFLoader().loadAsync(f + '.glb');
+const o = g.scene; s.add(o); o.updateMatrixWorld(true);
+const b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+const ax = sz.x >= sz.y && sz.x >= sz.z ? 'x' : sz.y >= sz.z ? 'y' : 'z';
+// смотрим перпендикулярно длинной оси и самой тонкой
+const thin = ['x','y','z'].filter(a => a !== ax).sort((a, b2) => sz[a] - sz[b2])[0];
+const L = Math.max(sz.x, sz.y, sz.z);
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, L / 100, L * 20);
+const dir = new THREE.Vector3(); dir[thin] = 1;
+cam.position.copy(c).addScaledVector(dir, L * 2.2);
+const up = new THREE.Vector3(); up[['x','y','z'].find(a => a !== ax && a !== thin)] = 1; cam.up.copy(up);
+cam.lookAt(c);
+r.render(s, cam);
+window.__info = { size: sz.toArray().map(v => +v.toFixed(3)), long: ax, thin, meshes: (() => { let n = 0; o.traverse(m => m.isMesh && n++); return n; })(), names: (() => { const a = []; o.traverse(m => a.push(m.name)); return a.slice(0, 40); })() };
+window.__done = true;
+</script></body></html>

@@ -2,8 +2,8 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612061521';
-import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612061521';
+import { assets } from './assets.js?v=202612061700';
+import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612061700';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.0065;     // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -122,7 +122,10 @@ export const KNIVES = {
   karambit: { name: 'Керамбит', file: 'karambit', rot: [0, 0, 2.678], grip: [0.031, 0.047, 0], ring: [0.071, 0.068, 0], draw: 'ring', drawDur: 0.95, dark: true },
   m9: { name: 'Боевой нож', file: 'combat', rot: [0, 0, 0], grip: [-0.1, 0, 0], draw: 'toss', drawDur: 0.85 },
   extrema: { name: 'Нож Extrema Ratio', file: 'extrema', rot: [0, Math.PI, 0], grip: [0.095, -0.004, 0], draw: 'twirl', drawDur: 0.8 },
-  bayonet: { name: 'Штык-нож M9', file: 'm9', rot: [0, 0, 0], grip: [-0.108, -0.004, 0], draw: 'twirl', drawDur: 0.9 },
+  bayonet: { name: 'Штык-нож M9', file: 'm9bayonet', rot: [0, Math.PI, 0], grip: [0.095, -0.025, 0], draw: 'twirl', drawDur: 0.9 },
+  huntsman: { name: 'Охотничий нож', file: 'huntsman', rot: [0, Math.PI, 0], grip: [0.075, 0.006, 0], draw: 'toss', drawDur: 0.95 },
+  skeleton: { name: 'Нож «Скелет»', file: 'skeleton', rot: [0, Math.PI, 0], grip: [0.07, 0, 0], draw: 'twirl', drawDur: 0.8 },
+  kukri: { name: 'Кукри', file: 'kukri', rot: [0, Math.PI, 0], grip: [0.125, 0.038, 0], draw: 'toss', drawDur: 1.0 },
   // у стилета в модели нет текстур — материалы задаём по именам: [цвет, металл, шероховатость]
   stiletto: { name: 'Стилет', file: 'stiletto', rot: [0, 0, 0], grip: [-0.1, 0, 0], draw: 'flip', drawDur: 0.8, mats: { Blade: [0xc9ced4, 0.95, 0.28], Steel: [0x8d939b, 0.9, 0.35], Handle: [0x2a2420, 0.1, 0.75], Symbol: [0xc8a24a, 0.9, 0.3] } },
   machete: { name: 'Мачете', file: 'machete', rot: [0, 0, 0], grip: [-0.17, -0.007, 0], draw: 'toss', drawDur: 1.0, mr: [0.35, 0.6] },

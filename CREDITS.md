@@ -25,7 +25,10 @@
 - Керамбит — JoshAS, «Karambit Knife», OpenGameArt, CC-BY 3.0: https://opengameart.org/content/karambit-knife
 - Боевой нож — Simon Lübeß (текстуры: Yughues), «Combat Knife», OpenGameArt, CC0: https://opengameart.org/content/combat-knife-0
 - Нож Extrema Ratio — wobba89, «Extrema Ratio Knife», OpenGameArt, CC0: https://opengameart.org/content/extrema-ratio-knife
-- Штык-нож M9 — khairul169, «M9 Knife PBR», OpenGameArt, CC0: https://opengameart.org/content/m9-knife-pbr
+- Штык-нож M9 — Firewarden3D, «M9 Bayonet (Default)», Sketchfab, CC-BY 4.0: https://sketchfab.com/3d-models/m9-bayonet-default-36593001f0164a50a2039d9ef1e511ff
+- Охотничий нож — Lucas Lauer Gallo, «Huntsman Knife», Sketchfab, CC-BY 4.0: https://sketchfab.com/3d-models/huntsman-knife-349aca4009c1430ebbb95d7205d2aa31
+- Нож «Скелет» — Rzyas, «Skeleton Knife», Sketchfab, CC-BY 4.0: https://sketchfab.com/3d-models/skeleton-knife-f38a51ae78bb4393b6a7f22804457bb6
+- Кукри — ELIZION, «Kukri + Skins» (вариант Original), Sketchfab, CC-BY 4.0: https://sketchfab.com/3d-models/kukri-skins-489e7231712a4c008bdc7a6cc4da06cc
 - Стилет — tigeruppercut, «Stiletto Dagger», OpenGameArt, CC0: https://opengameart.org/content/stiletto-dagger
 - Мачете — lucian-pavel, «PBR Machete CC0», OpenGameArt, CC0: https://opengameart.org/content/pbr-machete-cc0
 - Модели переведены в GLB и выровнены скриптом scripts/knives/normalize.py (Blender); анимации доставания и осмотра сделаны вручную.
