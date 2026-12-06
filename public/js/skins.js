@@ -132,14 +132,18 @@ export function makeTexturedSkinMaterial(skinId, src, envMap) {
       uSkinTime: skinTime, uC0: { value: cols[0] }, uC1: { value: cols[1] }, uC2: { value: cols[2] }, uC3: { value: cols[3] }, uSkinScale: { value: 5.0 },
     };
     mat.userData.skinUniforms = uniforms;
+    // у моделей без карты цвета (керамбит, стилет) нет vMapUv — узор по координатам модели,
+    // иначе шейдер не собирается и нож становится невидимым
+    const hasMap = !!src.map;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
       sh.defines = sh.defines || {};
       sh.defines.SKIN_TYPE = skin.type;
       sh.defines.METAL_ROUGH = (skin.rough ?? 0.2).toFixed(3);
-      sh.fragmentShader = NOISE.replace('varying vec3 vSkinPos;', '') + sh.fragmentShader
+      if (!hasMap) sh.vertexShader = 'varying vec3 vSkinObj;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSkinObj = position * 7.0;');
+      sh.fragmentShader = (hasMap ? '' : 'varying vec3 vSkinObj;\n') + NOISE.replace('varying vec3 vSkinPos;', '') + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
-  vec3 vSkinPos = vec3(vMapUv, 0.37);
+  vec3 vSkinPos = ${hasMap ? 'vec3(vMapUv, 0.37)' : 'vSkinObj'};
   float skLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
 ` + PATTERN + `
   diffuseColor.rgb = skCol * clamp(0.5 + skLum * 2.6, 0.45, 1.35);`)
@@ -147,7 +151,7 @@ export function makeTexturedSkinMaterial(skinId, src, envMap) {
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = skMetal >= 0.0 ? skMetal : metalnessFactor * 0.25;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += skEmit;');
     };
-    mat.customProgramCacheKey = () => 'tskin' + skin.type + (skin.rough ?? 0.2);
+    mat.customProgramCacheKey = () => 'tskin' + skin.type + (skin.rough ?? 0.2) + (hasMap ? 'm' : 'o');
   }
   mat.userData.skinId = skin.id;
   texCache.set(key, mat);
