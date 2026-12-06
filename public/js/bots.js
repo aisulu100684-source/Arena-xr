@@ -1,8 +1,8 @@
 // Боты для одиночной игры: ходят по карте, ищут врагов в прямой видимости и стреляют.
 import * as THREE from 'three';
-import { Avatar } from './avatar.js?v=202612060741';
-import { WEAPONS, weaponStats } from './weapons.js?v=202612060741';
-import { SKINS } from './skins.js?v=202612060741';
+import { Avatar } from './avatar.js?v=202612060815';
+import { WEAPONS, weaponStats } from './weapons.js?v=202612060815';
+import { SKINS } from './skins.js?v=202612060815';
 
 const NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
 const DIFF = [
@@ -12,7 +12,7 @@ const DIFF = [
   { react: 0.25, err: 0.017, fire: 1.0, view: 90, head: 0.3, speed: 1.08 },
 ];
 const BOT_WEAPONS = ['ak', 'm4', 'smg', 'shotgun', 'pistol', 'ak', 'm4', 'sniper'];
-const _push = new THREE.Vector3(), _d = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _dir = new THREE.Vector3();
+const _push = new THREE.Vector3(), _d = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _dir = new THREE.Vector3(), _c = new THREE.Vector3(), _p = new THREE.Vector3();
 
 export class Bot {
   constructor(game, idx, diff) {
@@ -48,7 +48,11 @@ export class Bot {
     if (!this.alive) return false;
     if (performance.now() - this.spawnT < 1200) return false;
     this.hp -= dmg; this.avatar.hitReact();
-    if (attacker && attacker !== this) { this.target = attacker; this.seenT = Math.max(this.seenT, this.d.react * 0.6); }
+    if (attacker && attacker !== this && attacker.alive) {
+      // в ответ на попадание бот целится только если реально видит стрелка; иначе идёт проверить, откуда стреляли
+      if (this.visibleAim(attacker, _p)) { this.target = attacker; this.seenT = Math.max(this.seenT, this.d.react * 0.6); }
+      else if (!this.target) { this.waypoint = attacker.pos.clone().add(_p.set((Math.random() - 0.5) * 4, 0, (Math.random() - 0.5) * 4)); this.stuckT = 0; }
+    }
     if (this.hp <= 0) {
       this.alive = false; this.deaths++; this.respawnT = 3.5; this.avatar.die();
       return true;
@@ -66,12 +70,26 @@ export class Bot {
       // поле зрения 200° (сзади видят только вблизи)
       _d.subVectors(e.pos, this.pos); _d.y = 0; _d.normalize();
       const fwd = Math.cos(this.yaw) * -_d.z - Math.sin(this.yaw) * _d.x;
-      if (fwd < -0.2 && dist > 6) continue;
-      e.chest(_b);
-      if (!this.world.visible(_a, _b)) continue;
+      if (fwd < -0.2 && dist > 3) continue;
+      if (!this.visibleAim(e, _b)) continue;
       best = e; bestD = dist;
     }
     return best;
+  }
+
+  // Видна ли цель: лучи из глаз в голову, грудь, пояс и колени. Нужно минимум 2 видимые точки,
+  // чтобы бот не «видел» сквозь щели. Возвращает видимую точку для прицеливания (или null).
+  visibleAim(e, out) {
+    this.eye(_a); e.chest(_c);
+    const base = e.pos.y, ch = _c.y - base, hs = [ch, ch + 0.42, ch * 0.62, 0.45];
+    let n = 0, first = -1; this.headVis = false;
+    for (let i = 0; i < 4; i++) {
+      _p.set(e.pos.x, base + hs[i], e.pos.z);
+      if (this.world.visible(_a, _p)) { n++; if (first < 0) first = i; if (i === 1) this.headVis = true; }
+    }
+    if (n < 2) return null;
+    this.aimH = hs[first];
+    return out.set(e.pos.x, base + hs[first], e.pos.z);
   }
 
   eye(out) { return out.set(this.pos.x, this.pos.y + 1.55, this.pos.z); }
@@ -96,8 +114,9 @@ export class Bot {
     const sp = 3.6 * this.d.speed * this.stats.mobility;
     if (this.target && this.target.alive) {
       this.seenT += dt;
-      this.target.chest(_b); this.eye(_a);
-      if (Math.random() < this.d.head) _b.y += 0.45;
+      this.eye(_a);
+      _b.set(this.target.pos.x, this.target.pos.y + (this.aimH ?? 1.15), this.target.pos.z);
+      if (this.headVis && Math.random() < this.d.head) { this.target.chest(_c); _b.y = _c.y + 0.42; }
       _dir.subVectors(_b, _a);
       const dist = _dir.length();
       const wantYaw = Math.atan2(-_dir.x, -_dir.z), wantPitch = Math.asin(THREE.MathUtils.clamp(_dir.y / dist, -1, 1));
@@ -113,7 +132,9 @@ export class Bot {
       // стрельба
       if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) this.ammo = this.stats.mag; }
       else if (this.seenT > this.d.react && now >= this.nextShot) {
-        if (this.ammo <= 0) { this.reloadT = WEAPONS[this.weaponId].reload * 1.2; }
+        // перед выстрелом ещё раз проверяем прямую видимость: цель могла уйти за стену
+        if (!this.world.visible(_a, _b)) { this.nextShot = now + 0.12; this.thinkT = 0; }
+        else if (this.ammo <= 0) { this.reloadT = WEAPONS[this.weaponId].reload * 1.2; }
         else {
           shooting = true; this.ammo--;
           const interval = 60 / this.stats.rpm / this.d.fire;
