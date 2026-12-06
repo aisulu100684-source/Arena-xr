@@ -2,8 +2,8 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612061516';
-import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612061516';
+import { assets } from './assets.js?v=202612061521';
+import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612061521';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.0065;     // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -122,9 +122,9 @@ export const KNIVES = {
   karambit: { name: 'Керамбит', file: 'karambit', rot: [0, 0, 2.678], grip: [0.031, 0.047, 0], ring: [0.071, 0.068, 0], draw: 'ring', drawDur: 0.95, dark: true },
   m9: { name: 'Боевой нож', file: 'combat', rot: [0, 0, 0], grip: [-0.1, 0, 0], draw: 'toss', drawDur: 0.85 },
   extrema: { name: 'Нож Extrema Ratio', file: 'extrema', rot: [0, Math.PI, 0], grip: [0.095, -0.004, 0], draw: 'twirl', drawDur: 0.8 },
-  bayonet: { name: 'Штык-нож M9', file: 'm9', rot: [0, 0, 0], grip: [-0.108, -0.004, 0], draw: 'toss', drawDur: 0.9 },
+  bayonet: { name: 'Штык-нож M9', file: 'm9', rot: [0, 0, 0], grip: [-0.108, -0.004, 0], draw: 'twirl', drawDur: 0.9 },
   // у стилета в модели нет текстур — материалы задаём по именам: [цвет, металл, шероховатость]
-  stiletto: { name: 'Стилет', file: 'stiletto', rot: [0, 0, 0], grip: [-0.1, 0, 0], draw: 'twirl', drawDur: 0.7, mats: { Blade: [0xc9ced4, 0.95, 0.28], Steel: [0x8d939b, 0.9, 0.35], Handle: [0x2a2420, 0.1, 0.75], Symbol: [0xc8a24a, 0.9, 0.3] } },
+  stiletto: { name: 'Стилет', file: 'stiletto', rot: [0, 0, 0], grip: [-0.1, 0, 0], draw: 'flip', drawDur: 0.8, mats: { Blade: [0xc9ced4, 0.95, 0.28], Steel: [0x8d939b, 0.9, 0.35], Handle: [0x2a2420, 0.1, 0.75], Symbol: [0xc8a24a, 0.9, 0.3] } },
   machete: { name: 'Мачете', file: 'machete', rot: [0, 0, 0], grip: [-0.17, -0.007, 0], draw: 'toss', drawDur: 1.0, mr: [0.35, 0.6] },
 };
 export const KNIFE_IDS = Object.keys(KNIVES);
@@ -249,6 +249,10 @@ export function animateKnife(km, dt) {
   if (k.draw < 1) {
     k.draw = Math.min(1, k.draw + dt / (k.drawDur || 0.62));
     const d = k.draw;
+    // как в CS2: нож выходит снизу справа с наклоном и доводится в стойку, пока идёт трюк
+    const rise = 1 - seg(d, 0, 0.42), settle = Math.sin(Math.PI * seg(d, 0.35, 1));
+    py += -0.2 * rise * rise + 0.012 * settle; px += 0.05 * rise; pz += 0.04 * rise;
+    rz += -0.55 * rise; ry += -0.35 * rise;
     if (k.type === 'butterfly') {
       ts = Math.PI * (1 - seg(d, 0.05, 0.55));
       tb = Math.PI * (1 - seg(d, 0.3, 0.95));
@@ -259,10 +263,14 @@ export function animateKnife(km, dt) {
       py += -0.07 * (1 - seg(d, 0, 0.45)) + 0.02 * Math.sin(Math.PI * seg(d, 0.4, 1));
       rx += -0.5 * (1 - seg(d, 0.6, 1));
     } else if (k.type === 'toss') {
-      // боевой нож: подбрасывает и ловит — оборот клинка через голову
-      spin = Math.PI * 2 * seg(d, 0.12, 0.72);
-      py += -0.06 * (1 - seg(d, 0, 0.25)) + 0.09 * Math.sin(Math.PI * seg(d, 0.1, 0.78));
-      pz += -0.03 * Math.sin(Math.PI * seg(d, 0.1, 0.78));
+      // подбрасывает и ловит — оборот клинка через голову
+      spin = Math.PI * 2 * seg(d, 0.3, 0.8);
+      py += 0.1 * Math.sin(Math.PI * seg(d, 0.28, 0.82));
+      pz += -0.03 * Math.sin(Math.PI * seg(d, 0.28, 0.82));
+    } else if (k.type === 'flip') {
+      // выкидной клинок (стилет): клинок выбрасывается из рукояти щелчком, потом прокрутка в пальцах
+      spin = Math.PI * (1 - seg(d, 0.32, 0.46));
+      rx += -Math.PI * 2 * seg(d, 0.55, 0.9);
     } else {
       // прокрутка вдоль рукояти при доставании снизу
       rx += -Math.PI * 4 * (1 - seg(d, 0.05, 0.8));
