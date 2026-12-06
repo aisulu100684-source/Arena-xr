@@ -24,7 +24,7 @@
 Анимации от первого лица (доставание, перезарядка каждого ствола, осмотр) и постановка рук через IK (`public/js/viewarms.js`) сделаны для этого проекта.
 
 ## Ножи (арсенал)
-- Керамбит — JoshAS, «Karambit Knife», OpenGameArt, CC-BY 3.0: https://opengameart.org/content/karambit-knife
+- Керамбит — Diamonddogkz, «Karambit», Sketchfab, CC-BY 4.0: https://sketchfab.com/3d-models/karambit-dfd7606f189a413681305a39b8841ce8
 - Боевой нож — Simon Lübeß (текстуры: Yughues), «Combat Knife», OpenGameArt, CC0: https://opengameart.org/content/combat-knife-0
 - Нож Extrema Ratio — wobba89, «Extrema Ratio Knife», OpenGameArt, CC0: https://opengameart.org/content/extrema-ratio-knife
 - Штык-нож M9 — Firewarden3D, «M9 Bayonet (Default)», Sketchfab, CC-BY 4.0: https://sketchfab.com/3d-models/m9-bayonet-default-36593001f0164a50a2039d9ef1e511ff

@@ -2,8 +2,8 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612061714';
-import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612061714';
+import { assets } from './assets.js?v=202612062036';
+import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612062036';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.0065;     // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -119,7 +119,7 @@ function geometries() {
 // draw — анимация доставания.
 export const KNIVES = {
   butterfly: { name: 'Нож-бабочка', draw: 'butterfly', drawDur: 0.62 },
-  karambit: { name: 'Керамбит', file: 'karambit', rot: [0, 0, 2.678], grip: [0.031, 0.047, 0], ring: [0.071, 0.068, 0], draw: 'ring', drawDur: 0.95, dark: true },
+  karambit: { name: 'Керамбит', file: 'karambit', rot: [-Math.PI / 2, 0, 0], pose: [1.9, 1.45, 0.5, 0], hip: [0.19, -0.165, -0.5], grip: [0.035, 0.022, 0], ring: [0.08, 0.014, 0], draw: 'ring', drawDur: 0.95, raw: true },
   m9: { name: 'Боевой нож', file: 'combat', rot: [0, 0, 0], grip: [-0.1, 0, 0], draw: 'toss', drawDur: 0.85 },
   extrema: { name: 'Нож Extrema Ratio', file: 'extrema', rot: [0, Math.PI, 0], grip: [0.095, -0.004, 0], draw: 'twirl', drawDur: 0.8 },
   bayonet: { name: 'Штык-нож M9', file: 'm9bayonet', rot: [0, Math.PI, 0], grip: [0.095, -0.025, 0], draw: 'twirl', drawDur: 0.9 },
@@ -153,6 +153,7 @@ function buildModelKnife(kd, cfg, opts, stats, src) {
     const mo = kd.mats?.[m.name];
     if (kd.dark) m = new THREE.MeshStandardMaterial({ color: 0x34383e, metalness: 0.85, roughness: 0.32, roughnessMap: brushedTexture() });
     else if (mo) m = new THREE.MeshStandardMaterial({ color: mo[0], metalness: mo[1], roughness: mo[2], roughnessMap: mo[1] > 0.5 ? brushedTexture() : null });
+    else if (kd.raw) m = m.clone();
     else if (kd.mr) { m = m.clone(); m.metalness = kd.mr[0]; m.roughness = kd.mr[1]; }
     else { m = m.clone(); m.metalness = Math.max(m.metalness, 0.55); m.roughness = Math.min(m.roughness, 0.45); }
     m.envMap = env; m.envMapIntensity = 1.1;
@@ -182,8 +183,8 @@ function buildModelKnife(kd, cfg, opts, stats, src) {
   return {
     id: 'knife', cfg, group, inner, scale: 1, melee: true, scope: null, dot: null, stats, zoom: 1,
     muzzle: tip, tip, sight: mk(0.03, 0.03, 0), sightInfo: { iron: true, r: 0 }, fore: null, ammoAnchor: mk(-0.05, 0.03, -0.02),
-    gripR, hip: new THREE.Vector3(0.15, -0.135, -0.42).sub(gripR), gripMarkerR: mk(gripLocal.x, gripLocal.y, 0), gripMarkerL: null,
-    k: { hold, spin, type: kd.draw, drawDur: kd.drawDur, bladePivot: null, bitePivot: null, ts: 0, tb: 0, t: 10, draw: opts.lite ? 1 : 0, inspect: -1, attack: -1, heavy: false, ent: null },
+    gripR, hip: new THREE.Vector3(...(kd.hip || [0.15, -0.135, -0.42])).sub(gripR), gripMarkerR: mk(gripLocal.x, gripLocal.y, 0), gripMarkerL: null,
+    k: { hold, spin, spinAxis: kd.ring ? new THREE.Vector3(0, 0, 1).applyQuaternion(q) : null, pose: kd.pose, type: kd.draw, drawDur: kd.drawDur, bladePivot: null, bitePivot: null, ts: 0, tb: 0, t: 10, draw: opts.lite ? 1 : 0, inspect: -1, attack: -1, heavy: false, ent: null },
     parts: null, anim: { fire: 9, reload: 0 },
   };
 }
@@ -280,26 +281,28 @@ export function animateKnife(km, dt) {
       py += -0.08 * (1 - seg(d, 0, 0.6)); ry += 0.3 * (1 - seg(d, 0.3, 1));
     }
   }
-  // осмотр (F): «флипы» — рукоять крутится вокруг клинка, нож закрывается/открывается, прокрутка в пальцах
+  // осмотр (F) как в CS2: кисть подносит нож ближе к центру, поворачивает его плашмя к себе,
+  // потом другой стороной и обухом вверх, у каждого ножа свой трюк в середине
+  let roll = 0, tilt = 0;
   if (k.inspect >= 0) {
     k.inspect += dt; const t = k.inspect;
-    const lift = seg(t, 0, 0.35) * (1 - seg(t, 2.35, 2.7));
-    rx += -0.5 * lift; ry += 0.45 * lift; px += -0.05 * lift; py += 0.05 * lift; pz += 0.04 * lift;
+    const lift = seg(t, 0, 0.4) * (1 - seg(t, 2.3, 2.75));
+    px += -0.06 * lift; py += 0.045 * lift; pz += 0.03 * lift;
+    roll = 1.15 * seg(t, 0.15, 0.6) - 1.9 * seg(t, 1.45, 1.95) + 0.75 * seg(t, 2.25, 2.75);
+    tilt = 0.25 * Math.sin(Math.PI * seg(t, 1.45, 2.3));
     if (k.type === 'butterfly') {
-      tb += Math.PI * 2 * seg(t, 0.35, 0.8) + Math.PI * 2 * seg(t, 0.85, 1.3);                   // два оборота рукояти
-      ts += Math.PI * (seg(t, 0.55, 0.85) - seg(t, 1.05, 1.35));                                   // складывание и раскрытие
-      rx += Math.PI * 2 * seg(t, 1.45, 2.05);                                                      // прокрутка вокруг рукояти
+      tb += Math.PI * 2 * seg(t, 0.6, 0.95) + Math.PI * 2 * seg(t, 1.0, 1.35);                    // рукоять «бабочкой» два оборота
+      ts += Math.PI * (seg(t, 0.75, 0.95) - seg(t, 1.15, 1.35));                                    // сложить и раскрыть
     } else if (k.type === 'ring') {
-      spin += -Math.PI * 2 * seg(t, 0.4, 0.95) - Math.PI * 2 * seg(t, 1.0, 1.5);                    // вращение на кольце
-      rx += Math.PI * seg(t, 1.6, 2.0) - Math.PI * seg(t, 2.05, 2.35);                              // показать другую сторону
+      spin += -Math.PI * 2 * seg(t, 0.6, 1.0) - Math.PI * 2 * seg(t, 1.0, 1.4);                     // два оборота на пальце в кольце
     } else if (k.type === 'toss') {
-      rx += Math.PI * seg(t, 0.45, 0.9) - Math.PI * seg(t, 1.1, 1.5);                               // показать обе стороны
-      spin += Math.PI * 2 * seg(t, 1.6, 2.2);                                                       // подбросить и поймать
+      spin += Math.PI * 2 * seg(t, 0.75, 1.3); py += 0.06 * Math.sin(Math.PI * seg(t, 0.72, 1.33)); // подбросить и поймать
+    } else if (k.type === 'flip') {
+      spin += Math.PI * (seg(t, 0.7, 0.82) - seg(t, 1.15, 1.27));                                   // сложить и выкинуть клинок
     } else {
-      rx += Math.PI * 2 * seg(t, 0.4, 1.1) + Math.PI * seg(t, 1.3, 1.7) - Math.PI * seg(t, 1.9, 2.3);
+      rx += Math.PI * 2 * seg(t, 0.65, 1.35);                                                       // прокрутка в пальцах
     }
-    rz += 0.5 * Math.sin(Math.PI * seg(t, 2.05, 2.4));
-    if (t > 2.7) k.inspect = -1;
+    if (t > 2.75) k.inspect = -1;
   }
   // удары: лёгкий — взмах справа налево, тяжёлый — укол вперёд
   if (k.attack >= 0) {
@@ -318,8 +321,8 @@ export function animateKnife(km, dt) {
   // лёгкое покачивание
   rz += Math.sin(k.t * 1.3) * 0.015; py += Math.sin(k.t * 2.1) * 0.002;
   k.ts = ts; k.tb = tb; apply(km);
-  if (k.spin) k.spin.rotation.z = spin;
+  if (k.spin) { if (k.spinAxis) k.spin.quaternion.setFromAxisAngle(k.spinAxis, spin); else k.spin.rotation.z = spin; }
   // повороты вокруг рукояти (ось X системы ножа)
   h.rotation.set(rx, 0, 0);     // рукоять лежит на оси X — поворот идёт вокруг неё
-  return { px, py, pz, rx: P[0], ry, rz };
+  return { px, py, pz, rx: P[0], ry, rz, roll, tilt };
 }
