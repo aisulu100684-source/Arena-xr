@@ -61,7 +61,9 @@ for m in bpy.data.materials:
         if re.search(pat, m.name): m.name = nm; break
 # система игры: начало координат в O, ствол −Y → +Y (Blender +Y = three −Z), масштаб k
 O = V(cfg['origin']); k = cfg['length'] / cfg['srcLength']
-M = mathutils.Matrix.Rotation(math.pi, 4, 'Z') @ mathutils.Matrix.Scale(k, 4) @ mathutils.Matrix.Translation(-O)
+# preRotZ (градусы): повернуть исходник так, чтобы ствол смотрел в −Y (точки в config — в исходных координатах)
+R0 = mathutils.Matrix.Rotation(math.radians(cfg.get('preRotZ', 0)), 4, 'Z')
+M = mathutils.Matrix.Rotation(math.pi, 4, 'Z') @ mathutils.Matrix.Scale(k, 4) @ R0 @ mathutils.Matrix.Translation(-O)
 for o in bpy.data.objects:
     if o.type == 'MESH': o.data.transform(M); o.matrix_world = mathutils.Matrix.Identity(4)
 # точки вращения деталей (затвор — по оси канала ствола)

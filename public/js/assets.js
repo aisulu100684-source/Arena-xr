@@ -59,7 +59,7 @@ export function loadGLTF(url, sizeHint = 1e6) {
 }
 
 // реалистичные модели оружия (CC0) и обвесы
-export const REAL_WEAPONS = ['deagle', 'smg', 'ak', 'm4', 'shotgun', 'awp'];
+export const REAL_WEAPONS = ['deagle', 'usp', 'pistol', 'smg', 'ak', 'm4', 'shotgun', 'awp'];
 export const WEAPON_FILES = ['scope-1', 'scope-2', 'scope-3', 'silencer-short', 'silencer-long', 'grip', 'flashlight', 'bipod'];
 
 export const assets = { weapons: {}, soldier: null, arms: null, knives: {} };

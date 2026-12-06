@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612062036';
-import { makeSoldierMaterial } from './charmat.js?v=202612062036';
-import { solveArm } from './avatar.js?v=202612062036';
+import { assets } from './assets.js?v=202612062129';
+import { makeSoldierMaterial } from './charmat.js?v=202612062129';
+import { solveArm } from './avatar.js?v=202612062129';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -186,7 +186,12 @@ export class ViewArms {
     this.model.traverse((o) => {
       if (!o.isMesh) return;
       o.frustumCulled = false; o.castShadow = false; o.receiveShadow = true;
-      if (!mat) { mat = makeSoldierMaterial(o.material, { seed: 7, camo: camo || 'desert' }); mat.userData.charUniforms.uHideParts.value = 0; mat.envMapIntensity = 0.8; }
+      if (!mat) {
+        mat = makeSoldierMaterial(o.material, { seed: 7, camo: camo || 'desert' }); mat.userData.charUniforms.uHideParts.value = 0; mat.envMapIntensity = 0.8;
+        // перчатки тёмные, как у стандартных перчаток в CS2 (рисунок кожи и швы — в текстуре)
+        const g = new THREE.Color().setRGB(0.17, 0.165, 0.16, THREE.SRGBColorSpace);
+        mat.userData.charUniforms.uPal.value[2].set(g.r, g.g, g.b);
+      }
       o.material = mat;
     });
     this.mat = mat;
@@ -257,13 +262,13 @@ export class ViewArms {
     return best;
   }
 
-  setCurl(H, curl, idx) {
+  setCurl(H, curl, idx, thumb) {
     for (let f = 0; f < 4; f++) {
       const c = f === 0 ? idx : curl;
       const amt = [1.05, 1.25, 0.85];
       H.fingers[f].forEach((b, i) => { if (b) b.quaternion.copy(H.rest.get(b)).multiply(_q.setFromAxisAngle(_x, c * amt[i] * H.curlSign)); });
     }
-    const tc = Math.min(1, curl * 0.9);
+    const tc = thumb ?? Math.min(1, curl * 0.9);
     H.thumb.forEach((b, i) => { if (b) b.quaternion.copy(H.rest.get(b)).multiply(_q.setFromAxisAngle(H.thumbAxis.axis, tc * [0.35, 0.45, 0.4][i] * H.thumbAxis.sign)); });
   }
 
@@ -313,7 +318,12 @@ export class ViewArms {
 // ---------------------------------------------------------------------------
 // Контроллер анимаций оружия + постановка рук
 // ---------------------------------------------------------------------------
+// большой палец (сгиб к ладони): у пистолета оба пальца ложатся вдоль рамки, как в CS
+const thumbOf = (t) => t.thumb ?? Math.min(1, t.curl * 0.9);
+export const PL = { p: [-0.012, 0, 0.005], f: [0.5, 0.55, -0.68], n: [1, 0.05, 0] };   // левая рука на пистолете
+export const PT = [null, null];   // большой палец на пистолете (null — по сгибу остальных)
 export class ViewAnim {
+  static PT = PT; static PL = PL;
   constructor(scene, camera, audio) {
     this.scene = scene; this.camera = camera; this.audio = audio;
     this.arms = assets.arms ? new ViewArms(scene) : null;
@@ -459,7 +469,7 @@ export class ViewAnim {
   }
 
   applyTarget(H, T, pole) {
-    this.arms.setCurl(H, T.curl, T.idx ?? T.curl);
+    this.arms.setCurl(H, T.curl, T.idx ?? T.curl, T.thumb);
     this.arms.placeHand(H, T.p, T.f, T.n, T.inset || [0.075, 0.032], pole);
   }
 
@@ -467,15 +477,16 @@ export class ViewAnim {
     if (u <= 0) return a; if (u >= 1) return b;
     return {
       p: a.p.clone().lerp(b.p, u), f: a.f.clone().lerp(b.f, u).normalize(), n: a.n.clone().lerp(b.n, u).normalize(),
+      thumb: thumbOf(a) + (thumbOf(b) - thumbOf(a)) * u,
       curl: a.curl + (b.curl - a.curl) * u, idx: (a.idx ?? a.curl) + ((b.idx ?? b.curl) - (a.idx ?? a.curl)) * u,
       inset: [(a.inset?.[0] ?? 0.075) * (1 - u) + (b.inset?.[0] ?? 0.075) * u, (a.inset?.[1] ?? 0.032) * (1 - u) + (b.inset?.[1] ?? 0.032) * u],
     };
   }
 
   // цель в системе оружия (Godot: +X вправо, +Y вверх, -Z вперёд)
-  gunTarget(p, f, n, curl, idx, inset) {
+  gunTarget(p, f, n, curl, idx, inset, thumb) {
     const g = this.info.gun, q = g.getWorldQuaternion(new THREE.Quaternion());
-    return { p: g.localToWorld(V(...p)), f: V(...f).normalize().applyQuaternion(q), n: V(...n).normalize().applyQuaternion(q), curl, idx, inset };
+    return { p: g.localToWorld(V(...p)), f: V(...f).normalize().applyQuaternion(q), n: V(...n).normalize().applyQuaternion(q), curl, idx, inset, thumb };
   }
   // ладонь на контроллере (grip-пространство WebXR: -Z вдоль пальцев, ладонь левой руки смотрит в +X)
   ctrlTarget(o) {
@@ -505,7 +516,7 @@ export class ViewAnim {
       return this.gunTarget(p.toArray(), [-0.25, 0.75, -0.6], [-0.75, -0.55, 0], 0.55, 0.5, [0.075, 0.02]);
     }
     const p = this.markerPos('GripRight', [0, -0.12, 0.1]);
-    if (I.kind === 'pistol') return this.gunTarget(p, [0, 0.7, -0.7], [-1, 0, 0], 0.9, 0.45, [0.07, 0.03]);
+    if (I.kind === 'pistol') return this.gunTarget(p, [0, 0.7, -0.7], [-1, 0, 0], 0.9, 0.45, [0.07, 0.03], PT[0]);
     return this.gunTarget(p, [0, 0.62, -0.78], [-1, 0, -0.05], 0.88, 0.42, [0.072, 0.03]);
   }
 
@@ -558,7 +569,7 @@ export class ViewAnim {
     // опорная рука: цевьё/хват (у дробовика — едет с цевьём)
     const p = this.markerPos('GripLeft', [0, -0.07, -0.25]);
     p[2] += pump;
-    if (kind === 'pistol') return this.gunTarget([p[0] - 0.012, p[1], p[2] + 0.005], [0.5, 0.55, -0.68], [1, 0.05, 0], 0.88, 0.85, [0.07, 0.032]);
+    if (kind === 'pistol') { const L = PL; return this.gunTarget([p[0] + L.p[0], p[1] + L.p[1], p[2] + L.p[2]], L.f, L.n, 0.88, 0.85, [0.07, 0.032], PT[1]); }
     return this.gunTarget(p, [0.72, 0.32, -0.62], [0.12, 1, 0.05], 0.78, 0.7, [0.07, 0.034]);
   }
 

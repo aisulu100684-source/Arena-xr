@@ -1,10 +1,10 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS } from './settings.js?v=202612062036';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, weaponStats } from './weapons.js?v=202612062036';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612062036';
-import { SKINS } from './skins.js?v=202612062036';
-import { MAPS } from './world.js?v=202612062036';
-import { fetchRooms, isClaudeSite, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612062036';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS } from './settings.js?v=202612062129';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef } from './weapons.js?v=202612062129';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612062129';
+import { SKINS } from './skins.js?v=202612062129';
+import { MAPS } from './world.js?v=202612062129';
+import { fetchRooms, isClaudeSite, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612062129';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -95,7 +95,7 @@ export function initUI(app) {
   function renderArsenal() {
     const lo = app.getLoadout();
     $('weapon-tabs').innerHTML = WEAPON_ORDER.map(w => `<button data-w="${w}" class="${w === current ? 'on' : ''}">${esc(WEAPONS[w].cls)}</button>`).join('');
-    const cfg = lo[current], w = WEAPONS[current];
+    const cfg = lo[current], w = wdef(current, cfg);
     const st = weaponStats(current, cfg);
     const bars = [
       ['Урон', st.dmg * st.pellets / 130, Math.round(st.dmg) + (st.pellets > 1 ? '×' + st.pellets : '')],
@@ -111,7 +111,9 @@ export function initUI(app) {
     // у ножа вместо обвесов — выбор модели
     if (w.melee) $('slots').innerHTML = `<div class="slot"><div class="slot-name">Нож</div><div class="chips">` +
       KNIFE_IDS.map(k => `<button data-knife="${k}" class="${(cfg.model || 'butterfly') === k ? 'on' : ''}">${esc(KNIVES[k].name)}</button>`).join('') + '</div></div>';
-    else $('slots').innerHTML = ['optic', 'muzzle', 'under', 'side'].map(s => {
+    else $('slots').innerHTML = (current === 'pistol' ? `<div class="slot"><div class="slot-name">Модель</div><div class="chips">` +
+      PISTOL_IDS.map(k => `<button data-pistol="${k}" class="${(cfg.model || 'deagle') === k ? 'on' : ''}">${esc(PISTOLS[k].name)}</button>`).join('') + '</div></div>' : '') +
+      ['optic', 'muzzle', 'under', 'side'].map(s => {
       const opts = w.slots[s];
       return `<div class="slot"><div class="slot-name">${SLOT_NAMES[s]}</div><div class="chips">` +
         opts.map(o => `<button data-slot="${s}" data-v="${o}" class="${cfg[s] === o ? 'on' : ''}" ${opts.length === 1 ? 'disabled' : ''}>${esc(ATTACHMENTS[s][o].name)}</button>`).join('') + '</div></div>';
@@ -123,7 +125,7 @@ export function initUI(app) {
   $('slots').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const lo = app.getLoadout();
-    if (b.dataset.knife) lo.knife.model = b.dataset.knife; else lo[current][b.dataset.slot] = b.dataset.v;
+    if (b.dataset.knife) lo.knife.model = b.dataset.knife; else if (b.dataset.pistol) lo.pistol.model = b.dataset.pistol; else lo[current][b.dataset.slot] = b.dataset.v;
     app.setLoadout(lo); renderArsenal();
   });
   $('skins').addEventListener('click', (e) => {

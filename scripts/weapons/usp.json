@@ -1,0 +1,17 @@
+{
+  "src": "/tmp/claude-0/s/758713121636/scratchpad/sf/usp.glb",
+  "out": "/home/user/vr-shooter/public/assets/weapons/real/usp.glb",
+  "srcLength": 1.942, "length": 0.194, "preRotZ": -90,
+  "delete": ["^Object_(4|5|7|10|12|13|14|15)$"],
+  "origin": [-0.55, 0, 0.645],
+  "parts": {
+    "Slide": ["^Object_(19|20|21)$"],
+    "Hammer": ["^Object_32$"], "Trigger": ["^Object_34$"]
+  },
+  "pivots": { "Slide": "center", "Hammer": [-0.8, 0, 0.25], "Trigger": [0, 0, 0.2] },
+  "markers": {
+    "Muzzle": [0.973, 0, 0.48], "Ejection": [0.0, -0.15, 0.55],
+    "GripRight": [-0.55, 0, 0.0], "GripLeft": [-0.5, 0, -0.35]
+  },
+  "tex": 512
+}

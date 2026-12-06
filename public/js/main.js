@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612062036';
-import { TouchControls } from './touch.js?v=202612062036';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612062036';
-import { World, MAPS } from './world.js?v=202612062036';
-import { Player } from './player.js?v=202612062036';
-import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612062036';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612062036';
-import { skinTime } from './skins.js?v=202612062036';
-import { ViewAnim } from './viewarms.js?v=202612062036';
-import { Avatar, viewer } from './avatar.js?v=202612062036';
-import { Bot } from './bots.js?v=202612062036';
-import { FX, Audio } from './fx.js?v=202612062036';
-import { HUD } from './hud.js?v=202612062036';
-import { Net } from './net.js?v=202612062036';
-import { initUI, toast } from './ui.js?v=202612062036';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612062129';
+import { TouchControls } from './touch.js?v=202612062129';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612062129';
+import { World, MAPS } from './world.js?v=202612062129';
+import { Player } from './player.js?v=202612062129';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612062129';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612062129';
+import { skinTime } from './skins.js?v=202612062129';
+import { ViewAnim } from './viewarms.js?v=202612062129';
+import { Avatar, viewer } from './avatar.js?v=202612062129';
+import { Bot } from './bots.js?v=202612062129';
+import { FX, Audio } from './fx.js?v=202612062129';
+import { HUD } from './hud.js?v=202612062129';
+import { Net } from './net.js?v=202612062129';
+import { initUI, toast } from './ui.js?v=202612062129';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -64,7 +64,7 @@ laserDot.scale.setScalar(0.03); laser.visible = laserDot.visible = false; scene.
 // Оружие и руки от первого лица рисуются вторым проходом своей камерой с узким обзором (как viewmodel_fov в CS2):
 // при широком обзоре мира ствол у самой камеры растягивается и уходит по диагонали.
 // Сначала мир (слой 0), потом очистка глубины и оружие (слой VM_LAYER) — оно не проваливается в стены.
-const VM_LAYER = 5, VM_FOV = 54;
+const VM_LAYER = 5, VM_FOV = 47;   // как viewmodel_fov 60 в CS (по горизонтали при 4:3)
 const vmCam = new THREE.PerspectiveCamera(VM_FOV, innerWidth / innerHeight, 0.01, 20);
 vmCam.layers.set(VM_LAYER);
 function tagVM(o) { o.traverse((c) => { if (c.isLight) c.layers.enable(VM_LAYER); else if (!c.isCamera) c.layers.set(VM_LAYER); }); }
@@ -138,6 +138,7 @@ const state = {
 };
 function loadLoadout() { try { return validLoadout(JSON.parse(localStorage.getItem('arenaxr.loadout') || 'null')); } catch { return validLoadout(null); } }
 let loadout = loadLoadout();
+applyPistol(loadout);
 const bots = [];
 const remotes = new Map();
 
@@ -193,6 +194,7 @@ function equip(i, silent) {
 }
 function setLoadout(lo) {
   loadout = validLoadout(lo);
+  applyPistol(loadout); W.ammo.pistol = Math.min(W.ammo.pistol ?? WEAPONS.pistol.mag, WEAPONS.pistol.mag);
   try { localStorage.setItem('arenaxr.loadout', JSON.stringify(loadout)); } catch { }
   rebuildWeapons();
   if (net.connected) net.send({ t: 'loadout', loadout });

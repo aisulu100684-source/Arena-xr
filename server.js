@@ -23,7 +23,7 @@ const MIME = {
 
 // ---------- Оружие: лимиты для проверки попаданий на сервере ----------
 const WEAPON_LIMITS = {
-  pistol: { max: 53 * 2.0, rpm: 300, pellets: 1 },
+  pistol: { max: 53 * 2.0, rpm: 420, pellets: 1 },
   smg: { max: 19 * 1.8, rpm: 850, pellets: 1 },
   ak: { max: 31 * 2.0, rpm: 600, pellets: 1 },
   m4: { max: 27 * 2.0, rpm: 760, pellets: 1 },

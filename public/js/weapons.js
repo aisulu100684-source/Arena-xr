@@ -1,9 +1,9 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612062036';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612062036';
-import { buildKnife, KNIVES } from './knife.js?v=202612062036';
-import { settings } from './settings.js?v=202612062036';
+import { assets } from './assets.js?v=202612062129';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612062129';
+import { buildKnife, KNIVES } from './knife.js?v=202612062129';
+import { settings } from './settings.js?v=202612062129';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -14,37 +14,37 @@ export const WEAPONS = {
     name: 'Desert Eagle', cls: 'Пистолет', model: 'real/deagle', real: true, len: 0.27, att: 0.12,
     dmg: 53, head: 2.0, rpm: 267, auto: false, mag: 7, reload: 2.1, pellets: 1, spread: [0.022, 0.003], recoil: 2.6, range: 45, mobility: 1.0,
     mounts: { optic: [0.18, 0.5], under: [0.62, 0.88], sideUnder: true }, relief: 0.42,
-    hand: [0.11, -0.15, -0.45], hipRot: [-0.12, 0.3, -0.15], slots: { optic: ['none', 'reddot'], muzzle: ['none', 'silencer-short'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.1, -0.15, -0.41], hipRot: [-0.12, 0.3, -0.15], slots: { optic: ['none', 'reddot'], muzzle: ['none', 'silencer-short'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
   },
   smg: {
     name: 'MP5', cls: 'Пистолет-пулемёт', model: 'real/smg', real: true, len: 0.7, att: 0.165,
     dmg: 19, head: 1.8, rpm: 800, auto: true, mag: 30, reload: 1.9, pellets: 1, spread: [0.035, 0.006], recoil: 1.0, range: 35, mobility: 0.97,
     mounts: { optic: 'marker', under: 'marker' }, relief: 0.17,
-    hand: [0.175, -0.16, -0.47], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.15, -0.15, -0.37], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
   },
   ak: {
     name: 'AK-47', cls: 'Штурмовая винтовка', model: 'real/ak', real: true, len: 0.88, att: 0.165,
     dmg: 31, head: 2.0, rpm: 600, auto: true, mag: 30, reload: 2.3, pellets: 1, spread: [0.045, 0.004], recoil: 1.55, range: 70, mobility: 0.9,
     mounts: { optic: 'marker', under: 'marker' }, relief: 0.2,
-    hand: [0.175, -0.16, -0.47], slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.15, -0.15, -0.37], slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
   },
   m4: {
     name: 'M4A1', cls: 'Карабин', model: 'real/m4', real: true, len: 0.84, att: 0.165,
     dmg: 27, head: 2.0, rpm: 760, auto: true, mag: 30, reload: 2.1, pellets: 1, spread: [0.04, 0.003], recoil: 1.2, range: 75, mobility: 0.92,
     mounts: { optic: 'marker', under: 'marker' }, relief: 0.17,
-    hand: [0.175, -0.16, -0.47], slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2', 'scope-3'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.15, -0.15, -0.37], slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2', 'scope-3'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
   },
   shotgun: {
     name: 'M870', cls: 'Дробовик', model: 'real/shotgun', real: true, len: 1.03, att: 0.165,
     dmg: 14, head: 1.5, rpm: 70, auto: false, mag: 6, reload: 2.6, pellets: 9, spread: [0.075, 0.055], recoil: 3.2, range: 14, mobility: 0.93,
     mounts: { optic: [0.33, 0.47], under: 'marker' }, relief: 0.2,
-    hand: [0.175, -0.155, -0.46], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.15, -0.148, -0.37], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
   },
   sniper: {
     name: 'AWP', cls: 'Снайперская винтовка', model: 'real/awp', real: true, len: 1.18, att: 0.165,
     dmg: 115, head: 2.5, rpm: 41, auto: false, mag: 10, reload: 2.9, pellets: 1, spread: [0.09, 0.0006], recoil: 4.5, range: 200, mobility: 0.85,
     mounts: { optic: null, under: 'marker' }, relief: 0.2,
-    hand: [0.175, -0.16, -0.44], slots: { optic: ['builtin'], muzzle: ['none', 'silencer-long'], under: ['none', 'bipod'], side: ['none', 'laser'] },
+    hand: [0.15, -0.15, -0.36], slots: { optic: ['builtin'], muzzle: ['none', 'silencer-long'], under: ['none', 'bipod'], side: ['none', 'laser'] },
   },
   knife: {
     name: 'Нож', cls: 'Нож', melee: true, len: 0.22, att: 0.1,
@@ -81,9 +81,21 @@ export const ATTACHMENTS = {
 };
 export const SLOT_NAMES = { optic: 'Прицел', muzzle: 'Дуло', under: 'Подствольный', side: 'Тактический' };
 
+// пистолет на выбор: у каждого своя модель и характеристики (остальное — из WEAPONS.pistol)
+export const PISTOLS = {
+  deagle: { name: 'Desert Eagle', model: 'real/deagle', len: 0.27, dmg: 53, rpm: 267, mag: 7, reload: 2.1, recoil: 2.6, spread: [0.022, 0.003] },
+  usp: { name: 'USP', model: 'real/usp', len: 0.194, dmg: 35, rpm: 352, mag: 12, reload: 2.2, recoil: 1.3, spread: [0.016, 0.0025] },
+  m1911: { name: 'M1911', model: 'real/pistol', len: 0.22, dmg: 30, rpm: 400, mag: 7, reload: 1.35, recoil: 1.6, spread: [0.02, 0.003] },
+};
+export const PISTOL_IDS = Object.keys(PISTOLS);
+/** Описание оружия с учётом выбранной модели пистолета. */
+export function wdef(id, cfg) { return id === 'pistol' ? { ...WEAPONS.pistol, ...(PISTOLS[cfg?.model] || PISTOLS.deagle) } : WEAPONS[id]; }
+/** Свой пистолет: WEAPONS.pistol получает характеристики выбранной модели (магазин, перезарядка, имя в HUD). */
+export function applyPistol(lo) { Object.assign(WEAPONS.pistol, PISTOLS[lo?.pistol?.model] || PISTOLS.deagle); }
+
 export function defaultLoadout() {
   return {
-    pistol: { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default' },
+    pistol: { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default', model: 'deagle' },
     smg: { optic: 'reddot', muzzle: 'none', under: 'grip', side: 'none', skin: 'digital' },
     ak: { optic: 'reddot', muzzle: 'none', under: 'none', side: 'none', skin: 'default' },
     m4: { optic: 'scope-2', muzzle: 'silencer-short', under: 'grip', side: 'none', skin: 'forest' },
@@ -101,13 +113,14 @@ export function validLoadout(l) {
     for (const s of ['optic', 'muzzle', 'under', 'side']) if (WEAPONS[w].slots[s].includes(src[s])) out[w][s] = src[s];
     if (typeof src.skin === 'string') out[w].skin = src.skin;
     if (w === 'knife' && KNIVES[src.model]) out[w].model = src.model;
+    if (w === 'pistol' && PISTOLS[src.model]) out[w].model = src.model;
   }
   return out;
 }
 
 // Итоговые характеристики с учётом обвесов
 export function weaponStats(id, cfg) {
-  const w = WEAPONS[id];
+  const w = wdef(id, cfg);
   let dmg = 1, recoil = 1, spread = 1, mobility = 1, hip = 1;
   for (const s of ['muzzle', 'under', 'side']) {
     const a = ATTACHMENTS[s][cfg[s]] || {};
@@ -254,7 +267,7 @@ void main(){
 // ---------------- сборка модели ----------------
 // opts: { envMap, lite (для чужих аватаров: без оптики/света), scopeRes }
 export function buildWeapon(id, cfg, opts = {}) {
-  const w = WEAPONS[id];
+  const w = wdef(id, cfg);
   if (w.melee) { const k = buildKnife(id, cfg, opts, weaponStats(id, cfg)); if (!opts.envMap) noEnvFix(k.group); return k; }
   const a = analyze(w.model);
   const M = a.markers;

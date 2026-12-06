@@ -4,9 +4,10 @@
 |---|---|---|---|
 | Карта «Палаццо Спонза» (Crytek Sponza) | Frank Meinl, Crytek; PBR-текстуры — Alexandre Pestana; glTF — Khronos Group | CRYENGINE Limited License Agreement (свободно используется в демо и обучении; для коммерческого релиза проверьте условия) | https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Sponza |
 | Карта «Тренировочная арена» (collision-world) | авторы three.js | MIT | https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf |
-| Оружие: AK-47, MP5 | Stein Games — «Free Classic Weapons Pack» v1.1; доработка (разбивка на подвижные детали, масштаб, линии прицеливания, оптика M40) — проект JedBorseth/shooter | CC0 | https://stein-indie.itch.io/classic-weapons-pack, https://github.com/JedBorseth/shooter |
+| Оружие: AK-47, MP5, M1911 | Stein Games — «Free Classic Weapons Pack» v1.1; доработка (разбивка на подвижные детали, масштаб, линии прицеливания, оптика M40) — проект JedBorseth/shooter | CC0 | https://stein-indie.itch.io/classic-weapons-pack, https://github.com/JedBorseth/shooter |
 | Оружие: AWP (снайперская) | forestie, «AWP», Sketchfab; разбивка на детали, масштаб, линза прицела — scripts/weapon-import.py | CC-BY 4.0 | https://sketchfab.com/3d-models/awp-b7101f0325aa4b0dad8512d0ec67bfa1 |
 | Оружие: Desert Eagle (пистолет) | ELIZION, «Desert Eagle», Sketchfab; разбивка на детали и масштаб — scripts/weapon-import.py | CC-BY 4.0 | https://sketchfab.com/3d-models/desert-eagle-cabde59f5cf24effaf80536e35d04e95 |
+| Оружие: USP (пистолет) | D_U, «low-poly HK USP 9mm», Sketchfab; разбивка на детали и масштаб — scripts/weapon-import.py | CC-BY 4.0 | https://sketchfab.com/3d-models/low-poly-hk-usp-9mm-5a06cfce588d4c6b960b9eda658ec47d |
 | Оружие: M4A1 | 3dmodelscc0 — «Free CC0 Guns & Explosives Pack»; доработка — JedBorseth/shooter | CC0 | https://3dmodelscc0.itch.io/free-cc0-guns-explosives-pack |
 | Оружие: M870 (дробовик) | JedBorseth/shooter (смоделирован по реальным размерам), сканы поверхностей ambientCG (Lennart Demes) | CC0 | https://github.com/JedBorseth/shooter, https://ambientcg.com |
 | Обвесы (прицелы, глушители, рукоять, фонарь, сошки) | Quaternius — «50 Low Poly Guns» | CC0 | https://quaternius.com, сборка GLB: https://github.com/Touhid-HZ/shooter-asset-library |
@@ -20,6 +21,8 @@
 Нож-бабочка (модель и анимации), скины, шейдер камуфляжа солдат, коллиматор, лазер, звуки, эффекты и весь код игры написаны специально для этого проекта.
 
 Исходники реалистичных моделей скачивает `scripts/fetch-real-assets.sh` (закреплённый коммит), игровые файлы собирает `node scripts/build-real-assets.mjs`.
+
+Текстура перчаток и рукавов (кожа, швы, ткань рипстоп) доработана для этого проекта.
 
 Анимации от первого лица (доставание, перезарядка каждого ствола, осмотр) и постановка рук через IK (`public/js/viewarms.js`) сделаны для этого проекта.
 
