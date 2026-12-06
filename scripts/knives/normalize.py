@@ -25,7 +25,19 @@ o.scale = (s, s, s); bpy.ops.object.transform_apply(scale=True)
 bb = [o.matrix_world @ mathutils.Vector(c) for c in o.bound_box]
 c = sum(bb, mathutils.Vector()) / 8
 o.location = -c; bpy.ops.object.transform_apply(location=True)
-if diff:
+if diff and diff.startswith('dir:'):
+    # по материалу: <dir>/<имя>_albedo.png и <имя>_nm.png (набор M9)
+    dd = diff[4:]
+    for m in o.data.materials:
+        m.use_nodes = True; nt = m.node_tree; bsdf = nt.nodes['Principled BSDF']
+        for n in [n for n in nt.nodes if n.type == 'TEX_IMAGE']: nt.nodes.remove(n)
+        t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f'{dd}/{m.name}_albedo.png')
+        nt.links.new(t.outputs['Color'], bsdf.inputs['Base Color'])
+        tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = bpy.data.images.load(f'{dd}/{m.name}_nm.png'); tn.image.colorspace_settings.name = 'Non-Color'
+        nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(tn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], bsdf.inputs['Normal'])
+        met = m.name.lower().startswith('knife')
+        bsdf.inputs['Metallic'].default_value = 0.85 if met else 0.1; bsdf.inputs['Roughness'].default_value = 0.3 if met else 0.7
+elif diff:
     m = bpy.data.materials.new('knife'); m.use_nodes = True
     nt = m.node_tree; bsdf = nt.nodes['Principled BSDF']
     t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(diff)

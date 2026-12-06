@@ -2,8 +2,8 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612061235';
-import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612061235';
+import { assets } from './assets.js?v=202612061309';
+import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612061309';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.0065;     // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -122,6 +122,10 @@ export const KNIVES = {
   karambit: { name: 'Керамбит', file: 'karambit', rot: [0, 0, 2.678], grip: [0.031, 0.047, 0], ring: [0.071, 0.068, 0], draw: 'ring', drawDur: 0.95, dark: true },
   m9: { name: 'Боевой нож', file: 'combat', rot: [0, 0, 0], grip: [-0.1, 0, 0], draw: 'toss', drawDur: 0.85 },
   extrema: { name: 'Нож Extrema Ratio', file: 'extrema', rot: [0, Math.PI, 0], grip: [0.095, -0.004, 0], draw: 'twirl', drawDur: 0.8 },
+  bayonet: { name: 'Штык-нож M9', file: 'm9', rot: [0, 0, 0], grip: [-0.108, -0.004, 0], draw: 'toss', drawDur: 0.9 },
+  // у стилета в модели нет текстур — материалы задаём по именам: [цвет, металл, шероховатость]
+  stiletto: { name: 'Стилет', file: 'stiletto', rot: [0, 0, 0], grip: [-0.1, 0, 0], draw: 'twirl', drawDur: 0.7, mats: { Blade: [0xc9ced4, 0.95, 0.28], Steel: [0x8d939b, 0.9, 0.35], Handle: [0x2a2420, 0.1, 0.75], Symbol: [0xc8a24a, 0.9, 0.3] } },
+  machete: { name: 'Мачете', file: 'machete', rot: [0, 0, 0], grip: [-0.17, -0.007, 0], draw: 'toss', drawDur: 1.0, mr: [0.35, 0.6] },
 };
 export const KNIFE_IDS = Object.keys(KNIVES);
 export const knifeName = (cfg) => (KNIVES[cfg?.model] || KNIVES.butterfly).name;
@@ -143,7 +147,10 @@ function buildModelKnife(kd, cfg, opts, stats, src) {
     if (!o.isMesh) return;
     o.castShadow = true;
     let m = o.material;
+    const mo = kd.mats?.[m.name];
     if (kd.dark) m = new THREE.MeshStandardMaterial({ color: 0x34383e, metalness: 0.85, roughness: 0.32, roughnessMap: brushedTexture() });
+    else if (mo) m = new THREE.MeshStandardMaterial({ color: mo[0], metalness: mo[1], roughness: mo[2], roughnessMap: mo[1] > 0.5 ? brushedTexture() : null });
+    else if (kd.mr) { m = m.clone(); m.metalness = kd.mr[0]; m.roughness = kd.mr[1]; }
     else { m = m.clone(); m.metalness = Math.max(m.metalness, 0.55); m.roughness = Math.min(m.roughness, 0.45); }
     m.envMap = env; m.envMapIntensity = 1.1;
     o.material = skin ? makeTexturedSkinMaterial(skin, m, env) : m;

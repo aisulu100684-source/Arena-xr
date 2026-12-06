@@ -2,9 +2,9 @@
 // руки держат оружие через IK, корпус наклоняется по направлению взгляда, хитбоксы, ник.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612061235';
-import { buildWeapon, disposeWeapon, WEAPONS } from './weapons.js?v=202612061235';
-import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr } from './charmat.js?v=202612061235';
+import { assets } from './assets.js?v=202612061309';
+import { buildWeapon, disposeWeapon, WEAPONS } from './weapons.js?v=202612061309';
+import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr } from './charmat.js?v=202612061309';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _seg = new THREE.Line3(), _cp = new THREE.Vector3(), _rp = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _m = new THREE.Matrix4();
@@ -124,12 +124,15 @@ export class Avatar {
     this.weapon = buildWeapon(id, cfg, { lite: true, envMap: this.envMap });
     this.weaponId = id;
     const g = this.weapon.group;
-    g.rotation.set(0, Math.PI, 0);  // ствол по +Z — туда смотрит модель
-    // рукоять — в точку правой кисти относительно плеча
+    // ствол по +Z — туда смотрит модель; нож — остриём вперёд и чуть вверх, как в боевой стойке
     const pistol = id === 'pistol', knife = id === 'knife';
-    const hand = knife ? new THREE.Vector3(-0.02, -0.3, 0.32) : pistol ? new THREE.Vector3(0.1, -0.08, 0.42) : new THREE.Vector3(0.04, -0.15, 0.13);
-    const gr = this.weapon.gripR;
-    g.position.copy(hand).sub(new THREE.Vector3(-gr.x, gr.y, -gr.z));
+    g.rotation.set(knife ? -0.35 : 0, Math.PI, knife ? 0.25 : 0);
+    if (knife) g.scale.setScalar(1.3); // иначе издалека нож не разглядеть
+    // рукоять — в точку правой кисти относительно плеча
+    const hand = knife ? new THREE.Vector3(0.03, -0.24, 0.42) : pistol ? new THREE.Vector3(0.1, -0.08, 0.42) : new THREE.Vector3(0.03, -0.1, 0.17); // приклад в плечо, оружие на уровне щеки
+    g.updateMatrix();
+    const gr = this.weapon.gripR.clone().applyMatrix4(g.matrix).sub(g.position);
+    g.position.copy(hand).sub(gr);
     this.aim.add(g);
   }
 
@@ -211,7 +214,7 @@ export class Avatar {
       const pole = new THREE.Vector3(-0.45, -0.5, -0.25).applyMatrix4(this.root.matrixWorld);
       solveArm(this.armR[0], this.armR[1], this.armR[2], target, pole);
       // кисть: пальцы вниз-вперёд вдоль рукояти
-      this.orientHand(this.armR[2], this.armR[3], new THREE.Vector3(0, -0.8, 0.6));
+      this.orientHand(this.armR[2], this.armR[3], this.weaponId === 'knife' ? new THREE.Vector3(0.35, -1, 0.15) : new THREE.Vector3(0, -0.8, 0.6));
     }
     if (W.gripMarkerL && this.armL[0]) {
       const target = W.gripMarkerL.getWorldPosition(new THREE.Vector3());

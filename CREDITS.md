@@ -25,4 +25,7 @@
 - Керамбит — JoshAS, «Karambit Knife», OpenGameArt, CC-BY 3.0: https://opengameart.org/content/karambit-knife
 - Боевой нож — Simon Lübeß (текстуры: Yughues), «Combat Knife», OpenGameArt, CC0: https://opengameart.org/content/combat-knife-0
 - Нож Extrema Ratio — wobba89, «Extrema Ratio Knife», OpenGameArt, CC0: https://opengameart.org/content/extrema-ratio-knife
+- Штык-нож M9 — khairul169, «M9 Knife PBR», OpenGameArt, CC0: https://opengameart.org/content/m9-knife-pbr
+- Стилет — tigeruppercut, «Stiletto Dagger», OpenGameArt, CC0: https://opengameart.org/content/stiletto-dagger
+- Мачете — lucian-pavel, «PBR Machete CC0», OpenGameArt, CC0: https://opengameart.org/content/pbr-machete-cc0
 - Модели переведены в GLB и выровнены скриптом scripts/knives/normalize.py (Blender); анимации доставания и осмотра сделаны вручную.

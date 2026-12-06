@@ -63,7 +63,7 @@ export const REAL_WEAPONS = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper'];
 export const WEAPON_FILES = ['scope-1', 'scope-2', 'scope-3', 'silencer-short', 'silencer-long', 'grip', 'flashlight', 'bipod'];
 
 export const assets = { weapons: {}, soldier: null, arms: null, knives: {} };
-export const KNIFE_FILES = ['karambit', 'combat', 'extrema'];
+export const KNIFE_FILES = ['karambit', 'combat', 'extrema', 'm9', 'stiletto', 'machete'];
 
 export async function loadCoreAssets() {
   const ws = WEAPON_FILES.map(n => loadGLTF(`assets/weapons/${n}.glb`, 60e3).then(g => { assets.weapons[n] = g.scene; }));
