@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612060932';
-import { TouchControls } from './touch.js?v=202612060932';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612060932';
-import { World, MAPS } from './world.js?v=202612060932';
-import { Player } from './player.js?v=202612060932';
-import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612060932';
-import { knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT } from './knife.js?v=202612060932';
-import { skinTime } from './skins.js?v=202612060932';
-import { ViewAnim } from './viewarms.js?v=202612060932';
-import { Avatar, viewer } from './avatar.js?v=202612060932';
-import { Bot } from './bots.js?v=202612060932';
-import { FX, Audio } from './fx.js?v=202612060932';
-import { HUD } from './hud.js?v=202612060932';
-import { Net } from './net.js?v=202612060932';
-import { initUI, toast } from './ui.js?v=202612060932';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612061023';
+import { TouchControls } from './touch.js?v=202612061023';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612061023';
+import { World, MAPS } from './world.js?v=202612061023';
+import { Player } from './player.js?v=202612061023';
+import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612061023';
+import { knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT } from './knife.js?v=202612061023';
+import { skinTime } from './skins.js?v=202612061023';
+import { ViewAnim } from './viewarms.js?v=202612061023';
+import { Avatar, viewer } from './avatar.js?v=202612061023';
+import { Bot } from './bots.js?v=202612061023';
+import { FX, Audio } from './fx.js?v=202612061023';
+import { HUD } from './hud.js?v=202612061023';
+import { Net } from './net.js?v=202612061023';
+import { initUI, toast } from './ui.js?v=202612061023';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -101,10 +101,11 @@ const W = { reloadDur: 1, idx: 2, prevIdx: 0, inspectT: -1, melee: null, tipPrev
 for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
 const curId = () => WEAPON_ORDER[W.idx];
 const curCfg = () => loadout[curId()];
+const NO_ROT = [0, 0, 0];
 const NO_POSE = [0, 0, 0, 0, 0, 0];
 function curModel() {
   const id = curId();
-  if (!W.models[id]) W.models[id] = buildWeapon(id, loadout[id], { envMap: settings.envMap ? envMap : null, scopeRes: settings.scopeRes });
+  if (!W.models[id]) W.models[id] = buildWeapon(id, loadout[id], { envMap, scopeRes: settings.scopeRes });   // своё оружие всегда с отражениями: без них металл чёрный
   return W.models[id];
 }
 function rebuildWeapons() {
@@ -141,6 +142,9 @@ function setLoadout(lo) {
 // ================= VR =================
 const xr = { ctrls: [], grips: [], gunCtrl: null, offCtrl: null, offGrip: null, prevButtons: {}, snapReady: true, session: null };
 const ctrlFactory = new XRControllerModelFactory();
+// «тело» для рук в VR: под головой, поворачивается только по рыску
+const vrBody = new THREE.Object3D(); rig.add(vrBody);
+const vrArmsOn = () => !!(state.vr && vanim?.arms && xr.offGrip && !settings.leftHanded);
 for (let i = 0; i < 2; i++) {
   const c = renderer.xr.getController(i), g = renderer.xr.getControllerGrip(i);
   rig.add(c, g); xr.ctrls.push(c); xr.grips.push(g);
@@ -155,13 +159,18 @@ function assignHands() {
   xr.gunCtrl = gi >= 0 ? xr.ctrls[gi] : null;
   xr.offCtrl = oi >= 0 ? xr.ctrls[oi] : null;
   xr.offGrip = oi >= 0 ? xr.grips[oi] : null;
-  xr.grips.forEach((g, i) => { if (g.userData.model) g.userData.model.visible = i !== gi; });
+  syncCtrlModels();
   if (state.vr && state.running) {
     const wm = curModel(); gunParent().add(wm.group);
     if (xr.offGrip) hud.initVR(camera, xr.offGrip);
   }
 }
 
+// модели контроллеров: в руке с оружием не нужна; если видны руки — не нужна и во второй
+function syncCtrlModels() {
+  const gi = xr.ctrls.indexOf(xr.gunCtrl), arms = vrArmsOn();
+  xr.grips.forEach((g, i) => { if (g.userData.model) g.userData.model.visible = i !== gi && !arms; });
+}
 async function enterVR() {
   if (!navigator.xr) throw new Error('WebXR недоступен в этом браузере');
   const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
@@ -179,6 +188,7 @@ async function enterVR() {
   hud.initVR(camera, xr.offGrip || xr.grips[0]);
   hud.setVRVisible(true);
   const wm = curModel(); gunParent().add(wm.group); hud.attachGunAmmo(wm);
+  vanim?.mount(vrBody, true); syncCtrlModels();
   hud.show(false);
 }
 function onXREnd() {
@@ -187,6 +197,7 @@ function onXREnd() {
   camera.position.set(0, player.eye, 0);
   hud.setVRVisible(false);
   const wm = curModel(); camera.add(wm.group);
+  vanim?.mount(camera, false); syncCtrlModels();
   if (state.running) pause(true);
 }
 
@@ -522,14 +533,19 @@ function vrMelee(dt, wm, now) {
   const prev = W.tipPrev; W.tipPrev = tip.clone();
   if (!prev || dt <= 0) return;
   const speed = tip.distanceTo(prev) / dt;
-  if (speed < 2.2 || now < W.nextShot || !player.alive) return;
+  if (speed < 1.6 || now < W.nextShot || !player.alive) return;
   for (const e of game.allEntities()) {
     if (e === me || !e.alive) continue;
     const p = e.pos;
     const seg = new THREE.Line3(V(p.x, p.y + 0.3, p.z), V(p.x, p.y + 1.45, p.z));
-    const cp = seg.closestPointToPoint(tip, true, V());
-    const head = e.avatar ? e.avatar.headPos(V()).distanceTo(tip) < 0.17 : false;
-    if (head || cp.distanceTo(tip) < 0.3) {
+    // быстрый взмах за кадр пролетает далеко — проверяем весь путь кончика, а не только конец
+    let near = 9, head = false;
+    for (let k = 0; k <= 4; k++) {
+      const q = V().lerpVectors(prev, tip, k / 4);
+      near = Math.min(near, seg.closestPointToPoint(q, true, V()).distanceTo(q));
+      if (e.avatar && e.avatar.headPos(V()).distanceTo(q) < 0.18) head = true;
+    }
+    if (head || near < 0.35) {
       W.nextShot = now + 0.45;
       const dir = tip.clone().sub(prev).normalize();
       audio.swing(speed > 4.5);
@@ -537,6 +553,18 @@ function vrMelee(dt, wm, now) {
       break;
     }
   }
+}
+
+// VR: курок — укол ножом туда, куда направлено лезвие (если до противника дотянуться)
+function vrStab(wm, now) {
+  if (now < W.nextShot || !player.alive) return;
+  W.nextShot = now + 0.45; W.shootT = 0.3;
+  const origin = wm.group.localToWorld(wm.gripR.clone()), dir = V(0, 0, -1).transformDirection(wm.group.matrixWorld);
+  audio.swing(false); haptic(xr.gunCtrl, 0.5, 30);
+  W.stabT = 0.18;
+  const res = resolveShot(origin, dir, 1.25, me);
+  if (res.entity) meleeHit(res.entity, WEAPONS.knife.dmg, res.head, res.point, dir, origin);
+  else if (res.normal) { fx.impact(res.point, res.normal, 'wall'); audio.click(2800, 0.15, 0.03); }
 }
 
 function onKill(killer, victim, weapon, head) {
@@ -724,6 +752,7 @@ function updateGame(dt, now) {
     const pressed = state.vr ? inp.firePressed : (inp.fire && !W.lastTrigger);
     if (w.melee) {
       if (!state.vr) { if (inp.ads) fire(now, true); else if (inp.fire) fire(now, false); }
+      else if (inp.firePressed) vrStab(wm, now);
       if (W.melee && now >= W.melee.at) { resolveMelee(W.melee.heavy); W.melee = null; }
     } else if (inp.fire && (w.auto || pressed)) fire(now);
     W.lastTrigger = inp.fire;
@@ -757,7 +786,8 @@ function updateGame(dt, now) {
     // клип (доставание, перезарядка, осмотр): смещение и поворот оружия; руки ставятся ниже по IK
     const o = vanim ? vanim.step(dbg.freeze ? 0 : dt) : NO_POSE;
     // от бедра ствол чуть смотрит к прицелу — видно бок оружия (как во вьюмоделях шутеров)
-    g.rotation.set(W.kickRot + o[0], o[1] + (vanim?.arms ? 0.035 : 0.075) * (1 - W.ads), o[2] - 0.03 * (1 - W.ads));
+    const hr = wm.hipRot || NO_ROT, ha = 1 - W.ads;   // наклон оружия у бедра (у пистолета — чтобы затвор не прятался за руками)
+    g.rotation.set(W.kickRot + o[0] + hr[0] * ha, o[1] + ((vanim?.arms ? 0.035 : 0.075) + hr[1]) * ha, o[2] + (hr[2] - 0.03) * ha);
     g.position.x += o[3]; g.position.y += o[4]; g.position.z += o[5];
     if (W.inspectT >= 0 && !vanim) {   // осмотр: повернуть боком, показать скин, вернуть
       W.inspectT += dt; const t = W.inspectT;
@@ -776,7 +806,12 @@ function updateGame(dt, now) {
     hud.crosshair(THREE.MathUtils.lerp(st.spreadHip, st.spreadAds, W.ads) * (1 + player.moving) * innerHeight * 0.7, W.ads > 0.6 && !si.iron);
   } else {
     updateVRGun(dt, inp, wm);
-    vanim?.pose(dt, false);
+    // руки: правая на рукояти, левая на цевье (хват двумя руками) или на своём контроллере
+    vrBody.position.copy(camera.position);
+    _e1.setFromQuaternion(camera.quaternion, 'YXZ'); vrBody.rotation.set(0, _e1.y, 0);
+    vrBody.updateMatrixWorld(true);
+    const armsOn = vrArmsOn();
+    vanim?.pose(dt, armsOn && player.alive, armsOn ? { off: xr.offGrip, twoHand: W.twoHand } : null);
   }
   updateDot(wm);
   // --- фонарь и лазер ---
@@ -819,39 +854,70 @@ function turnRig(angle) {
 }
 
 // VR: оружие в руке, хват двумя руками
-const _base = new THREE.Quaternion(), _fwd = V();
+const _base = new THREE.Quaternion(), _fwd = V(), _e1 = new THREE.Euler();
 function updateVRGun(dt, inp, wm) {
   if (wm !== curModel()) return;   // устаревшая модель — не прикреплять обратно
   const g = wm.group;
   if (g.parent !== gunParent()) gunParent().add(g);
   g.visible = player.alive;
   // базовое положение в руке: рукоять модели — в ладони контроллера
-  _base.setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(settings.gunAngle), 0, 0));
+  _base.setFromEuler(_e1.set(THREE.MathUtils.degToRad(settings.gunAngle), 0, 0));
   g.quaternion.copy(_base);
   g.position.copy(wm.gripR).applyQuaternion(g.quaternion).negate().add(_v1.set(0, -0.02, 0.05));
-  if (wm.melee) { vrMelee(dt, wm, performance.now() / 1000); return; }
-  // хват двумя руками: левая рука у цевья
-  const ctrl = xr.gunCtrl, off = xr.offGrip;
-  if (inp.grab && ctrl && off && wm.fore) {
-    off.getWorldPosition(_v1); wm.fore.getWorldPosition(_v2);
-    if (W.twoHand || _v1.distanceTo(_v2) < 0.2) {
-      if (!W.twoHand) haptic(xr.offCtrl, 0.4, 30);
-      W.twoHand = true;
-      g.updateMatrixWorld(); g.getWorldPosition(_v3);
-      _fwd.subVectors(_v1, _v3).normalize();
-      // вектор от рукояти к цевью в системе оружия
-      const foreLocal = V().copy(wm.fore.position).applyMatrix4(wm.inner.matrix).normalize();
-      ctrl.getWorldQuaternion(_q1);
-      const upW = V(0, 1, 0).applyQuaternion(_q1);
-      _m1.lookAt(_v3, _v3.clone().add(_fwd), upW);
-      const qWorldLook = new THREE.Quaternion().setFromRotationMatrix(_m1);   // -Z -> к левой руке
-      const qFore = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), foreLocal); // -Z -> к цевью (в оружии)
-      const qWorld = qWorldLook.multiply(qFore.invert());
-      g.quaternion.copy(_q1.invert().multiply(qWorld));
-    }
-  } else W.twoHand = false;
+  if (wm.melee) {
+    // нож в VR тоже раскрывается/крутится (но поворот кисти задаёт сам контроллер)
+    animateKnife(wm, dt); wm.k.hold.rotation.x += 0.75;
+    if (W.stabT > 0) { W.stabT -= dt; g.position.z -= Math.sin(Math.max(0, W.stabT) / 0.18 * Math.PI) * 0.12; }
+    vrMelee(dt, wm, performance.now() / 1000); return;
+  }
+  twoHandGrip(inp, wm, g);
   g.position.z += W.kick; g.rotateX(W.kickRot);
   if (W.reloadT > 0) g.rotateZ(0.6);
+}
+
+// Хват двумя руками: оружие направлено от правой руки к левой (как настоящая винтовка).
+// Включается сам, когда левая рука подносится к цевью, или кнопкой хвата рядом с ним;
+// отпускается, когда левую руку убрали (или отпустили кнопку хвата).
+const _gL = new THREE.Vector3(), _gH = new THREE.Vector3(), _gA = new THREE.Vector3(), _gU = new THREE.Vector3(), _gD = new THREE.Vector3(), _gW = new THREE.Vector3();
+const _gM1 = new THREE.Matrix4(), _gM2 = new THREE.Matrix4(), _gQ = new THREE.Quaternion();
+function twoHandGrip(inp, wm, g) {
+  const ctrl = xr.gunCtrl, off = xr.offGrip;
+  if (!ctrl || !off || !wm.fore || W.reloadT > 0 || !player.alive) { W.twoHand = false; return; }
+  wm.inner.updateMatrix();
+  _gA.copy(wm.fore.position).applyMatrix4(wm.inner.matrix).sub(wm.gripR);   // рукоять -> цевьё (в оружии)
+  const foreLen = _gA.length();
+  if (foreLen < 0.1) { W.twoHand = false; return; }   // пистолет: держится одной рукой
+  _gA.divideScalar(foreLen);
+  ctrl.updateMatrixWorld(true);
+  off.getWorldPosition(_gL);
+  _gH.set(0, -0.02, 0.05).applyMatrix4(ctrl.matrixWorld);                    // точка рукояти в ладони
+  const dist = _gL.distanceTo(_gH);
+  _gD.subVectors(_gL, _gH).divideScalar(dist || 1);
+  // куда смотрит ствол при обычном хвате одной рукой
+  ctrl.getWorldQuaternion(_gQ);
+  const baseFwd = _gW.copy(_gA).applyQuaternion(_base).applyQuaternion(_gQ);
+  const ahead = _gD.dot(baseFwd);
+  if (!W.twoHand) {
+    g.updateMatrixWorld(true);
+    const dFore = wm.fore.getWorldPosition(_v2).distanceTo(_gL);
+    if ((inp.grab && dFore < 0.25) || dFore < 0.12) { W.twoHand = true; W.twoAuto = !inp.grab; haptic(xr.offCtrl, 0.4, 30); }
+  } else {
+    if (inp.grab) W.twoAuto = false;
+    const keep = inp.grab ? dist < foreLen + 0.4 : (Math.abs(dist - foreLen) < 0.2 && ahead > 0.5);
+    if (!keep || (!inp.grab && !W.twoAuto)) { W.twoHand = false; W.twoAuto = false; }
+  }
+  if (!W.twoHand) return;
+  // верх оружия — по верху контроллера правой руки
+  _gU.set(0, 1, 0).applyQuaternion(_base).applyQuaternion(_gQ);
+  _gU.addScaledVector(_gD, -_gU.dot(_gD)).normalize();
+  const gu = _v3.set(0, 1, 0).addScaledVector(_gA, -_gA.y).normalize();
+  _gM1.makeBasis(_gD, _gU, _v1.crossVectors(_gD, _gU));
+  _gM2.makeBasis(_gA, gu, _v2.crossVectors(_gA, gu)).transpose();
+  const qWorld = new THREE.Quaternion().setFromRotationMatrix(_gM1.multiply(_gM2));
+  g.quaternion.copy(_gQ.invert()).multiply(qWorld);
+  // рукоять остаётся в ладони
+  const pW = _v1.copy(wm.gripR).applyQuaternion(qWorld).negate().add(_gH);
+  g.position.copy(ctrl.worldToLocal(pW));
 }
 
 

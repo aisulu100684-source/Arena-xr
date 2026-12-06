@@ -1,9 +1,9 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612060932';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612060932';
-import { buildKnife } from './knife.js?v=202612060932';
-import { settings } from './settings.js?v=202612060932';
+import { assets } from './assets.js?v=202612061023';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612061023';
+import { buildKnife } from './knife.js?v=202612061023';
+import { settings } from './settings.js?v=202612061023';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -14,7 +14,7 @@ export const WEAPONS = {
     name: 'M1911', cls: 'Пистолет', model: 'real/pistol', real: true, len: 0.22, att: 0.12,
     dmg: 28, head: 2.0, rpm: 420, auto: false, mag: 7, reload: 1.35, pellets: 1, spread: [0.022, 0.003], recoil: 1.6, range: 45, mobility: 1.0,
     mounts: { optic: [0.18, 0.5], under: [0.62, 0.88], sideUnder: true }, relief: 0.42,
-    hand: [0.105, -0.135, -0.39], slots: { optic: ['none', 'reddot'], muzzle: ['none', 'silencer-short'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.11, -0.15, -0.42], hipRot: [-0.12, 0.3, -0.15], slots: { optic: ['none', 'reddot'], muzzle: ['none', 'silencer-short'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
   },
   smg: {
     name: 'MP5', cls: 'Пистолет-пулемёт', model: 'real/smg', real: true, len: 0.7, att: 0.165,
@@ -254,7 +254,7 @@ void main(){
 // opts: { envMap, lite (для чужих аватаров: без оптики/света), scopeRes }
 export function buildWeapon(id, cfg, opts = {}) {
   const w = WEAPONS[id];
-  if (w.melee) return buildKnife(id, cfg, opts, weaponStats(id, cfg));
+  if (w.melee) { const k = buildKnife(id, cfg, opts, weaponStats(id, cfg)); if (!opts.envMap) noEnvFix(k.group); return k; }
   const a = analyze(w.model);
   const M = a.markers;
   const s = w.real ? 1 : w.len / a.L;   // единицы модели -> метры (реалистичные модели уже в метрах)
@@ -429,9 +429,24 @@ export function buildWeapon(id, cfg, opts = {}) {
   out.hip = new THREE.Vector3(...(w.hand || w.hip)).sub(M.GripRight ? out.gripR : new THREE.Vector3());
   out.gripMarkerL = M.GripLeft ? mk(M.GripLeft.x, M.GripLeft.y, M.GripLeft.z) : out.fore;
   out.gripMarkerR = M.GripRight ? mk(M.GripRight.x, M.GripRight.y, M.GripRight.z) : null;
+  out.hipRot = w.hipRot || null;
 
   group.traverse((o) => { if (o.isMesh) { o.castShadow = !opts.lite || true; } });
+  if (!env) noEnvFix(group);
   return out;
+}
+
+// Без карты окружения металл отражает «пустоту» и выглядит чёрным (нож, пистолет на низких
+// настройках, телефоне и Quest). Таким материалам снижаем металличность — деталь снова видна.
+function noEnvFix(group) {
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!m?.isMeshStandardMaterial || m.envMap || m.userData.noEnvFix) continue;
+      m.userData.noEnvFix = true;
+      if (m.metalness > 0.3) { m.metalness = 0.3 + (m.metalness - 0.3) * 0.25; m.roughness = Math.max(m.roughness, 0.35); m.needsUpdate = true; }
+    }
+  });
 }
 
 export function disposeWeapon(wm) {

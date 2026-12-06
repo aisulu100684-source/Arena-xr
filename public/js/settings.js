@@ -21,7 +21,7 @@ export const GRAPHICS_FIELDS = [
   { key: 'aniso', name: 'Анизотропная фильтрация', desc: 'Чёткость текстур под углом', type: 'select', values: [1, 2, 4, 8, 16], options: ['Выкл', '2x', '4x', '8x', '16x'] },
   { key: 'msaa', name: 'Сглаживание MSAA', desc: 'Применяется после перезагрузки страницы', type: 'check' },
   { key: 'bloom', name: 'Пост-обработка (свечение)', desc: 'Bloom для вспышек и неона — только на ПК', type: 'check' },
-  { key: 'envMap', name: 'Отражения на оружии', desc: 'Карта окружения для металлических скинов', type: 'check' },
+  { key: 'envMap', name: 'Отражения на оружии ботов и игроков', desc: 'Своё оружие всегда с отражениями', type: 'check' },
   { key: 'dynLights', name: 'Динамический свет', desc: 'Вспышки выстрелов и фонари освещают сцену', type: 'check' },
   { key: 'particles', name: 'Частицы', desc: 'Искры, пыль, кровь', type: 'select', options: ['Минимум', 'Средне', 'Много'] },
   { key: 'decals', name: 'Следы от пуль', desc: 'Сколько следов хранится', type: 'range', min: 0, max: 150, step: 10, fmt: v => v },

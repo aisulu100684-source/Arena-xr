@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612060932';
-import { makeSoldierMaterial } from './charmat.js?v=202612060932';
-import { solveArm } from './avatar.js?v=202612060932';
+import { assets } from './assets.js?v=202612061023';
+import { makeSoldierMaterial } from './charmat.js?v=202612061023';
+import { solveArm } from './avatar.js?v=202612061023';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -282,7 +282,7 @@ export class ViewArms {
     const wrist = V().copy(p).addScaledVector(y, -inset[0]).addScaledVector(z, -inset[1]);
     // плечо: базовый вынос вперёд/внутрь (как при изготовке к стрельбе), а если не дотягиваемся — ещё к цели
     H.upper.position.copy(H.upperP);
-    if (H.shoulder) {
+    if (H.shoulder && !this.vr) {
       const parentInv = H.upper.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
       const cq = this.group.parent ? this.group.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
       H.upper.position.add(H.shoulder.clone().applyQuaternion(cq).applyQuaternion(parentInv).divide(H.upper.parent.getWorldScale(V())));
@@ -292,7 +292,8 @@ export class ViewArms {
     const la = H.upper.getWorldPosition(V()).distanceTo(H.fore.getWorldPosition(V())) + H.fore.getWorldPosition(V()).distanceTo(H.hand.getWorldPosition(V()));
     const dist = sh.distanceTo(wrist), over = dist - la * 0.96;
     if (over > 0) {
-      const dirW = V().subVectors(wrist, sh).normalize().multiplyScalar(Math.min(over, 0.16));
+      // в VR рука обязана дотянуться до контроллера — плечо может уехать дальше
+      const dirW = V().subVectors(wrist, sh).normalize().multiplyScalar(Math.min(over, this.vr ? 0.5 : 0.16));
       const parentInv = H.upper.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
       const scl = H.upper.parent.getWorldScale(V());
       dirW.applyQuaternion(parentInv).divide(scl);
@@ -359,6 +360,8 @@ export class ViewAnim {
     return c.dur;
   }
   stop(name) { if (!name || this.name === name) { this.clip = null; this.name = ''; } }
+  // руки крепятся к камере (ПК) или к «телу» под головой (VR: поворот только по рыску)
+  mount(obj, vr) { if (!this.arms) return; obj.add(this.arms.group); this.arms.vr = !!vr; this.arms.group.position.set(0, vr ? -0.08 : 0, vr ? 0.06 : 0); }
   get playing() { return this.clip ? this.name : ''; }
 
   // dt — шаг; возвращает смещение позы оружия (для main.js) — до расстановки рук
@@ -380,7 +383,8 @@ export class ViewAnim {
   }
 
   // после того как оружие поставлено: детали из клипа и руки по IK
-  pose(dt, visible) {
+  // vr: { off: объект левого контроллера, twoHand: держит ли цевьё } — только в VR
+  pose(dt, visible, vr) {
     const wm = this.wm, I = this.info, A = this.arms;
     if (A) A.group.visible = !!(visible && wm);
     this.updateDrops(dt);
@@ -416,15 +420,17 @@ export class ViewAnim {
     wm.group.updateMatrixWorld(true);
     if (!A || !A.ok || !A.group.visible) { A && (A.shell.visible = false); return; }
     A.group.updateMatrixWorld(true);
-    const cam = this.camera;
+    const cam = vr ? A.group.parent : this.camera;
     const poleR = cam.localToWorld(V(0.75, -0.9, 0.25)), poleL = cam.localToWorld(V(-0.75, -0.9, 0.1));
+    // VR: свободная левая рука сжимает контроллер
+    const offT = vr ? this.ctrlTarget(vr.off) : null;
     if (I.melee) {
       const k = wm.gripMarkerR;
       if (k) {
         const p = k.getWorldPosition(V()); const q = k.getWorldQuaternion(new THREE.Quaternion());
         this.applyTarget(A.R, { p, f: V(0, 0, -1).applyQuaternion(q).add(V(0, 0.5, 0).applyQuaternion(q)), n: V(-1, 0, 0).applyQuaternion(q), curl: 0.9, idx: 0.85, inset: [0.07, 0.03] }, poleR);
       }
-      this.applyTarget(A.L, this.camTarget([-0.3, -0.75, 0.05], [0.2, 1, -0.2], [1, 0, 0], 0.4), poleL);
+      this.applyTarget(A.L, offT || this.camTarget([-0.3, -0.75, 0.05], [0.2, 1, -0.2], [1, 0, 0], 0.4), poleL);
       A.shell.visible = false;
       return;
     }
@@ -437,7 +443,7 @@ export class ViewAnim {
       const w = Math.min(1, ang / 0.5);
       if (w > 0.001) rhT = this.blend(rhT, this.targetR('bolt'), w);
     }
-    const lhT = this.blend(this.targetL(lhK.a), this.targetL(lhK.b), lhK.u);
+    const lhT = vr && !vr.twoHand ? offT : this.blend(this.targetL(lhK.a), this.targetL(lhK.b), lhK.u);
     this.applyTarget(A.R, rhT, poleR);
     this.applyTarget(A.L, lhT, poleL);
     this._dbg = { rhT, lhT };
@@ -469,6 +475,11 @@ export class ViewAnim {
   gunTarget(p, f, n, curl, idx, inset) {
     const g = this.info.gun, q = g.getWorldQuaternion(new THREE.Quaternion());
     return { p: g.localToWorld(V(...p)), f: V(...f).normalize().applyQuaternion(q), n: V(...n).normalize().applyQuaternion(q), curl, idx, inset };
+  }
+  // ладонь на контроллере (grip-пространство WebXR: -Z вдоль пальцев, ладонь левой руки смотрит в +X)
+  ctrlTarget(o) {
+    const q = o.getWorldQuaternion(new THREE.Quaternion());
+    return { p: o.localToWorld(V(-0.01, -0.01, 0.03)), f: V(0, 0.35, -1).normalize().applyQuaternion(q), n: V(1, 0, 0).applyQuaternion(q), curl: 0.85, idx: 0.55, inset: [0.07, 0.03] };
   }
   camTarget(p, f, n, curl) {
     const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
