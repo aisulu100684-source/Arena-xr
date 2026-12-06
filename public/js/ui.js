@@ -1,9 +1,10 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS } from './settings.js?v=202612061112';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, weaponStats } from './weapons.js?v=202612061112';
-import { SKINS } from './skins.js?v=202612061112';
-import { MAPS } from './world.js?v=202612061112';
-import { fetchRooms, isClaudeSite, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612061112';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS } from './settings.js?v=202612061235';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, weaponStats } from './weapons.js?v=202612061235';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612061235';
+import { SKINS } from './skins.js?v=202612061235';
+import { MAPS } from './world.js?v=202612061235';
+import { fetchRooms, isClaudeSite, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612061235';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -104,9 +105,13 @@ export function initUI(app) {
       ['Мобильность', st.mobility, Math.round(st.mobility * 100)],
       ['Кратность', st.zoom / 8, st.zoom + 'x'],
     ];
-    $('stats').innerHTML = `<div class="muted" style="margin-bottom:4px"><b style="color:var(--ink)">${esc(w.name)}</b> · ${esc(w.cls)} · магазин ${w.mag}</div>` +
+    const wname = w.melee ? (KNIVES[cfg.model] || KNIVES.butterfly).name : w.name;
+    $('stats').innerHTML = `<div class="muted" style="margin-bottom:4px"><b style="color:var(--ink)">${esc(wname)}</b> · ${esc(w.cls)} · магазин ${w.mag}</div>` +
       bars.map(([n, v, t]) => `<div class="stat"><span>${n}</span><div class="bar"><i style="width:${Math.round(Math.max(0.03, Math.min(1, v)) * 100)}%"></i></div><span>${t}</span></div>`).join('');
-    $('slots').innerHTML = ['optic', 'muzzle', 'under', 'side'].map(s => {
+    // у ножа вместо обвесов — выбор модели
+    if (w.melee) $('slots').innerHTML = `<div class="slot"><div class="slot-name">Нож</div><div class="chips">` +
+      KNIFE_IDS.map(k => `<button data-knife="${k}" class="${(cfg.model || 'butterfly') === k ? 'on' : ''}">${esc(KNIVES[k].name)}</button>`).join('') + '</div></div>';
+    else $('slots').innerHTML = ['optic', 'muzzle', 'under', 'side'].map(s => {
       const opts = w.slots[s];
       return `<div class="slot"><div class="slot-name">${SLOT_NAMES[s]}</div><div class="chips">` +
         opts.map(o => `<button data-slot="${s}" data-v="${o}" class="${cfg[s] === o ? 'on' : ''}" ${opts.length === 1 ? 'disabled' : ''}>${esc(ATTACHMENTS[s][o].name)}</button>`).join('') + '</div></div>';
@@ -117,7 +122,9 @@ export function initUI(app) {
   $('weapon-tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; current = b.dataset.w; app.state.arsenalWeapon = current; renderArsenal(); });
   $('slots').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
-    const lo = app.getLoadout(); lo[current][b.dataset.slot] = b.dataset.v; app.setLoadout(lo); renderArsenal();
+    const lo = app.getLoadout();
+    if (b.dataset.knife) lo.knife.model = b.dataset.knife; else lo[current][b.dataset.slot] = b.dataset.v;
+    app.setLoadout(lo); renderArsenal();
   });
   $('skins').addEventListener('click', (e) => {
     const b = e.target.closest('.skin'); if (!b) return;

@@ -1,9 +1,9 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612061112';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612061112';
-import { buildKnife } from './knife.js?v=202612061112';
-import { settings } from './settings.js?v=202612061112';
+import { assets } from './assets.js?v=202612061235';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612061235';
+import { buildKnife, KNIVES } from './knife.js?v=202612061235';
+import { settings } from './settings.js?v=202612061235';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -47,7 +47,7 @@ export const WEAPONS = {
     hand: [0.115, -0.165, -0.27], slots: { optic: ['builtin'], muzzle: ['none', 'silencer-long'], under: ['none', 'bipod'], side: ['none', 'laser'] },
   },
   knife: {
-    name: 'Нож-бабочка', cls: 'Нож', melee: true, len: 0.22, att: 0.1,
+    name: 'Нож', cls: 'Нож', melee: true, len: 0.22, att: 0.1,
     dmg: 34, heavy: 65, backstab: 2.6, head: 1, rpm: 150, auto: true, mag: 0, reload: 0, pellets: 1, spread: [0, 0], recoil: 0, range: 1.9, mobility: 1.08,
     mounts: { optic: null, under: null },
     hand: [0.12, -0.17, -0.3], slots: { optic: ['none'], muzzle: ['none'], under: ['none'], side: ['none'] },
@@ -89,7 +89,7 @@ export function defaultLoadout() {
     m4: { optic: 'scope-2', muzzle: 'silencer-short', under: 'grip', side: 'none', skin: 'forest' },
     shotgun: { optic: 'none', muzzle: 'none', under: 'none', side: 'flashlight', skin: 'default' },
     sniper: { optic: 'builtin', muzzle: 'none', under: 'bipod', side: 'none', skin: 'arctic' },
-    knife: { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default' },
+    knife: { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default', model: 'butterfly' },
   };
 }
 export function validLoadout(l) {
@@ -100,6 +100,7 @@ export function validLoadout(l) {
     if (!src) continue;
     for (const s of ['optic', 'muzzle', 'under', 'side']) if (WEAPONS[w].slots[s].includes(src[s])) out[w][s] = src[s];
     if (typeof src.skin === 'string') out[w].skin = src.skin;
+    if (w === 'knife' && KNIVES[src.model]) out[w].model = src.model;
   }
   return out;
 }

@@ -62,16 +62,18 @@ export function loadGLTF(url, sizeHint = 1e6) {
 export const REAL_WEAPONS = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper'];
 export const WEAPON_FILES = ['scope-1', 'scope-2', 'scope-3', 'silencer-short', 'silencer-long', 'grip', 'flashlight', 'bipod'];
 
-export const assets = { weapons: {}, soldier: null, arms: null };
+export const assets = { weapons: {}, soldier: null, arms: null, knives: {} };
+export const KNIFE_FILES = ['karambit', 'combat', 'extrema'];
 
 export async function loadCoreAssets() {
   const ws = WEAPON_FILES.map(n => loadGLTF(`assets/weapons/${n}.glb`, 60e3).then(g => { assets.weapons[n] = g.scene; }));
   const rs = REAL_WEAPONS.map(n => loadGLTF(`assets/weapons/real/${n}.glb`, 0.9e6).then(g => { assets.weapons['real/' + n] = g.scene; }));
   const s = loadGLTF('assets/characters/soldier_real.glb', 3.9e6).then(g => { assets.soldier = g; });
   const arms = loadGLTF('assets/characters/arms_fp.glb', 0.65e6).then(g => { assets.arms = g; });
+  const knives = KNIFE_FILES.map(n => loadGLTF(`assets/weapons/knives/${n}.glb`, 0.3e6).then(g => { assets.knives[n] = g; }));
   // оружие и солдаты обязательны; обвесы и руки — нет (без них игра всё равно запустится)
   await Promise.all([...rs, s]);
-  const opt = await Promise.allSettled([...ws, arms]);
+  const opt = await Promise.allSettled([...ws, arms, ...knives]);
   for (const r of opt) if (r.status === 'rejected') console.warn('необязательная модель не загрузилась', r.reason);
   return assets;
 }

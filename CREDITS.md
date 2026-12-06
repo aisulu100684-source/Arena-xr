@@ -20,3 +20,9 @@
 Исходники реалистичных моделей скачивает `scripts/fetch-real-assets.sh` (закреплённый коммит), игровые файлы собирает `node scripts/build-real-assets.mjs`.
 
 Анимации от первого лица (доставание, перезарядка каждого ствола, осмотр) и постановка рук через IK (`public/js/viewarms.js`) сделаны для этого проекта.
+
+## Ножи (арсенал)
+- Керамбит — JoshAS, «Karambit Knife», OpenGameArt, CC-BY 3.0: https://opengameart.org/content/karambit-knife
+- Боевой нож — Simon Lübeß (текстуры: Yughues), «Combat Knife», OpenGameArt, CC0: https://opengameart.org/content/combat-knife-0
+- Нож Extrema Ratio — wobba89, «Extrema Ratio Knife», OpenGameArt, CC0: https://opengameart.org/content/extrema-ratio-knife
+- Модели переведены в GLB и выровнены скриптом scripts/knives/normalize.py (Blender); анимации доставания и осмотра сделаны вручную.
