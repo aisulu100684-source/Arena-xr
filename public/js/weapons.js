@@ -1,9 +1,9 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612061309';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612061309';
-import { buildKnife, KNIVES } from './knife.js?v=202612061309';
-import { settings } from './settings.js?v=202612061309';
+import { assets } from './assets.js?v=202612061403';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612061403';
+import { buildKnife, KNIVES } from './knife.js?v=202612061403';
+import { settings } from './settings.js?v=202612061403';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -14,43 +14,43 @@ export const WEAPONS = {
     name: 'M1911', cls: 'Пистолет', model: 'real/pistol', real: true, len: 0.22, att: 0.12,
     dmg: 28, head: 2.0, rpm: 420, auto: false, mag: 7, reload: 1.35, pellets: 1, spread: [0.022, 0.003], recoil: 1.6, range: 45, mobility: 1.0,
     mounts: { optic: [0.18, 0.5], under: [0.62, 0.88], sideUnder: true }, relief: 0.42,
-    hand: [0.11, -0.15, -0.42], hipRot: [-0.12, 0.3, -0.15], slots: { optic: ['none', 'reddot'], muzzle: ['none', 'silencer-short'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.11, -0.15, -0.45], hipRot: [-0.12, 0.3, -0.15], slots: { optic: ['none', 'reddot'], muzzle: ['none', 'silencer-short'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
   },
   smg: {
     name: 'MP5', cls: 'Пистолет-пулемёт', model: 'real/smg', real: true, len: 0.7, att: 0.165,
     dmg: 19, head: 1.8, rpm: 800, auto: true, mag: 30, reload: 1.9, pellets: 1, spread: [0.035, 0.006], recoil: 1.0, range: 35, mobility: 0.97,
     mounts: { optic: 'marker', under: 'marker' }, relief: 0.17,
-    hand: [0.115, -0.165, -0.31], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.175, -0.16, -0.47], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
   },
   ak: {
     name: 'AK-47', cls: 'Штурмовая винтовка', model: 'real/ak', real: true, len: 0.88, att: 0.165,
     dmg: 31, head: 2.0, rpm: 600, auto: true, mag: 30, reload: 2.3, pellets: 1, spread: [0.045, 0.004], recoil: 1.55, range: 70, mobility: 0.9,
     mounts: { optic: 'marker', under: 'marker' }, relief: 0.2,
-    hand: [0.115, -0.165, -0.3], slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.175, -0.16, -0.47], slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
   },
   m4: {
     name: 'M4A1', cls: 'Карабин', model: 'real/m4', real: true, len: 0.84, att: 0.165,
     dmg: 27, head: 2.0, rpm: 760, auto: true, mag: 30, reload: 2.1, pellets: 1, spread: [0.04, 0.003], recoil: 1.2, range: 75, mobility: 0.92,
     mounts: { optic: 'marker', under: 'marker' }, relief: 0.17,
-    hand: [0.115, -0.165, -0.3], slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2', 'scope-3'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.175, -0.16, -0.47], slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2', 'scope-3'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
   },
   shotgun: {
     name: 'M870', cls: 'Дробовик', model: 'real/shotgun', real: true, len: 1.03, att: 0.165,
     dmg: 14, head: 1.5, rpm: 70, auto: false, mag: 6, reload: 2.6, pellets: 9, spread: [0.075, 0.055], recoil: 3.2, range: 14, mobility: 0.93,
     mounts: { optic: [0.33, 0.47], under: 'marker' }, relief: 0.2,
-    hand: [0.115, -0.16, -0.29], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.175, -0.155, -0.46], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
   },
   sniper: {
     name: 'M40', cls: 'Снайперская винтовка', model: 'real/sniper', real: true, len: 1.06, att: 0.165,
     dmg: 95, head: 2.5, rpm: 42, auto: false, mag: 5, reload: 2.9, pellets: 1, spread: [0.09, 0.0006], recoil: 4.5, range: 200, mobility: 0.85,
     mounts: { optic: null, under: 'marker' }, relief: 0.2,
-    hand: [0.115, -0.165, -0.27], slots: { optic: ['builtin'], muzzle: ['none', 'silencer-long'], under: ['none', 'bipod'], side: ['none', 'laser'] },
+    hand: [0.175, -0.16, -0.44], slots: { optic: ['builtin'], muzzle: ['none', 'silencer-long'], under: ['none', 'bipod'], side: ['none', 'laser'] },
   },
   knife: {
     name: 'Нож', cls: 'Нож', melee: true, len: 0.22, att: 0.1,
     dmg: 34, heavy: 65, backstab: 2.6, head: 1, rpm: 150, auto: true, mag: 0, reload: 0, pellets: 1, spread: [0, 0], recoil: 0, range: 1.9, mobility: 1.08,
     mounts: { optic: null, under: null },
-    hand: [0.12, -0.17, -0.3], slots: { optic: ['none'], muzzle: ['none'], under: ['none'], side: ['none'] },
+    hand: [0.15, -0.14, -0.42], slots: { optic: ['none'], muzzle: ['none'], under: ['none'], side: ['none'] },
   },
 };
 

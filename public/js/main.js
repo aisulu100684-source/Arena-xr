@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612061309';
-import { TouchControls } from './touch.js?v=202612061309';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612061309';
-import { World, MAPS } from './world.js?v=202612061309';
-import { Player } from './player.js?v=202612061309';
-import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612061309';
-import { knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612061309';
-import { skinTime } from './skins.js?v=202612061309';
-import { ViewAnim } from './viewarms.js?v=202612061309';
-import { Avatar, viewer } from './avatar.js?v=202612061309';
-import { Bot } from './bots.js?v=202612061309';
-import { FX, Audio } from './fx.js?v=202612061309';
-import { HUD } from './hud.js?v=202612061309';
-import { Net } from './net.js?v=202612061309';
-import { initUI, toast } from './ui.js?v=202612061309';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612061403';
+import { TouchControls } from './touch.js?v=202612061403';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612061403';
+import { World, MAPS } from './world.js?v=202612061403';
+import { Player } from './player.js?v=202612061403';
+import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612061403';
+import { knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612061403';
+import { skinTime } from './skins.js?v=202612061403';
+import { ViewAnim } from './viewarms.js?v=202612061403';
+import { Avatar, viewer } from './avatar.js?v=202612061403';
+import { Bot } from './bots.js?v=202612061403';
+import { FX, Audio } from './fx.js?v=202612061403';
+import { HUD } from './hud.js?v=202612061403';
+import { Net } from './net.js?v=202612061403';
+import { initUI, toast } from './ui.js?v=202612061403';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -61,11 +61,56 @@ const laser = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 1, 4, 1,
 const laserDot = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xff3030, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
 laserDot.scale.setScalar(0.03); laser.visible = laserDot.visible = false; scene.add(laser, laserDot);
 
+// Оружие и руки от первого лица рисуются вторым проходом своей камерой с узким обзором (как viewmodel_fov в CS2):
+// при широком обзоре мира ствол у самой камеры растягивается и уходит по диагонали.
+// Сначала мир (слой 0), потом очистка глубины и оружие (слой VM_LAYER) — оно не проваливается в стены.
+const VM_LAYER = 5, VM_FOV = 54;
+const vmCam = new THREE.PerspectiveCamera(VM_FOV, innerWidth / innerHeight, 0.01, 20);
+vmCam.layers.set(VM_LAYER);
+function tagVM(o) { o.traverse((c) => { if (c.isLight) c.layers.enable(VM_LAYER); else if (!c.isCamera) c.layers.set(VM_LAYER); }); }
+let vmLightsN = -1;
+function syncVM() {
+  for (const c of camera.children) tagVM(c);
+  if (vanim?.arms && vanim.arms.group.parent !== camera) tagVM(vanim.arms.group);
+  // свет мира должен освещать и оружие
+  if (vmLightsN !== scene.children.length) { vmLightsN = scene.children.length; scene.traverse((c) => { if (c.isLight) c.layers.enable(VM_LAYER); }); }
+  camera.updateMatrixWorld();
+  camera.matrixWorld.decompose(vmCam.position, vmCam.quaternion, vmCam.scale);
+  vmCam.aspect = camera.aspect;
+  const f = THREE.MathUtils.lerp(fitFov(VM_FOV), camera.fov, W.ads);
+  if (Math.abs(vmCam.fov - f) > 0.01) vmCam.fov = f;
+  vmCam.updateProjectionMatrix(); vmCam.updateMatrixWorld();
+}
+// точка на оружии (мир) → где её видно на экране в системе мировой камеры (для трассеров и вспышки)
+function vmToWorld(v) {
+  if (state.vr) return v;
+  camera.worldToLocal(v);
+  const k = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.tan(THREE.MathUtils.degToRad(vmCam.fov) / 2);
+  v.x *= k; v.y *= k;
+  return camera.localToWorld(v);
+}
+function renderVM() {
+  const bg = scene.background, au = renderer.autoClear, su = renderer.shadowMap.autoUpdate;
+  scene.background = null; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
+  renderer.clearDepth();
+  renderer.render(scene, vmCam);
+  scene.background = bg; renderer.autoClear = au; renderer.shadowMap.autoUpdate = su;
+}
+class VMPass extends RenderPass {
+  render(r, w, readBuffer, dt, mask) {
+    const bg = scene.background, su = r.shadowMap.autoUpdate;
+    scene.background = null; r.shadowMap.autoUpdate = false;
+    super.render(r, w, readBuffer, dt, mask);
+    scene.background = bg; r.shadowMap.autoUpdate = su;
+  }
+}
+
 let composer = null, bloomPass = null;
 function ensureComposer() {
   if (composer) return composer;
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
+  const vp = new VMPass(scene, vmCam); vp.clear = false; vp.clearDepth = true; composer.addPass(vp);
   bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.45, 0.9);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
@@ -444,7 +489,7 @@ function fire(now, heavy = false) {
   hud.setAmmo(W.ammo[id], w.mag, false);
   // откуда и куда летит пуля
   const origin = V(), dir = V();
-  wm.muzzle.getWorldPosition(_v2);
+  vmToWorld(wm.muzzle.getWorldPosition(_v2));
   let spread;
   if (state.vr) {
     wm.sight.getWorldPosition(origin);
@@ -829,7 +874,7 @@ function updateGame(dt, now) {
     flashlight.intensity = 45;
   } else flashlight.intensity = 0;
   if (cfg.side === 'laser' && W.light && wm.laserOrigin && player.alive) {
-    wm.laserOrigin.getWorldPosition(_v1); wm.group.getWorldQuaternion(_q1); _v2.set(0, 0, -1).applyQuaternion(_q1);
+    vmToWorld(wm.laserOrigin.getWorldPosition(_v1)); wm.group.getWorldQuaternion(_q1); _v2.set(0, 0, -1).applyQuaternion(_q1);
     const res = resolveShot(_v1, _v2, 120, me);
     laser.position.copy(_v1); laser.quaternion.copy(_q1); laser.scale.set(1, 1, res.dist);
     laserDot.position.copy(res.point).addScaledVector(_v2, -0.01); laserDot.scale.setScalar(0.012 + res.dist * 0.004);
@@ -1086,9 +1131,11 @@ renderer.setAnimationLoop(() => {
       camera.getWorldPosition(_v1);
       updateScope(wm, renderer, scene, _v1, [wm.group, laser, laserDot, ...(hud.vr ? [hud.vr.head.mesh, hud.vr.vign] : [])]);
     }
-    if (dbg.cam) renderer.render(scene, dbg.cam);   // отладочная камера автотестов
-    else if (settings.bloom && !renderer.xr.isPresenting) { ensureComposer(); bloomPass.enabled = true; composer.render(); }
-    else renderer.render(scene, camera);
+    if (renderer.xr.isPresenting) camera.layers.enable(VM_LAYER); else { camera.layers.disable(VM_LAYER); syncVM(); }
+    if (dbg.cam) { renderer.render(scene, dbg.cam); if (dbg.vm) renderVM(); }  // отладочная камера автотестов
+    else if (renderer.xr.isPresenting) renderer.render(scene, camera);   // в VR оружие в настоящих руках — обычный проход
+    else if (settings.bloom) { ensureComposer(); bloomPass.enabled = true; composer.render(); }
+    else { renderer.render(scene, camera); renderVM(); }
   } else {
     renderArsenal(dt);
   }

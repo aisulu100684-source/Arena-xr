@@ -2,8 +2,8 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612061309';
-import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612061309';
+import { assets } from './assets.js?v=202612061403';
+import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612061403';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.0065;     // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -179,7 +179,7 @@ function buildModelKnife(kd, cfg, opts, stats, src) {
   return {
     id: 'knife', cfg, group, inner, scale: 1, melee: true, scope: null, dot: null, stats, zoom: 1,
     muzzle: tip, tip, sight: mk(0.03, 0.03, 0), sightInfo: { iron: true, r: 0 }, fore: null, ammoAnchor: mk(-0.05, 0.03, -0.02),
-    gripR, hip: new THREE.Vector3(0.115, -0.125, -0.33).sub(gripR), gripMarkerR: mk(gripLocal.x, gripLocal.y, 0), gripMarkerL: null,
+    gripR, hip: new THREE.Vector3(0.15, -0.135, -0.42).sub(gripR), gripMarkerR: mk(gripLocal.x, gripLocal.y, 0), gripMarkerL: null,
     k: { hold, spin, type: kd.draw, drawDur: kd.drawDur, bladePivot: null, bitePivot: null, ts: 0, tb: 0, t: 10, draw: opts.lite ? 1 : 0, inspect: -1, attack: -1, heavy: false, ent: null },
     parts: null, anim: { fire: 9, reload: 0 },
   };
@@ -212,7 +212,7 @@ export function buildKnife(id, cfg, opts, stats) {
   const out = {
     id, cfg, group, inner, scale: 1, melee: true, scope: null, dot: null, stats, zoom: 1,
     muzzle: tip, tip, sight: mk(0.03, 0.03, 0), sightInfo: { iron: true, r: 0 }, fore: null, ammoAnchor: mk(-0.05, 0.03, -0.02),
-    gripR, hip: new THREE.Vector3(0.115, -0.125, -0.33).sub(gripR), gripMarkerR: mk(gripLocal.x, gripLocal.y, 0), gripMarkerL: null,
+    gripR, hip: new THREE.Vector3(0.15, -0.135, -0.42).sub(gripR), gripMarkerR: mk(gripLocal.x, gripLocal.y, 0), gripMarkerL: null,
     k: { hold, bladePivot, bitePivot, type: 'butterfly', drawDur: 0.62, ts: 0, tb: 0, t: 10, draw: 0, inspect: -1, attack: -1, heavy: false, ent: null },
     parts: null, anim: { fire: 9, reload: 0 },
   };

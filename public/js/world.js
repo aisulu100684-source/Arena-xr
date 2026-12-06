@@ -1,8 +1,8 @@
 // Карта: загрузка, варианты качества материалов, коллизии (BVH), точки появления, свет и небо.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { loadGLTF } from './assets.js?v=202612061309';
-import { settings } from './settings.js?v=202612061309';
+import { loadGLTF } from './assets.js?v=202612061403';
+import { settings } from './settings.js?v=202612061403';
 
 export const MAPS = {
   sponza: {

@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612061309';
-import { makeSoldierMaterial } from './charmat.js?v=202612061309';
-import { solveArm } from './avatar.js?v=202612061309';
+import { assets } from './assets.js?v=202612061403';
+import { makeSoldierMaterial } from './charmat.js?v=202612061403';
+import { solveArm } from './avatar.js?v=202612061403';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -428,7 +428,8 @@ export class ViewAnim {
       const k = wm.gripMarkerR;
       if (k) {
         const p = k.getWorldPosition(V()); const q = k.getWorldQuaternion(new THREE.Quaternion());
-        this.applyTarget(A.R, { p, f: V(0, 0, -1).applyQuaternion(q).add(V(0, 0.5, 0).applyQuaternion(q)), n: V(-1, 0, 0).applyQuaternion(q), curl: 0.9, idx: 0.85, inset: [0.07, 0.03] }, poleR);
+        // хват как у пистолетной рукояти: рукоять вдоль +X (к клинку), ладонь сбоку (справа), пальцы обхватывают снизу со стороны лезвия
+        this.applyTarget(A.R, { p, f: V(0.55, -0.83, 0).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: 0.92, idx: 0.82, inset: [0.068, 0.03] }, poleR);
       }
       this.applyTarget(A.L, offT || this.camTarget([-0.3, -0.75, 0.05], [0.2, 1, -0.2], [1, 0, 0], 0.4), poleL);
       A.shell.visible = false;
@@ -563,7 +564,7 @@ export class ViewAnim {
 
   // старый магазин выпадает и падает (копия в мире)
   dropMag(o) {
-    const c = o.clone(true);
+    const c = o.clone(true); c.traverse((x) => x.layers.set(0)); // выпавший магазин — уже часть мира
     o.updateMatrixWorld(true);
     c.matrixAutoUpdate = true; c.visible = true;
     o.matrixWorld.decompose(c.position, c.quaternion, c.scale);
