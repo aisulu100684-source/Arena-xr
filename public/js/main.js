@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612061023';
-import { TouchControls } from './touch.js?v=202612061023';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612061023';
-import { World, MAPS } from './world.js?v=202612061023';
-import { Player } from './player.js?v=202612061023';
-import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612061023';
-import { knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT } from './knife.js?v=202612061023';
-import { skinTime } from './skins.js?v=202612061023';
-import { ViewAnim } from './viewarms.js?v=202612061023';
-import { Avatar, viewer } from './avatar.js?v=202612061023';
-import { Bot } from './bots.js?v=202612061023';
-import { FX, Audio } from './fx.js?v=202612061023';
-import { HUD } from './hud.js?v=202612061023';
-import { Net } from './net.js?v=202612061023';
-import { initUI, toast } from './ui.js?v=202612061023';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612061112';
+import { TouchControls } from './touch.js?v=202612061112';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612061112';
+import { World, MAPS } from './world.js?v=202612061112';
+import { Player } from './player.js?v=202612061112';
+import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612061112';
+import { knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT } from './knife.js?v=202612061112';
+import { skinTime } from './skins.js?v=202612061112';
+import { ViewAnim } from './viewarms.js?v=202612061112';
+import { Avatar, viewer } from './avatar.js?v=202612061112';
+import { Bot } from './bots.js?v=202612061112';
+import { FX, Audio } from './fx.js?v=202612061112';
+import { HUD } from './hud.js?v=202612061112';
+import { Net } from './net.js?v=202612061112';
+import { initUI, toast } from './ui.js?v=202612061112';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -102,6 +102,14 @@ for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
 const curId = () => WEAPON_ORDER[W.idx];
 const curCfg = () => loadout[curId()];
 const NO_ROT = [0, 0, 0];
+// Поле зрения задано для экрана 16:9. На вытянутых экранах (телефон 20:9) сохраняем ширину обзора,
+// а не высоту — иначе по горизонтали выходит 120°+ и оружие по краям растягивается и выглядит кривым.
+function fitFov(v) {
+  const a = camera.aspect, base = 16 / 9;
+  if (a <= base) return v;
+  const h = Math.tan(THREE.MathUtils.degToRad(v) / 2) * base;
+  return THREE.MathUtils.radToDeg(2 * Math.atan(h / a));
+}
 const NO_POSE = [0, 0, 0, 0, 0, 0];
 function curModel() {
   const id = curId();
@@ -768,7 +776,7 @@ function updateGame(dt, now) {
     rig.position.copy(player.pos); camera.position.set(0, eyeY, 0);
     camera.rotation.set(player.pitch, player.yaw, player.alive ? 0 : 0.5, 'YXZ');
     const zoom = 1 + ((wm.sightInfo.iron || wm.sightInfo.dot ? wm.zoom : 1.25) - 1) * W.ads;
-    const fov = settings.fov / zoom;
+    const fov = fitFov(settings.fov) / zoom;
     if (Math.abs(camera.fov - fov) > 0.01 || camera.far !== settings.drawDist) { camera.fov = fov; camera.far = settings.drawDist; camera.updateProjectionMatrix(); }
     // положение оружия: от бедра -> к прицелу
     W.bob += dt * (player.onGround ? player.moving * 11 : 0);
@@ -983,7 +991,7 @@ function applyGraphics(key) {
     scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); });
   }
   world.applyQuality(envMap);
-  camera.far = settings.drawDist; camera.fov = settings.fov; camera.updateProjectionMatrix();
+  camera.far = settings.drawDist; camera.fov = fitFov(settings.fov); camera.updateProjectionMatrix();
   audio.setVolume(settings.volume);
   if (settings.envMap !== lastEnvFlag || settings.scopeRes !== lastScopeRes) { lastEnvFlag = settings.envMap; lastScopeRes = settings.scopeRes; rebuildWeapons(); }
   if (state.vr) renderer.xr.setFoveation(settings.foveation);
