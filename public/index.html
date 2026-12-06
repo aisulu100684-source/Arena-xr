@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Arena XR — шутер для Meta Quest 3 и ПК</title>
-<meta name="arena-ver" content="202612060926">
-<link rel="stylesheet" href="style.css?v=202612060926">
+<meta name="arena-ver" content="202612060932">
+<link rel="stylesheet" href="style.css?v=202612060932">
 <script type="importmap">
 {
   "imports": {
@@ -35,6 +35,7 @@
   <div id="scoreboard" class="hidden"><h3>Счёт</h3><table><thead><tr><th>Игрок</th><th>Убийства</th><th>Смерти</th></tr></thead><tbody id="sb-body"></tbody></table></div>
   <div id="click-to-play" class="hidden">Нажмите, чтобы играть</div>
 </div>
+<div id="rotate-hint"><b>⟳</b>Поверните телефон горизонтально</div>
 
 <!-- ===== МЕНЮ ===== -->
 <div id="menu">
@@ -162,6 +163,18 @@
             <li>Смотрите в оптику — в линзе настоящее увеличенное изображение</li>
           </ul>
         </div>
+        <div>
+          <h3>Телефон</h3>
+          <ul class="keys">
+            <li><kbd>Палец слева</kbd> джойстик движения, до упора вперёд — бег</li>
+            <li><kbd>Палец справа</kbd> обзор (скорость — в настройках)</li>
+            <li><kbd>Красная кнопка</kbd> огонь; не отпуская, ведите пальцем — прицел движется</li>
+            <li><kbd>◎</kbd> прицеливание, <kbd>R</kbd> перезарядка, <kbd>⇄</kbd> следующее оружие</li>
+            <li><kbd>⤒</kbd> прыжок, <kbd>⤓</kbd> присесть, <kbd>👁</kbd> осмотр, <kbd>🔦</kbd> фонарь</li>
+            <li>Номера оружия вверху — нажмите, чтобы взять; <kbd>II</kbd> — пауза</li>
+            <li>Держите телефон горизонтально; игра откроется на весь экран</li>
+          </ul>
+        </div>
       </div>
       <h3>Об игре</h3>
       <p class="muted">Карты: Crytek Sponza (Frank Meinl, Crytek), тренировочная арена из примеров three.js. Оружие и обвесы: Quaternius «50 Low Poly Guns» (CC0). Персонажи: Quaternius «Toon Shooter Game Kit» (CC0). Лицензии: Sponza — CRYENGINE Limited License (glTF-версия Khronos Group), арена и three.js — MIT, модели Quaternius — CC0, three-mesh-bvh — MIT.</p>
@@ -170,7 +183,7 @@
 </div>
 
 <div id="toast"></div>
-<script src="config.js?v=202612060926"></script>
-<script type="module" src="js/main.js?v=202612060926"></script>
+<script src="config.js?v=202612060932"></script>
+<script type="module" src="js/main.js?v=202612060932"></script>
 </body>
 </html>

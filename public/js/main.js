@@ -6,20 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST } from './settings.js?v=202612060926';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612060926';
-import { World, MAPS } from './world.js?v=202612060926';
-import { Player } from './player.js?v=202612060926';
-import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612060926';
-import { knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT } from './knife.js?v=202612060926';
-import { skinTime } from './skins.js?v=202612060926';
-import { ViewAnim } from './viewarms.js?v=202612060926';
-import { Avatar, viewer } from './avatar.js?v=202612060926';
-import { Bot } from './bots.js?v=202612060926';
-import { FX, Audio } from './fx.js?v=202612060926';
-import { HUD } from './hud.js?v=202612060926';
-import { Net } from './net.js?v=202612060926';
-import { initUI, toast } from './ui.js?v=202612060926';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612060932';
+import { TouchControls } from './touch.js?v=202612060932';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612060932';
+import { World, MAPS } from './world.js?v=202612060932';
+import { Player } from './player.js?v=202612060932';
+import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612060932';
+import { knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT } from './knife.js?v=202612060932';
+import { skinTime } from './skins.js?v=202612060932';
+import { ViewAnim } from './viewarms.js?v=202612060932';
+import { Avatar, viewer } from './avatar.js?v=202612060932';
+import { Bot } from './bots.js?v=202612060932';
+import { FX, Audio } from './fx.js?v=202612060932';
+import { HUD } from './hud.js?v=202612060932';
+import { Net } from './net.js?v=202612060932';
+import { initUI, toast } from './ui.js?v=202612060932';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -247,13 +248,28 @@ addEventListener('mouseup', (e) => { if (e.button === 0) mouseDown = false; if (
 addEventListener('contextmenu', (e) => { if (state.running) e.preventDefault(); });
 addEventListener('mousemove', (e) => {
   if (!locked || !state.running || state.paused || !player.alive) return;
-  const zoom = 1 + (curModel().zoom - 1) * W.ads;
-  const s = 0.0022 * settings.sens * (W.ads > 0.5 ? settings.adsSens / Math.sqrt(zoom) : 1);
-  player.yaw -= e.movementX * s;
-  player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * s * (settings.invertY ? -1 : 1), -1.5, 1.5);
+  turnView(e.movementX, e.movementY, 0.0022 * settings.sens);
 });
+function turnView(dx, dy, base) {
+  const zoom = 1 + (curModel().zoom - 1) * W.ads;
+  const s = base * (W.ads > 0.5 ? settings.adsSens / Math.sqrt(zoom) : 1);
+  player.yaw -= dx * s;
+  player.pitch = THREE.MathUtils.clamp(player.pitch - dy * s * (settings.invertY ? -1 : 1), -1.5, 1.5);
+}
+// ================= Сенсорное управление (телефон) =================
+const touch = IS_MOBILE || /[?&]touch/.test(location.search) ? new TouchControls({
+  look: (dx, dy) => { if (state.running && !state.paused && player.alive) turnView(dx, dy, 0.005 * (settings.touchSens ?? 1)); },
+  reload: () => startReload(),
+  next: () => equip(W.idx + 1),
+  inspect: () => inspect(),
+  light: () => toggleLight(),
+  pause: () => pause(false),
+  equip: (i) => equip(i),
+}) : null;
+document.addEventListener('visibilitychange', () => { if (touch && document.hidden && state.running && !state.paused && !state.vr) pause(false); });
 addEventListener('wheel', (e) => { if (state.running && !state.paused && locked) equip(W.idx + (e.deltaY > 0 ? 1 : -1)); });
 function lockPointer() {
+  if (touch) { touch.enterFullscreen(); return; } // на телефоне вместо захвата мыши — полный экран
   try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch { }
 }
 document.addEventListener('pointerlockchange', () => {
@@ -543,6 +559,7 @@ function respawn() {
   const p = world.randomSpawn(avoid);
   player.spawn(p, Math.random() * Math.PI * 2);
   state.spawnTime = performance.now();
+  touch?.clearToggles();
   for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
   hud.setHP(100); hud.setAmmo(W.ammo[curId()], WEAPONS[curId()].mag, false);
   if (state.vr) placeRig(p, rig.rotation.y);
@@ -672,6 +689,11 @@ function updateGame(dt, now) {
       sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'), crouch: keys.has('ControlLeft') || keys.has('KeyC'), jump: keys.has('Space'),
       fire: (mouseDown && locked) || !!dbg.fire, ads: (rightDown && locked) || !!dbg.ads,
     };
+    if (touch) {
+      if (touch.mx || touch.my) { inp.mx = touch.mx; inp.my = touch.my; }
+      inp.sprint ||= touch.sprint; inp.crouch ||= touch.crouch; inp.jump ||= touch.jump;
+      inp.fire ||= touch.fire; inp.ads ||= touch.ads;
+    }
   }
   // --- движение ---
   const speedMul = st.mobility * (W.ads > 0.5 ? 0.6 : 1);
@@ -925,12 +947,13 @@ function goBlockReason(vr) {
   return '';
 }
 function updateGoButtons() {
+  if (touch) document.querySelectorAll('.go[data-vr="0"]').forEach(b => { b.textContent = b.dataset.mode === 'bots' ? 'Играть' : 'Войти'; });
   document.querySelectorAll('.go').forEach(b => {
     const why = goBlockReason(b.dataset.vr === '1');
     b.disabled = !!why;
     b.title = why;
   });
-  const why = goBlockReason(IS_QUEST || state.xrSupported);
+  const why = goBlockReason(!touch && (IS_QUEST || state.xrSupported));
   document.querySelectorAll('.go-why').forEach(p => { p.textContent = why; });
 }
 
@@ -977,6 +1000,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = performance.now() / 1000;
   skinTime.value += dt;
+  touch?.setActive(state.running && !state.paused && !state.vr);
   fpsN++; fpsT += dt; if (fpsT >= 1) { hud.setFps(settings.showFps ? fpsN : 0); fpsN = 0; fpsT = 0; }
   if (state.running) {
     camera.getWorldPosition(viewer.pos); viewer.lodDist = settings.shader >= 2 ? 18 : 9;
@@ -1008,7 +1032,7 @@ state.arsenalWeapon = 'ak';
   setLoading(true, 'Загрузка оружия и персонажей…');
   // проверка VR
   try { state.xrSupported = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch { state.xrSupported = false; }
-  $('xr-status').textContent = state.xrSupported ? 'VR-гарнитура доступна ✓' : (IS_QUEST ? 'Откройте сайт по HTTPS, чтобы включить VR' : 'Режим ПК (VR: откройте сайт в браузере Meta Quest 3)');
+  $('xr-status').textContent = touch && !state.xrSupported ? 'Режим телефона: сенсорное управление' : state.xrSupported ? 'VR-гарнитура доступна ✓' : (IS_QUEST ? 'Откройте сайт по HTTPS, чтобы включить VR' : 'Режим ПК (VR: откройте сайт в браузере Meta Quest 3)');
   if (!window.isSecureContext) $('xr-status').textContent += ' — для VR нужен HTTPS';
   try {
     await loadCoreAssets();
@@ -1031,4 +1055,4 @@ state.arsenalWeapon = 'ak';
 })();
 
 // для отладки и автотестов
-window.__arena = { startReload, dbgVanim: () => vanim, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, equip, curModel, net };
+window.__arena = { startReload, dbgVanim: () => vanim, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, equip, curModel, net, touch };

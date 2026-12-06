@@ -1,6 +1,6 @@
 // Визуальные эффекты и процедурный звук (без внешних аудиофайлов).
 import * as THREE from 'three';
-import { settings } from './settings.js?v=202612060926';
+import { settings } from './settings.js?v=202612060932';
 
 function flashTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;

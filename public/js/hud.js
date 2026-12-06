@@ -1,6 +1,6 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS } from './weapons.js?v=202612060926';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS } from './weapons.js?v=202612060932';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -37,7 +37,7 @@ export class HUD {
     $('weapon-name').textContent = WEAPONS[id].name;
     const att = ['optic', 'muzzle', 'under', 'side'].map(s => cfg[s] && cfg[s] !== 'none' ? ATTACHMENTS[s][cfg[s]]?.name : null).filter(Boolean);
     $('att-line').textContent = att.join(' · ');
-    $('weapon-bar').innerHTML = WEAPON_ORDER.map((w, i) => `<div class="${i === idx ? 'on' : ''}">${i + 1} ${esc(WEAPONS[w].cls)}</div>`).join('');
+    $('weapon-bar').innerHTML = WEAPON_ORDER.map((w, i) => `<div data-i="${i}" class="${i === idx ? 'on' : ''}">${i + 1}<span> ${esc(WEAPONS[w].cls)}</span></div>`).join('');
     this.weaponName = WEAPONS[id].name;
   }
   setKD(k, d) { $('kd').textContent = `Убийства ${k} · Смерти ${d}`; this.k = k; this.d = d; }

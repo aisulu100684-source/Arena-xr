@@ -1,5 +1,9 @@
 // Настройки графики и игры, пресеты качества, сохранение в localStorage.
 export const IS_QUEST = /OculusBrowser|Quest|Pacific/i.test(navigator.userAgent);
+// телефон/планшет: сенсорный экран без мыши (Quest сюда не попадает)
+export const IS_MOBILE = !IS_QUEST && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window) &&
+  (matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent));
+const DEFAULT_PRESET = IS_QUEST ? 'medium' : IS_MOBILE ? 'low' : 'high';
 
 export const PRESETS = {
   low:    { renderScale: 0.8,  shadows: 0, shader: 0, textures: 0, aniso: 1,  msaa: false, bloom: false, drawDist: 70,  scopeRes: 256,  envMap: false, dynLights: false, foveation: 1,   particles: 0, decals: 20 },
@@ -33,6 +37,7 @@ export const SENS_FIELDS = [
   { key: 'sens', name: 'Чувствительность мыши', desc: 'Можно ввести точное число справа', type: 'range', min: 0.05, max: 5, step: 0.01, num: true, fmt: v => (+v).toFixed(2) },
   { key: 'cs2', name: 'Как в CS2', desc: 'Введите свою чувствительность из CS2 — пересчитаем', type: 'cs2' },
   { key: 'adsSens', name: 'Чувствительность в прицеле', desc: 'Множитель при прицеливании (дополнительно делится на кратность оптики)', type: 'range', min: 0.1, max: 2, step: 0.01, num: true, fmt: v => (+v).toFixed(2) },
+  { key: 'touchSens', name: 'Чувствительность касания (телефон)', desc: 'Скорость поворота камеры пальцем', type: 'range', min: 0.2, max: 4, step: 0.05, num: true, fmt: v => (+v).toFixed(2) },
   { key: 'invertY', name: 'Инверсия по вертикали', type: 'check' },
   { key: 'turnSpeed', name: 'Скорость плавного поворота (VR)', desc: 'Для режима «Плавный» в VR', type: 'range', min: 45, max: 360, step: 5, num: true, fmt: v => v + '°/с' },
 ];
@@ -47,7 +52,7 @@ export const GAME_FIELDS = [
   { key: 'showFps', name: 'Показывать FPS', type: 'check' },
 ];
 
-const DEFAULT_GAME = { fov: 78, sens: 1, adsSens: 0.7, invertY: false, turnSpeed: 140, volume: 0.7, xrRate: 90, turn: 'snap', snapAngle: 30, gunAngle: -12, leftHanded: false, showFps: false, name: '' };
+const DEFAULT_GAME = { fov: 78, sens: 1, touchSens: 1, adsSens: 0.7, invertY: false, turnSpeed: 140, volume: 0.7, xrRate: 90, turn: 'snap', snapAngle: 30, gunAngle: -12, leftHanded: false, showFps: false, name: '' };
 
 function load() {
   try { return JSON.parse(localStorage.getItem('arenaxr.settings') || 'null'); } catch { return null; }
@@ -55,7 +60,7 @@ function load() {
 
 export const settings = (() => {
   const saved = load();
-  const preset = saved?.preset || (IS_QUEST ? 'medium' : 'high');
+  const preset = saved?.preset || DEFAULT_PRESET;
   return Object.assign({ preset }, PRESETS[preset], DEFAULT_GAME, saved || {});
 })();
 
@@ -74,7 +79,7 @@ export function applyPreset(name) {
 
 export function resetSettings() {
   try { localStorage.removeItem('arenaxr.settings'); } catch { }
-  const preset = IS_QUEST ? 'medium' : 'high';
+  const preset = DEFAULT_PRESET;
   for (const k of Object.keys(settings)) delete settings[k];
   Object.assign(settings, { preset }, PRESETS[preset], DEFAULT_GAME);
   saveSettings('*');
