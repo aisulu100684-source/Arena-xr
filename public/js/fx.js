@@ -1,6 +1,6 @@
 // Визуальные эффекты и процедурный звук (без внешних аудиофайлов).
 import * as THREE from 'three';
-import { settings } from './settings.js?v=202612060832';
+import { settings } from './settings.js?v=202612060926';
 
 function flashTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -185,6 +185,27 @@ export class Audio {
     f.frequency.setValueAtTime(heavy ? 500 : 900, t); f.frequency.exponentialRampToValueAtTime(heavy ? 2200 : 3800, t + len * 0.6);
     const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + len * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     src.connect(f).connect(g).connect(this.master); src.start(t); src.stop(t + len + 0.05);
+  }
+  // короткий шумовой всплеск через фильтр (металл, шорох)
+  noiseBurst(f, q, len, vol, type = 'bandpass') {
+    if (!this.ctx || !this.noise) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource(); src.buffer = this.noise;
+    const fl = this.ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    src.connect(fl).connect(g).connect(this.master); src.start(t, Math.random() * 0.4); src.stop(t + len + 0.02);
+  }
+  // звуки перезарядки и осмотра (события клипов из viewarms.js)
+  foley(kind) {
+    switch (kind) {
+      case 'magout': this.noiseBurst(2600, 3, 0.05, 0.28); this.click(820, 0.14, 0.025); break;
+      case 'magin': this.noiseBurst(1300, 2, 0.07, 0.32); this.click(1500, 0.22, 0.02); this.click(240, 0.3, 0.06); break;
+      case 'tap': this.noiseBurst(450, 1.4, 0.06, 0.3); break;
+      case 'cloth': this.noiseBurst(1100, 0.6, 0.2, 0.07, 'lowpass'); break;
+      case 'rack': this.noiseBurst(3200, 2, 0.1, 0.22); this.click(1100, 0.16, 0.025); break;
+      case 'forward': this.click(1800, 0.26, 0.02); this.noiseBurst(1900, 2.5, 0.06, 0.26); this.click(320, 0.24, 0.05); break;
+      case 'shell': this.click(1300, 0.2, 0.02); this.noiseBurst(700, 2, 0.06, 0.22); break;
+    }
   }
   // раскрытие/флип балисонга — пара металлических щелчков
   flip() { this.click(3200, 0.08, 0.015); setTimeout(() => this.click(2600, 0.1, 0.02), 180); }

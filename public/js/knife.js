@@ -2,7 +2,7 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { makeSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612060832';
+import { makeSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612060926';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.0065;     // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -135,7 +135,7 @@ export function buildKnife(id, cfg, opts, stats) {
   const out = {
     id, cfg, group, inner, scale: 1, melee: true, scope: null, dot: null, stats, zoom: 1,
     muzzle: tip, tip, sight: mk(0.03, 0.03, 0), sightInfo: { iron: true, r: 0 }, fore: null, ammoAnchor: mk(-0.05, 0.03, -0.02),
-    gripR, hip: new THREE.Vector3(0.11, -0.15, -0.27).sub(gripR), gripMarkerR: mk(gripLocal.x, gripLocal.y, 0), gripMarkerL: null,
+    gripR, hip: new THREE.Vector3(0.115, -0.125, -0.33).sub(gripR), gripMarkerR: mk(gripLocal.x, gripLocal.y, 0), gripMarkerL: null,
     k: { hold, bladePivot, bitePivot, ts: 0, tb: 0, t: 10, draw: 0, inspect: -1, attack: -1, heavy: false, ent: null },
     parts: null, anim: { fire: 9, reload: 0 },
   };
