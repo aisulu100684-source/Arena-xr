@@ -2,9 +2,9 @@
 // руки держат оружие через IK, корпус наклоняется по направлению взгляда, хитбоксы, ник.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612060815';
-import { buildWeapon, disposeWeapon, WEAPONS } from './weapons.js?v=202612060815';
-import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr } from './charmat.js?v=202612060815';
+import { assets } from './assets.js?v=202612060827';
+import { buildWeapon, disposeWeapon, WEAPONS } from './weapons.js?v=202612060827';
+import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr } from './charmat.js?v=202612060827';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _seg = new THREE.Line3(), _cp = new THREE.Vector3(), _rp = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _m = new THREE.Matrix4();
@@ -31,7 +31,7 @@ function makeNameTag(text, color) {
 }
 
 // поворачивает кость так, чтобы направление «кость → точка child» смотрело в worldDir
-function aimBone(bone, childWorld, targetWorld) {
+export function aimBone(bone, childWorld, targetWorld) {
   bone.getWorldPosition(_v);
   const from = _v2.subVectors(childWorld, _v).normalize(), to = _v3.subVectors(targetWorld, _v).normalize();
   if (from.lengthSq() < 1e-8 || to.lengthSq() < 1e-8) return;
@@ -43,7 +43,7 @@ function aimBone(bone, childWorld, targetWorld) {
 }
 const _S = new THREE.Vector3(), _E = new THREE.Vector3(), _H = new THREE.Vector3(), _T = new THREE.Vector3(), _P = new THREE.Vector3(), _E2 = new THREE.Vector3(), _d = new THREE.Vector3(), _n = new THREE.Vector3();
 // двухзвенный IK: плечо → локоть → кисть к точке target, локоть тянется к pole
-function solveArm(upper, fore, hand, target, pole) {
+export function solveArm(upper, fore, hand, target, pole) {
   upper.getWorldPosition(_S); fore.getWorldPosition(_E); hand.getWorldPosition(_H);
   const a = _S.distanceTo(_E), b = _E.distanceTo(_H);
   _T.copy(target);

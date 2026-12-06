@@ -144,3 +144,5 @@ input.num{width:74px;padding:5px 6px;background:#0d1117;border:1px solid #2a3340
 
 #load-retry { margin-top: 8px; padding: 6px 14px; border-radius: 8px; border: 0; background: #ff8a1f; color: #111; font-weight: 700; cursor: pointer; }
 #load-retry.hidden { display: none; }
+.go-why{color:#ffb35c;min-height:0}
+.go-why:empty{display:none}

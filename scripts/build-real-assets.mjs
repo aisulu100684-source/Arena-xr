@@ -118,6 +118,18 @@ async function buildSoldier() {
   console.log('солдат', (fs.statSync(out).size / 1024).toFixed(0) + ' KB', root.listAnimations().map(a => a.getName()).join(','));
 }
 
+// Руки от первого лица (тот же скелет, что у солдата): перчатки, рукава, часы.
+async function buildArms() {
+  const dir = path.join(SRC, 'characters/arms');
+  const doc = await io.read(path.join(dir, 'arms.glb'));
+  for (const m of doc.getRoot().listMaterials()) await pbr(doc, m, dir, 'arms');
+  await doc.transform(prune({ keepLeaves: true, keepAttributes: true }), dedup(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  const out = path.join(OUT_C, 'arms_fp.glb');
+  await io.write(out, doc);
+  console.log('руки', (fs.statSync(out).size / 1024).toFixed(0) + ' KB');
+}
+
 const only = process.argv[2];
 for (const [s, d] of Object.entries(WEAPONS)) if (!only || only === d || only === 'weapons') await buildWeapon(s, d);
 if (!only || only === 'soldier') await buildSoldier();
+if (!only || only === 'arms') await buildArms();

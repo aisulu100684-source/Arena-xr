@@ -6,19 +6,19 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST } from './settings.js?v=202612060815';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612060815';
-import { World, MAPS } from './world.js?v=202612060815';
-import { Player } from './player.js?v=202612060815';
-import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612060815';
-import { knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT } from './knife.js?v=202612060815';
-import { skinTime } from './skins.js?v=202612060815';
-import { Avatar, viewer } from './avatar.js?v=202612060815';
-import { Bot } from './bots.js?v=202612060815';
-import { FX, Audio } from './fx.js?v=202612060815';
-import { HUD } from './hud.js?v=202612060815';
-import { Net } from './net.js?v=202612060815';
-import { initUI, toast } from './ui.js?v=202612060815';
+import { settings, saveSettings, onSettingsChange, IS_QUEST } from './settings.js?v=202612060827';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612060827';
+import { World, MAPS } from './world.js?v=202612060827';
+import { Player } from './player.js?v=202612060827';
+import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612060827';
+import { knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT } from './knife.js?v=202612060827';
+import { skinTime } from './skins.js?v=202612060827';
+import { Avatar, viewer } from './avatar.js?v=202612060827';
+import { Bot } from './bots.js?v=202612060827';
+import { FX, Audio } from './fx.js?v=202612060827';
+import { HUD } from './hud.js?v=202612060827';
+import { Net } from './net.js?v=202612060827';
+import { initUI, toast } from './ui.js?v=202612060827';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -893,11 +893,27 @@ function setLoading(on, text) {
 }
 setProgressHandler((f, l) => { $('load-bar').firstElementChild.style.width = Math.round(f * 100) + '%'; $('load-txt').textContent = `Загрузка… ${(l / 1048576).toFixed(1)} МБ`; });
 
+// Почему кнопки неактивны — пишем прямо под ними (чтобы было понятно и в очках)
+function goBlockReason(vr) {
+  if (state.assetsError) return 'Модели не загрузились (' + state.assetsError + '). Нажмите «Повторить» слева или обновите страницу.';
+  if (!state.assetsReady) return 'Загружаются оружие и персонажи…';
+  if (state.mapError) return 'Карта не загрузилась (' + state.mapError + '). Нажмите «Повторить» или выберите другую карту.';
+  if (!state.mapReady) return 'Загружается карта…';
+  if (vr && !state.xrSupported) {
+    if (!window.isSecureContext) return 'VR недоступен: сайт открыт не по HTTPS. Откройте https://aisulu100684-source.github.io/Arena-xr/';
+    if (!navigator.xr) return IS_QUEST ? 'VR недоступен: браузер не дал доступ к WebXR. Откройте сайт в стандартном браузере Quest (не во встроенном окне приложения).' : 'VR: откройте сайт в браузере Meta Quest 3.';
+    return IS_QUEST ? 'Браузер Quest сообщил, что VR недоступен. Закройте вкладку, откройте сайт заново и разрешите доступ к VR, если браузер спросит.' : 'VR-гарнитура не найдена. Откройте сайт в браузере Meta Quest 3.';
+  }
+  return '';
+}
 function updateGoButtons() {
   document.querySelectorAll('.go').forEach(b => {
-    b.disabled = !state.mapReady || !state.assetsReady || (b.dataset.vr === '1' && !state.xrSupported);
-    if (b.dataset.vr === '1' && !state.xrSupported) b.title = 'VR-гарнитура не найдена. Откройте сайт в браузере Meta Quest.';
+    const why = goBlockReason(b.dataset.vr === '1');
+    b.disabled = !!why;
+    b.title = why;
   });
+  const why = goBlockReason(IS_QUEST || state.xrSupported);
+  document.querySelectorAll('.go-why').forEach(p => { p.textContent = why; });
 }
 
 let mapToken = 0;
@@ -924,12 +940,14 @@ async function selectMap(id) {
     }
   }
   if (token !== mapToken) return;
+  state.mapError = err ? ((err.message || err.type) || String(err)) : '';
   if (err) {
-    const msg = (err && (err.message || err.type)) || String(err);
+    const msg = state.mapError;
     toast('Ошибка загрузки карты: ' + msg, 8000);
     setLoading(true, 'Карта не загрузилась: ' + msg);
     $('load-retry').classList.remove('hidden');
   } else setLoading(false);
+  if (state.assetsError) { setLoading(true, 'Модели не загрузились: ' + state.assetsError); $('load-retry').classList.remove('hidden'); }
   updateGoButtons();
 }
 $('load-retry').onclick = () => { if (!state.assetsReady) location.reload(); else selectMap(state.mapId || $('bots-map').value); };
@@ -975,9 +993,14 @@ state.arsenalWeapon = 'ak';
   if (!window.isSecureContext) $('xr-status').textContent += ' — для VR нужен HTTPS';
   try {
     await loadCoreAssets();
-    state.assetsReady = true;
+    state.assetsReady = true; state.assetsError = '';
     previewWeapon(state.arsenalWeapon);
-  } catch (e) { console.error(e); toast('Ошибка загрузки моделей: ' + e.message, 6000); }
+  } catch (e) {
+    console.error(e); state.assetsError = e.message || String(e);
+    toast('Ошибка загрузки моделей: ' + state.assetsError, 8000);
+    $('load-retry').classList.remove('hidden');
+  }
+  updateGoButtons();
   await selectMap($('bots-map').value);
   updateGoButtons();
 })();

@@ -1,0 +1,555 @@
+// Руки от первого лица и анимации оружия: доставание, перезарядка, осмотр.
+// Руки — CC0-модель (перчатки, рукава, часы) на том же скелете, что и солдаты.
+// Готовых свободных анимаций от первого лица для этих стволов нет, поэтому все клипы
+// написаны здесь ключевыми кадрами, а руки ставятся на оружие через IK: кисть берёт
+// настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
+import * as THREE from 'three';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { assets } from './assets.js?v=202612060827';
+import { solveArm } from './avatar.js?v=202612060827';
+
+const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const _v = V(), _v2 = V(), _v3 = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
+const _x = V(1, 0, 0);
+
+// Ключи [[t, a, b, ...], ...] → значения в момент t (плавно между ключами)
+function keyed(rows, t, out) {
+  const n = rows[0].length - 1;
+  let a = rows[0], b = rows[0], u = 0;
+  if (t > rows[0][0]) {
+    a = b = rows[rows.length - 1];
+    for (let r = 1; r < rows.length; r++) if (t <= rows[r][0]) { a = rows[r - 1]; b = rows[r]; u = sm((t - a[0]) / Math.max(1e-4, b[0] - a[0])); break; }
+  }
+  for (let i = 0; i < n; i++) out[i] = a[i + 1] + (b[i + 1] - a[i + 1]) * u;
+  return out;
+}
+// Цели руки [[t, 'имя'], ...] → { a, b, u }
+function keyedTarget(rows, t) {
+  if (t <= rows[0][0]) return { a: rows[0][1], b: rows[0][1], u: 0 };
+  for (let r = 1; r < rows.length; r++) if (t <= rows[r][0]) { const a = rows[r - 1], b = rows[r]; return { a: a[1], b: b[1], u: sm((t - a[0]) / Math.max(1e-4, b[0] - a[0])) }; }
+  const l = rows[rows.length - 1][1]; return { a: l, b: l, u: 0 };
+}
+
+// ---------------------------------------------------------------------------
+// Клипы. Время нормировано 0..1 на длительность клипа.
+// gun:  [t, наклон вверх, поворот влево, крен против часовой, x, y, z] — смещение оружия у камеры (рад, м)
+// mag:  [t, x, y, z, качание, видим] — магазин в системе оружия (+Z назад, -Y вниз)
+// lh/rh: цели левой/правой руки; ch/slide/bolt/boltRot/pump — ход деталей; ev — звуки и события
+// ---------------------------------------------------------------------------
+const POCKET_MAG = [-0.16, -0.48, 0.18];
+const REST = [0, 0, 0, 0, 0, 0];
+
+function rifleReload(kind, empty) {
+  // kind: 'ar' (M4: магазин выпадает, кнопка затворной задержки), 'ak' (магазин вынимают рукой с качанием, рукоятка справа),
+  //       'hk' (MP5: взвести рукоятку слева в конце), 'bolt' (M40: болт правой рукой)
+  const roll = kind === 'ak' ? -0.62 : kind === 'bolt' ? -0.3 : -0.48;
+  const tilt = [roll * -0.38, 0.13, roll, -0.025, 0.035, 0.02];
+  const c = {
+    gun: [[0, ...REST], [0.12, ...tilt], [0.3, tilt[0] + 0.04, tilt[1] + 0.03, roll - 0.06, -0.03, 0.035, 0.02],
+      [0.6, ...tilt], [0.645, tilt[0] + 0.1, tilt[1], roll + 0.04, -0.025, 0.052, 0.02], [0.7, ...tilt],
+      [empty ? 0.86 : 0.88, tilt[0] * 0.4, 0.06, roll * 0.25, -0.01, 0.012, 0.01], [1, ...REST]],
+    lh: [], rh: [[0, 'grip'], [1, 'grip']], ev: [],
+  };
+  if (kind === 'ak') {
+    // рука берёт магазин, выкачивает его вперёд и уносит; новый — передним краем в окно и «докатить» назад
+    c.mag = [[0, 0, 0, 0, 0, 1], [0.13, 0, 0, 0, 0, 1], [0.2, 0, -0.012, 0.004, -0.32, 1], [0.27, 0, -0.1, 0.03, -0.42, 1],
+      [0.38, ...POCKET_MAG, -0.3, 1], [0.48, 0, -0.11, -0.01, -0.42, 1], [0.58, 0, -0.022, -0.004, -0.34, 1], [0.645, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 1]];
+    c.lh = [[0, 'grip'], [0.11, 'mag'], [0.68, 'mag']];
+    c.ev = [[0.17, 'magout'], [0.36, 'cloth'], [0.645, 'magin']];
+  } else {
+    // магазин выпадает (копия падает), рука достаёт новый из подсумка и вставляет снизу
+    c.mag = [[0, 0, 0, 0, 0, 1], [0.13, 0, 0, 0, 0, 1], [0.14, 0, 0, 0, 0, 0], [0.33, ...POCKET_MAG, 0, 0], [0.34, ...POCKET_MAG, 0, 1],
+      [0.5, 0, -0.12, 0.012, 0, 1], [0.6, 0, -0.025, 0.002, 0, 1], [0.645, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 1]];
+    c.lh = [[0, 'grip'], [0.1, 'grip'], [0.3, 'pocket'], [0.36, 'mag'], [0.66, 'mag'], [0.71, 'tap']];
+    c.drop = 0.135;
+    c.ev = [[0.13, 'magout'], [0.31, 'cloth'], [0.645, 'magin'], [0.71, 'tap']];
+  }
+  const ret = c.lh[c.lh.length - 1][0];
+  if (empty && kind === 'ar') {
+    c.lh.push([ret + 0.07, 'catch'], [ret + 0.11, 'catch'], [0.9, 'grip']);
+    c.ev.push([ret + 0.1, 'forward']);
+  } else if (empty && kind === 'ak') {
+    c.lh.push([0.75, 'chR'], [0.85, 'chR'], [0.93, 'grip']);
+    c.ch = [[0, 0], [0.76, 0], [0.8, 0.1], [0.84, 0]];
+    c.ev.push([0.8, 'rack'], [0.84, 'forward']);
+  } else if (empty && kind === 'hk') {
+    c.lh.push([0.75, 'chL'], [0.84, 'chL'], [0.93, 'grip']);
+    c.ch = [[0, 0], [0.76, 0], [0.8, 0.07], [0.84, 0]];
+    c.ev.push([0.8, 'rack'], [0.84, 'forward']);
+  } else c.lh.push([ret + 0.16, 'grip']);
+  if (kind === 'bolt') {
+    // болт: правая рука открывает (вверх и назад) до смены магазина и закрывает после
+    c.rh = [[0, 'grip'], [0.07, 'bolt'], [0.2, 'bolt'], [0.28, 'grip'], [0.7, 'grip'], [0.76, 'bolt'], [0.88, 'bolt'], [0.95, 'grip']];
+    c.boltRot = [[0, 0], [0.1, 0], [0.14, 1], [0.8, 1], [0.86, 0]];
+    c.bolt = [[0, 0], [0.14, 0], [0.19, 1], [0.78, 1], [0.82, 0]];
+    c.ev.push([0.15, 'rack'], [0.82, 'forward']);
+  }
+  return c;
+}
+
+function pistolReload(empty) {
+  const tilt = [0.32, 0.18, -0.32, -0.035, 0.05, 0.03];
+  const c = {
+    gun: [[0, ...REST], [0.13, ...tilt], [0.6, ...tilt], [0.64, tilt[0] + 0.12, tilt[1], tilt[2] + 0.04, -0.035, 0.066, 0.03], [0.7, ...tilt], [0.9, 0.08, 0.04, -0.05, -0.01, 0.01, 0.01], [1, ...REST]],
+    mag: [[0, 0, 0, 0, 0, 1], [0.12, 0, 0, 0, 0, 1], [0.13, 0, 0, 0, 0, 0], [0.33, ...POCKET_MAG, 0, 0], [0.34, ...POCKET_MAG, 0, 1],
+      [0.5, 0, -0.1, 0.01, 0, 1], [0.58, 0, -0.02, 0, 0, 1], [0.62, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 1]],
+    lh: [[0, 'grip'], [0.08, 'grip'], [0.29, 'pocket'], [0.35, 'mag'], [0.62, 'mag'], [0.67, 'tap']],
+    rh: [[0, 'grip'], [1, 'grip']], drop: 0.125,
+    ev: [[0.12, 'magout'], [0.31, 'cloth'], [0.62, 'magin'], [0.67, 'tap']],
+    slide: [[0, empty ? 1 : 0], [1, empty ? 1 : 0]],
+  };
+  if (empty) {
+    // затвор на задержке: схватить сверху, оттянуть и отпустить
+    c.lh.push([0.75, 'slide'], [0.82, 'slide'], [0.92, 'grip']);
+    c.slide = [[0, 1], [0.76, 1], [0.8, 1.2], [0.83, 0], [1, 0]];
+    c.ev.push([0.83, 'forward']);
+  } else c.lh.push([0.85, 'grip']);
+  return c;
+}
+
+// Дробовик: патроны по одному в окно снизу, при пустом — передёрнуть цевьё
+function shotgunReload(n, empty) {
+  const roll = -0.75, tilt = [0.25, 0.1, roll, -0.02, 0.05, 0.02];
+  const lead = 0.4, per = 0.42, tail = empty ? 0.55 : 0.3;
+  const T = lead + per * n + tail, k = (s) => s / T;
+  const c = { dur: T, gun: [[0, ...REST], [k(lead * 0.8), ...tilt]], lh: [[0, 'grip'], [k(lead * 0.6), 'pocket']], rh: [[0, 'grip'], [1, 'grip']], shell: [[0, 0]], ev: [] };
+  for (let i = 0; i < n; i++) {
+    const s0 = lead + per * i;
+    c.lh.push([k(s0 + per * 0.15), 'pocket'], [k(s0 + per * 0.55), 'port'], [k(s0 + per * 0.72), 'portIn'], [k(s0 + per), 'pocket']);
+    c.shell.push([k(s0 + per * 0.12), 0], [k(s0 + per * 0.14), 1], [k(s0 + per * 0.72), 1], [k(s0 + per * 0.74), 0]);
+    c.gun.push([k(s0 + per * 0.72), tilt[0] + 0.05, tilt[1], roll + 0.03, -0.02, 0.056, 0.02], [k(s0 + per * 0.9), ...tilt]);
+    c.ev.push([k(s0 + per * 0.72), 'shell']);
+  }
+  const e = lead + per * n;
+  c.lh.push([k(e + 0.15), 'grip']);
+  c.gun.push([k(e + 0.18), 0.05, 0.03, -0.1, -0.01, 0.01, 0.01]);
+  if (empty) {
+    c.pump = [[0, 0], [k(e + 0.2), 0], [k(e + 0.32), 1], [k(e + 0.44), 0]];
+    c.gun.push([k(e + 0.32), 0.06, 0.04, -0.06, 0, 0.0, 0.03]);
+    c.ev.push([k(e + 0.32), 'rack'], [k(e + 0.44), 'forward']);
+  }
+  c.gun.push([1, ...REST]);
+  return c;
+}
+
+// Осмотр: показать правый бок (скин), перевернуть на левый, проверить патронник, вернуть.
+function inspectClip(kind) {
+  const pistol = kind === 'pistol';
+  const c = {
+    dur: pistol ? 3.0 : 3.4,
+    gun: pistol ? [[0, ...REST], [0.14, 0.12, 0.62, 0.32, -0.07, 0.05, 0.03], [0.38, 0.18, 0.86, 0.45, -0.09, 0.06, 0.04],
+      [0.52, 0.05, 0.25, -0.2, -0.05, 0.05, 0.02], [0.66, 0.1, -0.2, -1.45, -0.07, 0.07, 0.02], [0.78, 0.12, -0.25, -1.55, -0.07, 0.07, 0.02],
+      [0.88, 0.25, 0.1, -0.35, -0.04, 0.05, 0.02], [1, ...REST]]
+      : [[0, ...REST], [0.13, 0.1, 0.55, 0.38, -0.06, 0.05, 0.03], [0.36, 0.16, 0.82, 0.52, -0.08, 0.06, 0.04],
+        [0.5, 0.06, 0.25, -0.15, -0.05, 0.05, 0.02], [0.63, 0.18, -0.28, -1.55, -0.1, 0.08, 0.0], [0.76, 0.2, -0.32, -1.65, -0.1, 0.08, 0.0],
+        [0.86, 0.22, 0.08, -0.45, -0.05, 0.05, 0.02], [1, ...REST]],
+    lh: [[0, 'grip'], [1, 'grip']], rh: [[0, 'grip'], [1, 'grip']], ev: [[0.12, 'cloth'], [0.6, 'cloth']],
+  };
+  // проверка патронника в конце
+  if (pistol) { c.lh = [[0, 'grip'], [0.84, 'grip'], [0.89, 'slide'], [0.95, 'slide'], [1, 'grip']]; c.slide = [[0, 0], [0.9, 0], [0.92, 0.45], [0.95, 0]]; c.ev.push([0.92, 'rack']); }
+  else if (kind === 'ar') { c.lh = [[0, 'grip'], [0.84, 'grip'], [0.89, 'ch'], [0.95, 'ch'], [1, 'grip']]; c.ch = [[0, 0], [0.9, 0], [0.92, 0.025], [0.95, 0]]; c.ev.push([0.92, 'rack']); }
+  else if (kind === 'ak') { c.lh = [[0, 'grip'], [0.84, 'grip'], [0.89, 'chR'], [0.95, 'chR'], [1, 'grip']]; c.ch = [[0, 0], [0.9, 0], [0.92, 0.04], [0.95, 0]]; c.ev.push([0.92, 'rack']); }
+  else if (kind === 'pump') { c.pump = [[0, 0], [0.88, 0], [0.92, 0.35], [0.96, 0]]; c.ev.push([0.92, 'rack']); }
+  return c;
+}
+
+function drawClip(kind) {
+  const c = {
+    dur: kind === 'pistol' ? 0.45 : 0.6,
+    gun: [[0, -0.9, 0.35, 0.5, 0.05, -0.22, 0.06], [0.55, 0.06, -0.02, -0.04, 0, 0.004, 0], [0.8, -0.015, 0, 0.01, 0, -0.002, 0], [1, ...REST]],
+    lh: [[0, 'grip'], [1, 'grip']], rh: [[0, 'grip'], [1, 'grip']], ev: [],
+  };
+  if (kind === 'ar' || kind === 'hk' || kind === 'ak') { c.lh = [[0, 'pocket'], [0.5, 'grip'], [1, 'grip']]; }
+  return c;
+}
+
+const KIND = { pistol: 'pistol', smg: 'hk', ak: 'ak', m4: 'ar', shotgun: 'pump', sniper: 'bolt' };
+
+// ---------------------------------------------------------------------------
+// Руки
+// ---------------------------------------------------------------------------
+const FINGERS = ['index', 'middle', 'ring', 'pinky'];
+export class ViewArms {
+  constructor(scene) {
+    this.scene = scene;
+    const src = assets.arms;
+    this.group = new THREE.Group(); this.group.name = 'view-arms';
+    this.model = SkeletonUtils.clone(src.scene);
+    // модель смотрит в +Z: разворачиваем к камере (-Z), плечи чуть ниже и позади глаз
+    this.model.rotation.y = Math.PI;
+    this.model.position.set(0, -1.66, 0.06);
+    this.group.add(this.model);
+    this.model.traverse((o) => {
+      if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = true; if (o.material) { o.material.envMapIntensity = 0.7; } }
+    });
+    const bones = {};
+    this.model.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+    const bn = (n) => bones[THREE.PropertyBinding.sanitizeNodeName(n)];
+    const side = (s) => ({
+      upper: bn('DEF-upper_arm.' + s), fore: bn('DEF-forearm.' + s), hand: bn('DEF-hand.' + s),
+      fingers: FINGERS.map(f => [1, 2, 3].map(i => bn(`DEF-f_${f}.0${i}.${s}`))),
+      thumb: [1, 2, 3].map(i => bn(`DEF-thumb.0${i}.${s}`)),
+    });
+    this.R = side('R'); this.L = side('L');
+    this.ok = !!(this.R.hand && this.L.hand && this.R.upper && this.L.upper);
+    // исходные повороты и направления (в позе привязки ладони смотрят вниз)
+    this.model.updateMatrixWorld(true);
+    const modelQ = this.model.getWorldQuaternion(new THREE.Quaternion());
+    for (const H of [this.R, this.L]) {
+      if (!H.hand) continue;
+      H.upperP = H.upper.position.clone();
+      const hq = H.hand.getWorldQuaternion(new THREE.Quaternion());
+      const palm = V(0, -1, 0).applyQuaternion(modelQ).applyQuaternion(hq.clone().invert());
+      palm.addScaledVector(V(0, 1, 0), -palm.y).normalize();
+      H.palmLocal = palm;
+      H.rest = new Map();
+      for (const b of [...H.fingers.flat(), ...H.thumb]) if (b) H.rest.set(b, b.quaternion.clone());
+      // знак сгиба пальцев: кончик должен уходить к ладони
+      H.curlSign = this.probeCurl(H, H.fingers[1], hq.clone(), palm);
+      H.thumbAxis = this.probeThumb(H, palm);
+      H.curl = 0.8; H.idx = 0.8;
+    }
+    // гильза дробовика в левой руке
+    const shell = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.0104, 0.0104, 0.058, 14), new THREE.MeshStandardMaterial({ color: 0x8c1d18, roughness: 0.55 }));
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.0112, 0.0112, 0.014, 14), new THREE.MeshStandardMaterial({ color: 0xc8a050, metalness: 1, roughness: 0.3 }));
+    base.position.y = -0.03; shell.add(hull, base); shell.visible = false;
+    this.shell = shell; scene.add(shell);
+    this.drops = [];
+  }
+
+  probeCurl(H, chain, handQ, palmLocal) {
+    const [b1, b2] = chain; if (!b1 || !b2) return 1;
+    const palmW = palmLocal.clone().applyQuaternion(handQ);
+    const before = b2.getWorldPosition(V());
+    const q0 = b1.quaternion.clone();
+    b1.quaternion.multiply(_q.setFromAxisAngle(_x, 0.6)); b1.updateMatrixWorld(true);
+    const after = b2.getWorldPosition(V());
+    b1.quaternion.copy(q0); b1.updateMatrixWorld(true);
+    // также подтянуть дальние фаланги: кончик пальца
+    return after.sub(before).dot(palmW) > 0 ? 1 : -1;
+  }
+  probeThumb(H, palmLocal) {
+    const [t1, t2, t3] = H.thumb; if (!t1 || !t3) return { axis: V(1, 0, 0), sign: 1 };
+    const handQ = H.hand.getWorldQuaternion(new THREE.Quaternion());
+    // большой палец должен уходить к середине ладони (к среднему пальцу) и к ладони
+    const mid = H.fingers[1][0].getWorldPosition(V());
+    let best = null;
+    for (const axis of [V(1, 0, 0), V(0, 0, 1)]) for (const sign of [1, -1]) {
+      const q0 = t1.quaternion.clone();
+      const before = t3.getWorldPosition(V()).distanceTo(mid);
+      t1.quaternion.multiply(_q.setFromAxisAngle(axis, 0.5 * sign)); t1.updateMatrixWorld(true);
+      const after = t3.getWorldPosition(V()).distanceTo(mid);
+      t1.quaternion.copy(q0); t1.updateMatrixWorld(true);
+      const gain = before - after;
+      if (!best || gain > best.gain) best = { axis, sign, gain };
+    }
+    return best;
+  }
+
+  setCurl(H, curl, idx) {
+    for (let f = 0; f < 4; f++) {
+      const c = f === 0 ? idx : curl;
+      const amt = [1.05, 1.25, 0.85];
+      H.fingers[f].forEach((b, i) => { if (b) b.quaternion.copy(H.rest.get(b)).multiply(_q.setFromAxisAngle(_x, c * amt[i] * H.curlSign)); });
+    }
+    const tc = Math.min(1, curl * 0.9);
+    H.thumb.forEach((b, i) => { if (b) b.quaternion.copy(H.rest.get(b)).multiply(_q.setFromAxisAngle(H.thumbAxis.axis, tc * [0.35, 0.45, 0.4][i] * H.thumbAxis.sign)); });
+  }
+
+  // Поставить кисть: ладонная точка p, направление к пальцам f, нормаль ладони n (всё в мире)
+  placeHand(H, p, f, n, inset, pole) {
+    // ориентация кисти
+    const y = _v.copy(f).normalize();
+    const z = _v2.copy(n).addScaledVector(y, -n.dot(y)).normalize();
+    const x = _v3.crossVectors(y, z);
+    _m.makeBasis(x, y, z);
+    const ly = V(0, 1, 0), lz = H.palmLocal, lx = V().crossVectors(ly, lz);
+    _m2.makeBasis(lx, ly, lz).transpose();
+    _m.multiply(_m2);
+    const qWorld = _q2.setFromRotationMatrix(_m);
+    // запястье: от ладонной точки назад вдоль кисти и от ладони
+    const wrist = V().copy(p).addScaledVector(y, -inset[0]).addScaledVector(z, -inset[1]);
+    // если не дотягиваемся — плечо выдвигается к цели (как в жизни)
+    H.upper.position.copy(H.upperP); H.upper.updateMatrixWorld(true);
+    const sh = H.upper.getWorldPosition(V());
+    const la = H.upper.getWorldPosition(V()).distanceTo(H.fore.getWorldPosition(V())) + H.fore.getWorldPosition(V()).distanceTo(H.hand.getWorldPosition(V()));
+    const dist = sh.distanceTo(wrist), over = dist - la * 0.96;
+    if (over > 0) {
+      const dirW = V().subVectors(wrist, sh).normalize().multiplyScalar(Math.min(over, 0.16));
+      const parentInv = H.upper.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+      const scl = H.upper.parent.getWorldScale(V());
+      dirW.applyQuaternion(parentInv).divide(scl);
+      H.upper.position.add(dirW); H.upper.updateMatrixWorld(true);
+    }
+    solveArm(H.upper, H.fore, H.hand, wrist, pole);
+    // поворот кисти — абсолютный в мире
+    H.hand.parent.getWorldQuaternion(_q).invert();
+    H.hand.quaternion.copy(_q.multiply(qWorld));
+    H.hand.updateMatrixWorld(true);
+    // предплечье немного докручиваем вслед за кистью (меньше «перекрута» кожи)
+  }
+
+  dispose() { this.group.removeFromParent(); this.shell.removeFromParent(); for (const d of this.drops) d.o.removeFromParent(); }
+}
+
+// ---------------------------------------------------------------------------
+// Контроллер анимаций оружия + постановка рук
+// ---------------------------------------------------------------------------
+export class ViewAnim {
+  constructor(scene, camera, audio) {
+    this.scene = scene; this.camera = camera; this.audio = audio;
+    this.arms = assets.arms ? new ViewArms(scene) : null;
+    if (this.arms) camera.add(this.arms.group);
+    this.clip = null; this.t = 0; this.name = ''; this.onEvent = null;
+    this.wm = null; this.info = null;
+    this.out = { gun: [0, 0, 0, 0, 0, 0] };
+    this.lhPrev = null;
+  }
+
+  // данные о модели: детали, точки на магазине и затворе (в их собственной системе)
+  bind(wm) {
+    if (this.wm === wm) return;
+    this.wm = wm; this.info = null;
+    if (!wm || wm.melee) { this.info = wm ? { melee: true } : null; return; }
+    const body = wm.inner.children[0];
+    const gun = body.getObjectByName('Gun') || body;
+    const M = {}; body.traverse((o) => { if (o.name.startsWith('M_')) M[o.name.slice(2)] = o; });
+    wm.group.updateMatrixWorld(true);
+    const P = wm.parts || {};
+    const localBox = (o) => {
+      if (!o) return null;
+      const inv = o.matrixWorld.clone().invert(); const b = new THREE.Box3();
+      o.traverse((c) => { if (c.isMesh && c.geometry) { c.geometry.computeBoundingBox(); const bb = c.geometry.boundingBox.clone().applyMatrix4(_m.multiplyMatrices(inv, c.matrixWorld)); b.union(bb); } });
+      return b.isEmpty() ? null : b;
+    };
+    const magBox = localBox(P.Magazine?.o), slideBox = localBox(P.Slide?.o), boltBox = localBox(P.Bolt?.o);
+    this.info = { gun, M, P, kind: KIND[wm.id] || 'ar', magBox, slideBox, boltBox, gunQ: new THREE.Quaternion() };
+  }
+
+  play(name, opts = {}) {
+    const wm = this.wm; if (!wm || !this.info || this.info.melee) { this.clip = null; return 0; }
+    const kind = this.info.kind;
+    let c;
+    if (name === 'reload') {
+      if (kind === 'pistol') c = pistolReload(opts.empty);
+      else if (kind === 'pump') c = shotgunReload(Math.max(1, opts.n || 1), opts.empty);
+      else c = rifleReload(kind, opts.empty);
+      c.dur = c.dur || opts.dur;
+    } else if (name === 'inspect') c = inspectClip(kind);
+    else if (name === 'draw') c = drawClip(kind);
+    if (!c) return 0;
+    this.clip = c; this.name = name; this.t = 0; this.evI = 0; this.dropped = false;
+    return c.dur;
+  }
+  stop(name) { if (!name || this.name === name) { this.clip = null; this.name = ''; } }
+  get playing() { return this.clip ? this.name : ''; }
+
+  // dt — шаг; возвращает смещение позы оружия (для main.js) — до расстановки рук
+  step(dt) {
+    const o = this.out.gun; o.fill(0);
+    const c = this.clip; if (!c) return o;
+    this.t += dt / c.dur;
+    const t = Math.min(1, this.t);
+    keyed(c.gun, t, o);
+    while (c.ev && this.evI < c.ev.length && c.ev[this.evI][0] <= t) { this.fire(c.ev[this.evI][1]); this.evI++; }
+    if (this.t >= 1) { this.clip = null; this.name = ''; }
+    return o;
+  }
+
+  fire(ev) {
+    const a = this.audio;
+    if (a?.foley) a.foley(ev);
+    this.onEvent?.(ev);
+  }
+
+  // после того как оружие поставлено: детали из клипа и руки по IK
+  pose(dt, visible) {
+    const wm = this.wm, I = this.info, A = this.arms;
+    if (A) A.group.visible = !!(visible && wm);
+    this.updateDrops(dt);
+    if (!wm || !I) return;
+    const c = this.clip, t = c ? Math.min(1, this.t) : 0;
+    // --- детали ---
+    if (!I.melee) {
+      const P = I.P, tmp = [0, 0, 0, 0, 0];
+      if (P.Magazine && c?.mag) {
+        keyed(c.mag, t, tmp);
+        const m = P.Magazine;
+        m.o.visible = tmp[4] > 0.5;
+        // качание вокруг переднего верхнего края магазина
+        const piv = I.magBox ? V(I.magBox.getCenter(_v).x, I.magBox.max.y, I.magBox.min.z) : V();
+        const rq = _q.setFromAxisAngle(_x, tmp[3]);
+        const p0 = piv.clone().applyQuaternion(m.q).add(m.p);
+        m.o.quaternion.copy(m.q).multiply(rq);
+        m.o.position.copy(p0).add(_v.set(tmp[0], tmp[1], tmp[2])).sub(piv.clone().applyQuaternion(m.o.quaternion));
+        if (c.drop && !this.dropped && t >= c.drop) { this.dropped = true; this.dropMag(m.o); }
+      }
+      const part = (name, rows, fn) => { const p = P[name]; if (!p || !rows) return; keyed(rows, t, tmp); fn(p, tmp[0]); };
+      if (c) {
+        part('ChargingHandle', c.ch, (p, v) => { p.o.position.set(p.p.x, p.p.y, p.p.z + v); });
+        part('Slide', c.slide, (p, v) => { p.o.position.set(p.p.x, p.p.y, p.p.z + 0.024 * v); });
+        part('Pump', c.pump, (p, v) => { p.o.position.set(p.p.x, p.p.y, p.p.z + 0.085 * v); });
+        if (P.Bolt && (c.bolt || c.boltRot)) {
+          const r = c.boltRot ? keyed(c.boltRot, t, [0])[0] : 0, s = c.bolt ? keyed(c.bolt, t, [0])[0] : 0;
+          P.Bolt.o.position.set(P.Bolt.p.x, P.Bolt.p.y, P.Bolt.p.z + 0.1 * s);
+          P.Bolt.o.quaternion.copy(P.Bolt.q).multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), -1.1 * r));
+        }
+      }
+    }
+    wm.group.updateMatrixWorld(true);
+    if (!A || !A.ok || !A.group.visible) { A && (A.shell.visible = false); return; }
+    A.group.updateMatrixWorld(true);
+    const cam = this.camera;
+    const poleR = cam.localToWorld(V(0.75, -0.9, 0.25)), poleL = cam.localToWorld(V(-0.75, -0.9, 0.1));
+    if (I.melee) {
+      const k = wm.gripMarkerR;
+      if (k) {
+        const p = k.getWorldPosition(V()); const q = k.getWorldQuaternion(new THREE.Quaternion());
+        this.applyTarget(A.R, { p, f: V(0, 0, -1).applyQuaternion(q).add(V(0, 0.5, 0).applyQuaternion(q)), n: V(-1, 0, 0).applyQuaternion(q), curl: 0.9, idx: 0.85, inset: [0.07, 0.03] }, poleR);
+      }
+      this.applyTarget(A.L, this.camTarget([-0.3, -0.75, 0.05], [0.2, 1, -0.2], [1, 0, 0], 0.4), poleL);
+      A.shell.visible = false;
+      return;
+    }
+    const rhK = c ? keyedTarget(c.rh, t) : { a: 'grip', b: 'grip', u: 0 };
+    let lhK = c ? keyedTarget(c.lh, t) : { a: 'grip', b: 'grip', u: 0 };
+    // правая рука на болте после выстрела снайперки (болт двигает animateWeapon)
+    let rhT = this.blend(this.targetR(rhK.a), this.targetR(rhK.b), rhK.u);
+    if (I.kind === 'bolt' && !c && I.P.Bolt) {
+      const ang = 2 * Math.acos(Math.min(1, Math.abs(I.P.Bolt.q.clone().invert().multiply(I.P.Bolt.o.quaternion).w)));
+      const w = Math.min(1, ang / 0.5);
+      if (w > 0.001) rhT = this.blend(rhT, this.targetR('bolt'), w);
+    }
+    const lhT = this.blend(this.targetL(lhK.a), this.targetL(lhK.b), lhK.u);
+    this.applyTarget(A.R, rhT, poleR);
+    this.applyTarget(A.L, lhT, poleL);
+    // гильза в левой руке
+    const sh = c?.shell ? keyed(c.shell, t, [0])[0] > 0.5 : false;
+    A.shell.visible = sh;
+    if (sh) {
+      const gq = I.gun.getWorldQuaternion(_q2);
+      A.shell.quaternion.copy(gq).multiply(_q.setFromAxisAngle(_x, -Math.PI / 2 - 0.2));
+      A.shell.position.copy(lhT.p).add(V(0.0, 0.012, -0.01).applyQuaternion(gq));
+    }
+  }
+
+  applyTarget(H, T, pole) {
+    this.arms.setCurl(H, T.curl, T.idx ?? T.curl);
+    this.arms.placeHand(H, T.p, T.f, T.n, T.inset || [0.075, 0.032], pole);
+  }
+
+  blend(a, b, u) {
+    if (u <= 0) return a; if (u >= 1) return b;
+    return {
+      p: a.p.clone().lerp(b.p, u), f: a.f.clone().lerp(b.f, u).normalize(), n: a.n.clone().lerp(b.n, u).normalize(),
+      curl: a.curl + (b.curl - a.curl) * u, idx: (a.idx ?? a.curl) + ((b.idx ?? b.curl) - (a.idx ?? a.curl)) * u,
+      inset: [(a.inset?.[0] ?? 0.075) * (1 - u) + (b.inset?.[0] ?? 0.075) * u, (a.inset?.[1] ?? 0.032) * (1 - u) + (b.inset?.[1] ?? 0.032) * u],
+    };
+  }
+
+  // цель в системе оружия (Godot: +X вправо, +Y вверх, -Z вперёд)
+  gunTarget(p, f, n, curl, idx, inset) {
+    const g = this.info.gun, q = g.getWorldQuaternion(new THREE.Quaternion());
+    return { p: g.localToWorld(V(...p)), f: V(...f).normalize().applyQuaternion(q), n: V(...n).normalize().applyQuaternion(q), curl, idx, inset };
+  }
+  camTarget(p, f, n, curl) {
+    const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
+    return { p: this.camera.localToWorld(V(...p)), f: V(...f).normalize().applyQuaternion(q), n: V(...n).normalize().applyQuaternion(q), curl, idx: curl };
+  }
+  markerPos(name, fallback) {
+    const m = this.info.M[name];
+    if (!m) return fallback;
+    const g = this.info.gun;
+    return g.worldToLocal(m.getWorldPosition(V())).toArray();
+  }
+  partPos(name, local) {
+    const p = this.info.P[name]; if (!p) return null;
+    return this.info.gun.worldToLocal(p.o.localToWorld(V(...local))).toArray();
+  }
+
+  targetR(name) {
+    const I = this.info;
+    if (name === 'bolt' && I.P.Bolt && I.boltBox) {
+      const b = I.boltBox;
+      const p = this.info.gun.worldToLocal(I.P.Bolt.o.localToWorld(V(b.max.x - 0.006, b.getCenter(_v).y, b.max.z - 0.01)));
+      return this.gunTarget(p.toArray(), [-0.25, 0.75, -0.6], [-0.75, -0.55, 0], 0.55, 0.5, [0.075, 0.02]);
+    }
+    const p = this.markerPos('GripRight', [0, -0.12, 0.1]);
+    if (I.kind === 'pistol') return this.gunTarget(p, [0, 0.7, -0.7], [-1, 0, 0], 0.9, 0.45, [0.07, 0.03]);
+    return this.gunTarget(p, [0, 0.62, -0.78], [-1, 0, -0.05], 0.88, 0.42, [0.072, 0.03]);
+  }
+
+  targetL(name) {
+    const I = this.info, kind = I.kind;
+    const pump = I.P.Pump ? I.P.Pump.o.position.z - I.P.Pump.p.z : 0;
+    switch (name) {
+      case 'pocket': return this.camTarget([-0.22, -0.62, -0.12], [0.1, 1, -0.4], [1, 0, 0], 0.7);
+      case 'mag': case 'tap': {
+        const m = I.P.Magazine, b = I.magBox;
+        if (!m || !b) break;
+        const tap = name === 'tap';
+        const lp = tap ? V(b.getCenter(_v).x, b.min.y - 0.02, b.getCenter(_v3).z) : V(b.min.x - 0.005, b.min.y * 0.4 + b.max.y * 0.6, b.getCenter(_v2).z);
+        const g = I.gun, pw = m.o.localToWorld(lp.clone());
+        const qm = m.o.getWorldQuaternion(new THREE.Quaternion());
+        const f = tap ? V(0.3, 0.2, -0.9) : V(0.15, 0.95, -0.25), n = tap ? V(0, 1, 0) : V(1, 0, 0);
+        return { p: pw, f: f.normalize().applyQuaternion(qm), n: n.normalize().applyQuaternion(qm), curl: tap ? 0.25 : 0.72, idx: tap ? 0.2 : 0.65, inset: tap ? [0.07, 0.02] : [0.06, 0.028] };
+      }
+      case 'catch': {
+        const b = I.magBox, m = I.P.Magazine;
+        const p = m && b ? I.gun.worldToLocal(m.o.localToWorld(V(b.min.x - 0.012, b.max.y + 0.02, b.min.z + 0.01))).toArray() : [-0.03, -0.05, 0];
+        return this.gunTarget(p, [0.2, 0.75, -0.6], [1, 0, 0], 0.2, 0.15, [0.07, 0.02]);
+      }
+      case 'ch': {
+        const p = this.partPos('ChargingHandle', [0, 0, 0]) || this.markerPos('ChargingHandle', [0, -0.03, 0.04]);
+        return this.gunTarget([p[0] - 0.015, p[1] + 0.03, p[2] + 0.03], [0.85, -0.15, -0.5], [0, -1, 0], 0.6, 0.55, [0.07, 0.025]);
+      }
+      case 'chR': {
+        const p = this.markerPos('ChargingHandle', [0.04, -0.035, 0]);
+        const d = I.P.ChargingHandle ? I.P.ChargingHandle.o.position.z - I.P.ChargingHandle.p.z : 0;
+        return this.gunTarget([p[0] + 0.005, p[1] + 0.035, p[2] + d], [1, -0.35, -0.2], [0, -1, 0.1], 0.65, 0.6, [0.07, 0.025]);
+      }
+      case 'chL': {
+        const p = this.markerPos('ChargingHandle', [-0.03, -0.05, -0.16]);
+        const d = I.P.ChargingHandle ? I.P.ChargingHandle.o.position.z - I.P.ChargingHandle.p.z : 0;
+        return this.gunTarget([p[0] - 0.012, p[1] + 0.005, p[2] + d], [0.35, 0.35, -0.85], [1, 0.1, 0], 0.6, 0.55, [0.07, 0.025]);
+      }
+      case 'slide': {
+        const s = I.slideBox, sl = I.P.Slide;
+        const p = sl && s ? I.gun.worldToLocal(sl.o.localToWorld(V(s.getCenter(_v).x, s.max.y, s.max.z - 0.03))).toArray() : [0, 0, 0.05];
+        return this.gunTarget([p[0], p[1] + 0.012, p[2]], [0.9, -0.3, 0.25], [0, -1, 0], 0.62, 0.62, [0.07, 0.022]);
+      }
+      case 'port': case 'portIn': {
+        const e = this.markerPos('Ejection', [0.015, -0.03, -0.04]);
+        const pin = name === 'portIn' ? -0.035 : 0.02;
+        return this.gunTarget([-0.005, e[1] - 0.05, e[2] + pin], [0.2, 0.55, -0.8], [0.1, 1, 0], 0.5, 0.35, [0.06, 0.03]);
+      }
+    }
+    // опорная рука: цевьё/хват (у дробовика — едет с цевьём)
+    const p = this.markerPos('GripLeft', [0, -0.07, -0.25]);
+    p[2] += pump;
+    if (kind === 'pistol') return this.gunTarget([p[0] - 0.012, p[1], p[2] + 0.005], [0.5, 0.55, -0.68], [1, 0.05, 0], 0.88, 0.85, [0.07, 0.032]);
+    return this.gunTarget(p, [0.72, 0.32, -0.62], [0.12, 1, 0.05], 0.78, 0.7, [0.07, 0.034]);
+  }
+
+  // старый магазин выпадает и падает (копия в мире)
+  dropMag(o) {
+    const c = o.clone(true);
+    o.updateMatrixWorld(true);
+    c.matrixAutoUpdate = true; c.visible = true;
+    o.matrixWorld.decompose(c.position, c.quaternion, c.scale);
+    this.scene.add(c);
+    const g = this.info.gun.getWorldQuaternion(new THREE.Quaternion());
+    this.arms?.drops.push({ o: c, v: V(-0.25, -1.2, 0.1).applyQuaternion(g), w: V(Math.random() - 0.5, 0, 2.5), life: 1.4 });
+  }
+  updateDrops(dt) {
+    const D = this.arms?.drops; if (!D) return;
+    for (let i = D.length - 1; i >= 0; i--) {
+      const d = D[i]; d.life -= dt; d.v.y -= 9.8 * dt;
+      d.o.position.addScaledVector(d.v, dt);
+      d.o.rotateX(d.w.z * dt); d.o.rotateZ(d.w.x * dt);
+      if (d.life <= 0) { d.o.removeFromParent(); D.splice(i, 1); }
+    }
+  }
+}

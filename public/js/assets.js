@@ -38,14 +38,21 @@ function report() {
   onProgress(t ? l / t : 1, l, t);
 }
 
+// Загрузка с повторами: при сбое сети пробуем ещё 2 раза
 export function loadGLTF(url, sizeHint = 1e6) {
   if (cache.has(url)) return cache.get(url);
   progress.set(url, [0, sizeHint]);
   pending++;
   const p = new Promise((resolve, reject) => {
-    loader.load(url, (g) => { const e = progress.get(url); progress.set(url, [e[1], e[1]]); report(); loadDone(); resolve(g); },
+    const attempt = (n) => loader.load(url, (g) => { const e = progress.get(url); progress.set(url, [e[1], e[1]]); report(); loadDone(); resolve(g); },
       (ev) => { progress.set(url, [ev.loaded, ev.total || sizeHint]); report(); },
-      (err) => { cache.delete(url); progress.delete(url); report(); loadDone(); reject(err); });
+      (err) => {
+        if (n < 2) { setTimeout(() => attempt(n + 1), 700 * (n + 1)); return; }
+        cache.delete(url); progress.delete(url); report(); loadDone();
+        const e = new Error(url.split('/').pop() + ': ' + ((err && (err.message || err.type)) || 'ошибка сети'));
+        reject(e);
+      });
+    attempt(0);
   });
   cache.set(url, p);
   return p;
@@ -55,12 +62,16 @@ export function loadGLTF(url, sizeHint = 1e6) {
 export const REAL_WEAPONS = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper'];
 export const WEAPON_FILES = ['scope-1', 'scope-2', 'scope-3', 'silencer-short', 'silencer-long', 'grip', 'flashlight', 'bipod'];
 
-export const assets = { weapons: {}, soldier: null };
+export const assets = { weapons: {}, soldier: null, arms: null };
 
 export async function loadCoreAssets() {
   const ws = WEAPON_FILES.map(n => loadGLTF(`assets/weapons/${n}.glb`, 60e3).then(g => { assets.weapons[n] = g.scene; }));
   const rs = REAL_WEAPONS.map(n => loadGLTF(`assets/weapons/real/${n}.glb`, 0.9e6).then(g => { assets.weapons['real/' + n] = g.scene; }));
   const s = loadGLTF('assets/characters/soldier_real.glb', 3.9e6).then(g => { assets.soldier = g; });
-  await Promise.all([...ws, ...rs, s]);
+  const arms = loadGLTF('assets/characters/arms_fp.glb', 0.65e6).then(g => { assets.arms = g; });
+  // оружие и солдаты обязательны; обвесы и руки — нет (без них игра всё равно запустится)
+  await Promise.all([...rs, s]);
+  const opt = await Promise.allSettled([...ws, arms]);
+  for (const r of opt) if (r.status === 'rejected') console.warn('необязательная модель не загрузилась', r.reason);
   return assets;
 }

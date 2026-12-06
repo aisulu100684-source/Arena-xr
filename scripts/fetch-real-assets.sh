@@ -19,6 +19,7 @@ FILES=(
   weapons/shared/cartridge_albedo.png weapons/shared/cartridge_orm.png
   characters/soldier/soldier.glb characters/soldier/soldier_albedo.png characters/soldier/soldier_normal.png characters/soldier/soldier_orm.png
   characters/animations/ual1.glb characters/animations/gait.glb
+  characters/arms/arms.glb characters/arms/arms_albedo.png characters/arms/arms_normal.png characters/arms/arms_orm.png
 )
 for f in "${FILES[@]}"; do
   dst="$OUT/$f"; [ -s "$dst" ] && continue
