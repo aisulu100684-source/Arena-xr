@@ -10,9 +10,10 @@ import { settings, saveSettings, onSettingsChange, IS_QUEST } from './settings.j
 import { loadCoreAssets, setProgressHandler } from './assets.js';
 import { World, MAPS } from './world.js';
 import { Player } from './player.js';
-import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats } from './weapons.js';
+import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js';
+import { knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT } from './knife.js';
 import { skinTime } from './skins.js';
-import { Avatar } from './avatar.js';
+import { Avatar, viewer } from './avatar.js';
 import { Bot } from './bots.js';
 import { FX, Audio } from './fx.js';
 import { HUD } from './hud.js';
@@ -21,7 +22,7 @@ import { initUI, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
-const V = () => new THREE.Vector3();
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v1 = V(), _v2 = V(), _v3 = V(), _q1 = new THREE.Quaternion(), _m1 = new THREE.Matrix4();
 
 // ================= Рендер =================
@@ -93,7 +94,7 @@ const bots = [];
 const remotes = new Map();
 
 // ================= Оружие игрока =================
-const W = { idx: 2, models: {}, ammo: {}, reloadT: 0, nextShot: 0, ads: 0, kick: 0, kickRot: 0, kickYaw: 0, light: true, shootT: 0, twoHand: false, bob: 0, triggerHeld: false, lastTrigger: false };
+const W = { idx: 2, prevIdx: 0, inspectT: -1, melee: null, tipPrev: null, models: {}, ammo: {}, reloadT: 0, nextShot: 0, ads: 0, kick: 0, kickRot: 0, kickYaw: 0, light: true, shootT: 0, twoHand: false, bob: 0, triggerHeld: false, lastTrigger: false };
 for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
 const curId = () => WEAPON_ORDER[W.idx];
 const curCfg = () => loadout[curId()];
@@ -110,11 +111,15 @@ function gunParent() { return state.vr ? (xr.gunCtrl || camera) : camera; }
 function equip(i, silent) {
   const prev = W.models[curId()];
   prev?.group.removeFromParent();
-  W.idx = (i + WEAPON_ORDER.length) % WEAPON_ORDER.length;
+  const ni = (i + WEAPON_ORDER.length) % WEAPON_ORDER.length;
+  if (ni !== W.idx) W.prevIdx = W.idx;
+  W.idx = ni;
   const wm = curModel();
   gunParent().add(wm.group);
-  wm.group.position.set(...WEAPONS[curId()].hip);
-  W.reloadT = 0; W.nextShot = performance.now() / 1000 + 0.35; W.kick = 0.12;
+  wm.group.position.copy(wm.hip);
+  W.reloadT = 0; W.nextShot = performance.now() / 1000 + 0.35; W.kick = 0.12; W.inspectT = -1; W.melee = null;
+  wm.anim.fire = 9; wm.anim.reload = 0;
+  if (wm.melee) { knifeDraw(wm); if (!silent) setTimeout(() => audio.flip(), 120); }
   hud.setWeapon(curId(), curCfg(), W.idx); hud.setAmmo(W.ammo[curId()], WEAPONS[curId()].mag, false);
   if (state.vr) hud.attachGunAmmo(wm);
   if (!silent) audio.click(900, 0.15);
@@ -218,9 +223,11 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (!state.running || state.paused) return;
   if (e.code === 'Tab') { e.preventDefault(); }
-  if (/^Digit[1-6]$/.test(e.code)) equip(+e.code.slice(5) - 1);
+  if (/^Digit[1-7]$/.test(e.code)) equip(+e.code.slice(5) - 1);
+  if (e.code === 'KeyQ') equip(W.prevIdx);                 // быстрое переключение на предыдущее оружие
   if (e.code === 'KeyR') startReload();
-  if (e.code === 'KeyF') toggleLight();
+  if (e.code === 'KeyF') inspect();
+  if (e.code === 'KeyL') toggleLight();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 canvas.addEventListener('mousedown', (e) => {
@@ -237,7 +244,7 @@ addEventListener('mousemove', (e) => {
   const zoom = 1 + (curModel().zoom - 1) * W.ads;
   const s = 0.0022 * settings.sens * (W.ads > 0.5 ? settings.adsSens / Math.sqrt(zoom) : 1);
   player.yaw -= e.movementX * s;
-  player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * s, -1.5, 1.5);
+  player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * s * (settings.invertY ? -1 : 1), -1.5, 1.5);
 });
 addEventListener('wheel', (e) => { if (state.running && !state.paused && locked) equip(W.idx + (e.deltaY > 0 ? 1 : -1)); });
 function lockPointer() {
@@ -250,6 +257,13 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 function toggleLight() { W.light = !W.light; audio.click(1500, 0.12, 0.02); }
+// осмотр оружия (F): нож делает флипы, остальное оружие поворачивается боком
+function inspect() {
+  const wm = curModel();
+  if (W.reloadT > 0 || !player.alive) return;
+  if (wm.melee) { knifeInspect(wm); setTimeout(() => audio.flip(), 400); setTimeout(() => audio.flip(), 1100); }
+  else W.inspectT = 0;
+}
 
 // ================= Сущности =================
 const me = {
@@ -366,15 +380,17 @@ function resolveShot(origin, dir, maxDist, shooter) {
 // ================= Стрельба игрока =================
 function startReload() {
   const id = curId();
-  if (W.reloadT > 0 || W.ammo[id] >= WEAPONS[id].mag || !player.alive) return;
+  if (WEAPONS[id].melee || W.reloadT > 0 || W.ammo[id] >= WEAPONS[id].mag || !player.alive) return;
   W.reloadT = WEAPONS[id].reload;
   audio.reload(WEAPONS[id].reload);
   hud.setAmmo(W.ammo[id], WEAPONS[id].mag, true);
 }
 
-function fire(now) {
+function fire(now, heavy = false) {
   const id = curId(), w = WEAPONS[id], wm = curModel(), st = wm.stats;
+  if (w.melee) return meleeAttack(now, heavy);
   if (W.reloadT > 0 || now < W.nextShot || !player.alive) return;
+  W.inspectT = -1; wm.anim.fire = 0;
   if (W.ammo[id] <= 0) { audio.empty(); W.nextShot = now + 0.25; startReload(); return; }
   W.ammo[id]--; W.nextShot = now + 60 / w.rpm; W.shootT = 0.35;
   hud.setAmmo(W.ammo[id], w.mag, false);
@@ -427,6 +443,72 @@ function fire(now) {
   }
 }
 const r3 = (v) => [Math.round(v.x * 100) / 100, Math.round(v.y * 100) / 100, Math.round(v.z * 100) / 100];
+
+// ---------- нож ----------
+function meleeAttack(now, heavy) {
+  const wm = curModel();
+  if (now < W.nextShot || !player.alive) return;
+  W.nextShot = now + (heavy ? ATTACK_TIME.heavy : ATTACK_TIME.light);
+  W.shootT = 0.35;
+  if (state.vr) return;
+  knifeAttack(wm, heavy); audio.swing(heavy);
+  W.melee = { at: now + (heavy ? HIT_AT.heavy : HIT_AT.light), heavy };
+}
+// удар по направлению взгляда: несколько лучей веером, чтобы взмах был «широким»
+const _up = new THREE.Vector3(0, 1, 0);
+function resolveMelee(heavy) {
+  const w = WEAPONS.knife, origin = V(), dir = V();
+  camera.getWorldPosition(origin); camera.getWorldDirection(dir);
+  const fan = heavy ? [0, 0.07, -0.07] : [0, 0.13, -0.13, 0.26, -0.26];
+  let best = null, wall = null;
+  for (const a of fan) {
+    const d = dir.clone().applyAxisAngle(_up, a);
+    const res = resolveShot(origin, d, w.range, me);
+    if (res.entity && (!best || res.dist < best.dist)) best = { ...res, d };
+    else if (!res.entity && res.normal && a === 0) wall = { ...res, d };
+  }
+  if (best) meleeHit(best.entity, heavy ? w.heavy : w.dmg, best.head, best.point, best.d, origin);
+  else if (wall) { fx.impact(wall.point, wall.normal, 'wall'); audio.click(2800, 0.15, 0.03); }
+}
+function meleeHit(e, dmg, head, point, dir, origin) {
+  const w = WEAPONS.knife;
+  // удар в спину: жертва смотрит от нас
+  const ey = e.yaw ?? 0;
+  const fx_ = -Math.sin(ey), fz_ = -Math.cos(ey);
+  const tx = e.pos.x - origin.x, tz = e.pos.z - origin.z, tl = Math.hypot(tx, tz) || 1;
+  const back = (fx_ * tx + fz_ * tz) / tl > 0.4;
+  if (back) dmg *= w.backstab;
+  if (head) dmg *= w.head;
+  dmg = Math.min(dmg, 180);
+  if (state.mode === 'online') { if (e instanceof Remote) net.send({ t: 'hit', target: e.id, dmg: Math.round(dmg * 10) / 10, head, w: 'knife' }); }
+  else if (e.isBot) { if (e.takeDamage(dmg, me, head)) onKill(me, e, 'knife', head); }
+  fx.impact(point, dir.clone().negate(), 'blood');
+  hud.showHitAt(point, scene); hud.hit(head || back); audio.stab();
+  if (back && !state.vr) hud.message('Удар в спину!', 0.8);
+  if (state.vr) haptic(xr.gunCtrl, 1, 60);
+}
+// VR: удар засчитывается, когда кончик ножа быстро проходит через противника
+function vrMelee(dt, wm, now) {
+  const tip = wm.tip.getWorldPosition(V());
+  const prev = W.tipPrev; W.tipPrev = tip.clone();
+  if (!prev || dt <= 0) return;
+  const speed = tip.distanceTo(prev) / dt;
+  if (speed < 2.2 || now < W.nextShot || !player.alive) return;
+  for (const e of game.allEntities()) {
+    if (e === me || !e.alive) continue;
+    const p = e.pos;
+    const seg = new THREE.Line3(V(p.x, p.y + 0.3, p.z), V(p.x, p.y + 1.45, p.z));
+    const cp = seg.closestPointToPoint(tip, true, V());
+    const head = e.avatar ? e.avatar.headPos(V()).distanceTo(tip) < 0.17 : false;
+    if (head || cp.distanceTo(tip) < 0.3) {
+      W.nextShot = now + 0.45;
+      const dir = tip.clone().sub(prev).normalize();
+      audio.swing(speed > 4.5);
+      meleeHit(e, speed > 4.5 ? WEAPONS.knife.heavy : WEAPONS.knife.dmg, head, tip, dir, prev);
+      break;
+    }
+  }
+}
 
 function onKill(killer, victim, weapon, head) {
   killer.kills = (killer.kills || 0) + 1;
@@ -527,6 +609,7 @@ function startGame(mode, vr) {
 
 function pause(fromXR) {
   state.paused = true; mouseDown = false; rightDown = false;
+  app.syncSens?.();
   $('menu').classList.remove('hidden'); $('pause-box').classList.remove('hidden');
   $('btn-resume-vr').classList.toggle('hidden', !state.xrSupported);
   hud.show(false);
@@ -570,7 +653,7 @@ function updateGame(dt, now) {
     if (settings.turn === 'snap') {
       if (Math.abs(inp.turn) > 0.7 && xr.snapReady) { turnRig(-Math.sign(inp.turn) * THREE.MathUtils.degToRad(settings.snapAngle)); xr.snapReady = false; }
       if (Math.abs(inp.turn) < 0.3) xr.snapReady = true;
-    } else if (inp.turn) turnRig(-inp.turn * 2.4 * dt);
+    } else if (inp.turn) turnRig(-inp.turn * THREE.MathUtils.degToRad(settings.turnSpeed || 140) * dt);
   } else {
     inp = {
       mx: (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), my: (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0),
@@ -600,14 +683,20 @@ function updateGame(dt, now) {
   // --- перезарядка ---
   if (W.reloadT > 0) { W.reloadT -= dt; if (W.reloadT <= 0) { W.ammo[id] = w.mag; hud.setAmmo(w.mag, w.mag, false); } }
   // --- прицеливание и стрельба ---
-  const adsTarget = state.vr ? 0 : (inp.ads && player.alive && W.reloadT <= 0 ? 1 : 0);
+  const adsTarget = state.vr || w.melee ? 0 : (inp.ads && player.alive && W.reloadT <= 0 ? 1 : 0);
+  if (adsTarget) W.inspectT = -1;
   W.ads += (adsTarget - W.ads) * (1 - Math.exp(-dt * 12 * (st.mobility + 0.1)));
   if (player.alive) {
     const pressed = state.vr ? inp.firePressed : (inp.fire && !W.lastTrigger);
-    if (inp.fire && (w.auto || pressed)) fire(now);
+    if (w.melee) {
+      if (!state.vr) { if (inp.ads) fire(now, true); else if (inp.fire) fire(now, false); }
+      if (W.melee && now >= W.melee.at) { resolveMelee(W.melee.heavy); W.melee = null; }
+    } else if (inp.fire && (w.auto || pressed)) fire(now);
     W.lastTrigger = inp.fire;
   }
   W.shootT = Math.max(0, W.shootT - dt);
+  wm.anim.reload = W.reloadT > 0 ? 1 - W.reloadT / w.reload : 0;
+  animateWeapon(wm, dt);
   // --- камера и оружие ---
   W.kick *= Math.exp(-dt * 14); W.kickRot *= Math.exp(-dt * 12);
   if (!state.vr) {
@@ -619,7 +708,7 @@ function updateGame(dt, now) {
     if (Math.abs(camera.fov - fov) > 0.01 || camera.far !== settings.drawDist) { camera.fov = fov; camera.far = settings.drawDist; camera.updateProjectionMatrix(); }
     // положение оружия: от бедра -> к прицелу
     W.bob += dt * (player.onGround ? player.moving * 11 : 0);
-    const hip = _v1.set(...w.hip);
+    const hip = _v1.copy(wm.hip);
     wm.inner.updateMatrix();
     const sight = _v2.copy(wm.sight.position).applyMatrix4(wm.inner.matrix);
     const si = wm.sightInfo;
@@ -630,7 +719,23 @@ function updateGame(dt, now) {
     const bobA = (1 - W.ads * 0.9) * Math.min(1, player.moving);
     g.position.x += Math.sin(W.bob) * 0.012 * bobA; g.position.y += Math.abs(Math.cos(W.bob)) * 0.012 * bobA - (W.reloadT > 0 ? 0.08 : 0);
     g.position.z += W.kick;
-    g.rotation.set(W.kickRot + (W.reloadT > 0 ? -0.5 : 0), 0, W.reloadT > 0 ? 0.4 : 0);
+    // перезарядка: оружие наклоняется, чтобы было видно магазин
+    const rk = W.reloadT > 0 ? Math.sin(Math.min(1, wm.anim.reload * 1.15) * Math.PI) : 0;
+    // от бедра ствол чуть смотрит к прицелу — видно бок оружия (как во вьюмоделях шутеров)
+    g.rotation.set(W.kickRot + rk * 0.25, rk * 0.35 + 0.075 * (1 - W.ads), rk * 0.55 - 0.03 * (1 - W.ads));
+    g.position.y -= rk * 0.03;
+    if (W.inspectT >= 0) {   // осмотр: повернуть боком, показать скин, вернуть
+      W.inspectT += dt; const t = W.inspectT;
+      const k = Math.sin(Math.min(1, t / 2.2) * Math.PI);
+      g.rotation.y += 0.95 * k; g.rotation.z += 0.35 * k * Math.sin(t * 2.4); g.rotation.x += 0.15 * k;
+      g.position.x -= 0.06 * k; g.position.y += 0.03 * k;
+      if (t > 2.2) W.inspectT = -1;
+    }
+    if (wm.melee) {
+      const o = animateKnife(wm, dt);
+      g.position.x += o.px; g.position.y += o.py; g.position.z += o.pz;
+      g.rotation.set(o.rx, o.ry, o.rz);
+    }
     g.visible = player.alive;
     hud.crosshair(THREE.MathUtils.lerp(st.spreadHip, st.spreadAds, W.ads) * (1 + player.moving) * innerHeight * 0.7, W.ads > 0.6 && !si.iron);
   } else {
@@ -682,10 +787,11 @@ function updateVRGun(dt, inp, wm) {
   const g = wm.group;
   if (g.parent !== gunParent()) gunParent().add(g);
   g.visible = player.alive;
-  // базовое положение в руке
-  g.position.set(0, -0.035, 0.065);
+  // базовое положение в руке: рукоять модели — в ладони контроллера
   _base.setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(settings.gunAngle), 0, 0));
   g.quaternion.copy(_base);
+  g.position.copy(wm.gripR).applyQuaternion(g.quaternion).negate().add(_v1.set(0, -0.02, 0.05));
+  if (wm.melee) { vrMelee(dt, wm, performance.now() / 1000); return; }
   // хват двумя руками: левая рука у цевья
   const ctrl = xr.gunCtrl, off = xr.offGrip;
   if (inp.grab && ctrl && off && wm.fore) {
@@ -709,6 +815,7 @@ function updateVRGun(dt, inp, wm) {
   g.position.z += W.kick; g.rotateX(W.kickRot);
   if (W.reloadT > 0) g.rotateZ(0.6);
 }
+
 
 // ================= Арсенал (превью в меню) =================
 const arsenal = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.01, 50), model: null, id: null, rotY: -0.6, rotX: 0.1, drag: null };
@@ -736,7 +843,7 @@ function previewWeapon(id) {
   arsenal.pivot.add(g);
   const box = new THREE.Box3().setFromObject(g); const c = box.getCenter(V());
   g.position.sub(c);
-  arsenal.len = Math.max(box.max.z - box.min.z, 0.3);
+  arsenal.len = Math.max(box.max.z - box.min.z, WEAPONS[id].melee ? 0.16 : 0.3);
 }
 canvas.addEventListener('pointerdown', (e) => { if (!state.running) { arsenal.drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); } });
 canvas.addEventListener('pointermove', (e) => { if (arsenal.drag) { arsenal.rotY += (e.clientX - arsenal.drag.x) * 0.01; arsenal.rotX = THREE.MathUtils.clamp(arsenal.rotX + (e.clientY - arsenal.drag.y) * 0.006, -0.8, 0.8); arsenal.drag = { x: e.clientX, y: e.clientY }; } });
@@ -819,6 +926,7 @@ renderer.setAnimationLoop(() => {
   skinTime.value += dt;
   fpsN++; fpsT += dt; if (fpsT >= 1) { hud.setFps(settings.showFps ? fpsN : 0); fpsN = 0; fpsT = 0; }
   if (state.running) {
+    camera.getWorldPosition(viewer.pos); viewer.lodDist = settings.shader >= 2 ? 18 : 9;
     if (!state.paused || state.mode === 'online') updateGame(state.paused ? 0 : dt, now);
     fx.update(dt); hud.update(dt);
     world.sky.position.copy(rig.position);

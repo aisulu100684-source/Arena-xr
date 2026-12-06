@@ -4,10 +4,16 @@
 |---|---|---|---|
 | Карта «Палаццо Спонза» (Crytek Sponza) | Frank Meinl, Crytek; PBR-текстуры — Alexandre Pestana; glTF — Khronos Group | CRYENGINE Limited License Agreement (свободно используется в демо и обучении; для коммерческого релиза проверьте условия) | https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Sponza |
 | Карта «Тренировочная арена» (collision-world) | авторы three.js | MIT | https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf |
-| Оружие и обвесы (пистолет, ПП, АК, M4, дробовик, снайперская винтовка, прицелы, глушители, рукоять, фонарь, сошки) | Quaternius — «50 Low Poly Guns» | CC0 | https://quaternius.com, сборка GLB: https://github.com/Touhid-HZ/shooter-asset-library |
-| Персонажи (солдат, противник) с анимациями | Quaternius — «Toon Shooter Game Kit» | CC0 | там же |
+| Оружие: AK-47, M1911, MP5, M700/M40 (снайперская) | Stein Games — «Free Classic Weapons Pack» v1.1; доработка (разбивка на подвижные детали, масштаб, линии прицеливания, оптика M40) — проект JedBorseth/shooter | CC0 | https://stein-indie.itch.io/classic-weapons-pack, https://github.com/JedBorseth/shooter |
+| Оружие: M4A1 | 3dmodelscc0 — «Free CC0 Guns & Explosives Pack»; доработка — JedBorseth/shooter | CC0 | https://3dmodelscc0.itch.io/free-cc0-guns-explosives-pack |
+| Оружие: M870 (дробовик) | JedBorseth/shooter (смоделирован по реальным размерам), сканы поверхностей ambientCG (Lennart Demes) | CC0 | https://github.com/JedBorseth/shooter, https://ambientcg.com |
+| Обвесы (прицелы, глушители, рукоять, фонарь, сошки) | Quaternius — «50 Low Poly Guns» | CC0 | https://quaternius.com, сборка GLB: https://github.com/Touhid-HZ/shooter-asset-library |
+| Персонаж (солдат: тело MakeHuman, форма, бронежилет, шлем) | MakeHuman (базовая сетка и кожа), снаряжение и атлас — JedBorseth/shooter | CC0 | https://static.makehumancommunity.org/assets/assetpacks/index.html, https://github.com/JedBorseth/shooter |
+| Скелет и анимации персонажа | Quaternius — «Universal Animation Library» (+ направленные шаги из JedBorseth/shooter) | CC0 | https://opengameart.org/content/universal-animation-library |
 | Движок | three.js | MIT | https://threejs.org |
 | Коллизии | three-mesh-bvh (Garrett Johnson) | MIT | https://github.com/gkjohnson/three-mesh-bvh |
 | Онлайн без сервера (WebRTC + Nostr) | Trystero (Dan Motzenbecker), @noble/secp256k1 (Paul Miller) | MIT | https://github.com/dmotz/trystero |
 
-Скины, коллиматор, лазер, звуки, эффекты и весь код игры написаны специально для этого проекта.
+Нож-бабочка (модель и анимации), скины, шейдер камуфляжа солдат, коллиматор, лазер, звуки, эффекты и весь код игры написаны специально для этого проекта.
+
+Исходники реалистичных моделей скачивает `scripts/fetch-real-assets.sh` (закреплённый коммит), игровые файлы собирает `node scripts/build-real-assets.mjs`.

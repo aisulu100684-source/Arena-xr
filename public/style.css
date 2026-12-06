@@ -135,3 +135,9 @@ kbd{display:inline-block;background:#1f2732;border:1px solid var(--line);border-
   #hp-bar{width:90px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.rng{display:flex;align-items:center;gap:8px}
+.rng input[type=range]{flex:1;min-width:120px}
+input.num{width:74px;padding:5px 6px;background:#0d1117;border:1px solid #2a3340;border-radius:6px;color:#e8edf3;font:inherit;text-align:right}
+#pause-box .quick{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:13px;color:#aab4c0}
+#pause-box .quick output{float:none;margin-left:6px}

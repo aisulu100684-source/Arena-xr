@@ -116,3 +116,40 @@ export function makeSkinMaterial(skinId, part, baseColor, envMap) {
   cache.set(key, mat);
   return mat;
 }
+
+// Скин поверх текстурированной (реалистичной) модели: узор считается по UV-развёртке,
+// а яркость исходной текстуры даёт потёртости и детали; нормали и AO остаются.
+const texCache = new Map();
+export function makeTexturedSkinMaterial(skinId, src, envMap) {
+  const skin = SKIN_BY_ID[skinId] || SKINS[0];
+  const key = skin.id + '|' + src.uuid + '|' + (envMap ? 1 : 0);
+  if (texCache.has(key)) return texCache.get(key);
+  const mat = src.clone();
+  mat.envMap = envMap; mat.envMapIntensity = skin.type === 5 ? 1.4 : 0.8;
+  if (skin.type !== 0) {
+    const cols = skin.c.map(h => new THREE.Color(h));
+    const uniforms = {
+      uSkinTime: skinTime, uC0: { value: cols[0] }, uC1: { value: cols[1] }, uC2: { value: cols[2] }, uC3: { value: cols[3] }, uSkinScale: { value: 5.0 },
+    };
+    mat.userData.skinUniforms = uniforms;
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, uniforms);
+      sh.defines = sh.defines || {};
+      sh.defines.SKIN_TYPE = skin.type;
+      sh.defines.METAL_ROUGH = (skin.rough ?? 0.2).toFixed(3);
+      sh.fragmentShader = NOISE.replace('varying vec3 vSkinPos;', '') + sh.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>
+  vec3 vSkinPos = vec3(vMapUv, 0.37);
+  float skLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+` + PATTERN + `
+  diffuseColor.rgb = skCol * clamp(0.5 + skLum * 2.6, 0.45, 1.35);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, skRough >= 0.0 ? skRough : 0.55, 0.7);')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = skMetal >= 0.0 ? skMetal : metalnessFactor * 0.25;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += skEmit;');
+    };
+    mat.customProgramCacheKey = () => 'tskin' + skin.type + (skin.rough ?? 0.2);
+  }
+  mat.userData.skinId = skin.id;
+  texCache.set(key, mat);
+  return mat;
+}

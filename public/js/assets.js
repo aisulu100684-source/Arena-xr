@@ -49,15 +49,16 @@ export function loadGLTF(url, sizeHint = 1e6) {
   return p;
 }
 
-export const WEAPON_FILES = ['pistol-4', 'submachinegun-2', 'assaultrifle-2', 'assaultrifle2-2', 'shotgun-shortstock', 'sniperrifle-4',
-  'scope-1', 'scope-2', 'scope-3', 'silencer-short', 'silencer-long', 'grip', 'flashlight', 'bipod'];
+// реалистичные модели оружия (CC0) и обвесы
+export const REAL_WEAPONS = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper'];
+export const WEAPON_FILES = ['scope-1', 'scope-2', 'scope-3', 'silencer-short', 'silencer-long', 'grip', 'flashlight', 'bipod'];
 
-export const assets = { weapons: {}, soldier: null, enemy: null };
+export const assets = { weapons: {}, soldier: null };
 
 export async function loadCoreAssets() {
   const ws = WEAPON_FILES.map(n => loadGLTF(`assets/weapons/${n}.glb`, 60e3).then(g => { assets.weapons[n] = g.scene; }));
-  const s = loadGLTF('assets/characters/soldier.glb', 2.3e6).then(g => { assets.soldier = g; });
-  const e = loadGLTF('assets/characters/enemy.glb', 2.3e6).then(g => { assets.enemy = g; });
-  await Promise.all([...ws, s, e]);
+  const rs = REAL_WEAPONS.map(n => loadGLTF(`assets/weapons/real/${n}.glb`, 0.9e6).then(g => { assets.weapons['real/' + n] = g.scene; }));
+  const s = loadGLTF('assets/characters/soldier_real.glb', 3.9e6).then(g => { assets.soldier = g; });
+  await Promise.all([...ws, ...rs, s]);
   return assets;
 }

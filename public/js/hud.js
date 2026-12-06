@@ -30,7 +30,7 @@ export class HUD {
     this.hp = hp;
   }
   setAmmo(n, max, reloading) {
-    $('ammo-num').textContent = reloading ? '…' : n; $('ammo-max').textContent = '/' + max;
+    $('ammo-num').textContent = max === 0 ? '∞' : reloading ? '…' : n; $('ammo-max').textContent = max === 0 ? '' : '/' + max;
     this.ammo = n; this.ammoMax = max; this.reloading = reloading;
   }
   setWeapon(id, cfg, idx) {

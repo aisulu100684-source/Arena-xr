@@ -26,10 +26,18 @@ export const GRAPHICS_FIELDS = [
   { key: 'foveation', name: 'Фовеальный рендеринг (VR)', desc: 'Меньше деталей по краям поля зрения — больше FPS', type: 'range', min: 0, max: 1, step: 0.1, fmt: v => Math.round(v * 100) + '%' },
 ];
 
+// Чувствительность: 1.0 = 0.126° поворота на пиксель мыши. В CS2 — 0.022° × sensitivity,
+// поэтому «как в CS2» = значение CS2 × 0.1745.
+export const CS2_FACTOR = 0.022 / (0.0022 * 180 / Math.PI);
+export const SENS_FIELDS = [
+  { key: 'sens', name: 'Чувствительность мыши', desc: 'Можно ввести точное число справа', type: 'range', min: 0.05, max: 5, step: 0.01, num: true, fmt: v => (+v).toFixed(2) },
+  { key: 'cs2', name: 'Как в CS2', desc: 'Введите свою чувствительность из CS2 — пересчитаем', type: 'cs2' },
+  { key: 'adsSens', name: 'Чувствительность в прицеле', desc: 'Множитель при прицеливании (дополнительно делится на кратность оптики)', type: 'range', min: 0.1, max: 2, step: 0.01, num: true, fmt: v => (+v).toFixed(2) },
+  { key: 'invertY', name: 'Инверсия по вертикали', type: 'check' },
+  { key: 'turnSpeed', name: 'Скорость плавного поворота (VR)', desc: 'Для режима «Плавный» в VR', type: 'range', min: 45, max: 360, step: 5, num: true, fmt: v => v + '°/с' },
+];
 export const GAME_FIELDS = [
   { key: 'fov', name: 'Поле зрения (ПК)', type: 'range', min: 60, max: 110, step: 1, fmt: v => v + '°' },
-  { key: 'sens', name: 'Чувствительность мыши', type: 'range', min: 0.2, max: 3, step: 0.05, fmt: v => v.toFixed(2) },
-  { key: 'adsSens', name: 'Чувствительность в прицеле', type: 'range', min: 0.2, max: 1.5, step: 0.05, fmt: v => v.toFixed(2) },
   { key: 'volume', name: 'Громкость', type: 'range', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
   { key: 'xrRate', name: 'Частота кадров VR', type: 'select', values: [72, 90, 120], options: ['72 Гц', '90 Гц', '120 Гц'] },
   { key: 'turn', name: 'Поворот в VR', type: 'select', values: ['snap', 'smooth'], options: ['Рывками (snap)', 'Плавный'] },
@@ -39,7 +47,7 @@ export const GAME_FIELDS = [
   { key: 'showFps', name: 'Показывать FPS', type: 'check' },
 ];
 
-const DEFAULT_GAME = { fov: 78, sens: 1, adsSens: 0.7, volume: 0.7, xrRate: 90, turn: 'snap', snapAngle: 30, gunAngle: -12, leftHanded: false, showFps: false, name: '' };
+const DEFAULT_GAME = { fov: 78, sens: 1, adsSens: 0.7, invertY: false, turnSpeed: 140, volume: 0.7, xrRate: 90, turn: 'snap', snapAngle: 30, gunAngle: -12, leftHanded: false, showFps: false, name: '' };
 
 function load() {
   try { return JSON.parse(localStorage.getItem('arenaxr.settings') || 'null'); } catch { return null; }

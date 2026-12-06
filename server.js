@@ -29,6 +29,7 @@ const WEAPON_LIMITS = {
   m4: { max: 27 * 2.0, rpm: 760, pellets: 1 },
   shotgun: { max: 14 * 1.5, rpm: 75, pellets: 9 },
   sniper: { max: 95 * 2.5, rpm: 45, pellets: 1 },
+  knife: { max: 180, rpm: 150, pellets: 1 },
 };
 
 // ---------- Комнаты ----------

@@ -51,6 +51,9 @@
       <button id="btn-resume" class="primary">Продолжить</button>
       <button id="btn-resume-vr" class="vr hidden">Вернуться в VR</button>
       <button id="btn-leave">Выйти из матча</button>
+      <label class="quick">Чувствительность <output id="quick-sens-out">1.00</output>
+        <input type="range" id="quick-sens" min="0.05" max="5" step="0.01" value="1">
+      </label>
     </div>
     <div id="load"><div id="load-bar"><i></i></div><span id="load-txt">Загрузка…</span></div>
     <div id="xr-status"></div>
@@ -119,6 +122,8 @@
       </div>
       <p class="muted" id="preset-hint"></p>
       <div id="settings-list"></div>
+      <h2>Мышь и чувствительность</h2>
+      <div id="settings-sens"></div>
       <h2>Игра</h2>
       <div id="settings-game"></div>
       <div class="actions"><button id="btn-reset-settings" class="small">Сбросить настройки</button></div>
@@ -135,8 +140,9 @@
             <li><kbd>Мышь</kbd> обзор, <kbd>ЛКМ</kbd> огонь</li>
             <li><kbd>ПКМ</kbd> прицеливание (оптика работает по-настоящему)</li>
             <li><kbd>Shift</kbd> бег, <kbd>Ctrl</kbd>/<kbd>C</kbd> присесть, <kbd>Пробел</kbd> прыжок</li>
-            <li><kbd>R</kbd> перезарядка, <kbd>F</kbd> фонарь/лазер</li>
-            <li><kbd>1</kbd>–<kbd>6</kbd> или колесо — смена оружия</li>
+            <li><kbd>R</kbd> перезарядка, <kbd>F</kbd> осмотр оружия, <kbd>L</kbd> фонарь/лазер</li>
+            <li><kbd>1</kbd>–<kbd>7</kbd> или колесо — смена оружия, <kbd>Q</kbd> — предыдущее, <kbd>7</kbd> — нож-бабочка</li>
+            <li>Нож: <kbd>ЛКМ</kbd> взмах, <kbd>ПКМ</kbd> мощный укол, удар в спину — x3</li>
             <li><kbd>Tab</kbd> счёт, <kbd>Esc</kbd> пауза</li>
           </ul>
         </div>
@@ -148,6 +154,7 @@
             <li><kbd>Правый курок</kbd> огонь</li>
             <li><kbd>Левый хват</kbd> у цевья — держать двумя руками</li>
             <li><kbd>A</kbd> перезарядка, <kbd>B</kbd> следующее оружие</li>
+            <li>Нож-бабочка в VR: просто резко махните рукой по противнику</li>
             <li><kbd>X</kbd> прыжок, <kbd>Y</kbd> фонарь/лазер</li>
             <li>Смотрите в оптику — в линзе настоящее увеличенное изображение</li>
           </ul>

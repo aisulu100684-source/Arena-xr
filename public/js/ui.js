@@ -1,5 +1,5 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, PRESETS } from './settings.js';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS } from './settings.js';
 import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, weaponStats } from './weapons.js';
 import { SKINS } from './skins.js';
 import { MAPS } from './world.js';
@@ -129,39 +129,66 @@ export function initUI(app) {
   function fieldHTML(f) {
     const v = settings[f.key];
     let ctl;
-    if (f.type === 'range') ctl = `<input type="range" id="set-${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}">`;
+    if (f.type === 'cs2') ctl = `<input type="number" class="num" id="set-cs2" min="0.01" max="30" step="0.01" value="${(settings.sens / CS2_FACTOR).toFixed(2)}">`;
+    else if (f.type === 'range') ctl = `<span class="rng"><input type="range" id="set-${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}">${f.num ? `<input type="number" class="num" id="num-${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}">` : ''}</span>`;
     else if (f.type === 'check') ctl = `<input type="checkbox" class="chk" id="set-${f.key}" ${v ? 'checked' : ''}>`;
     else {
       const vals = f.values || f.options.map((_, i) => i);
       ctl = `<select id="set-${f.key}">${f.options.map((o, i) => `<option value="${i}" ${vals[i] === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     }
-    const out = f.type === 'range' ? ` <output id="out-${f.key}">${f.fmt(v)}</output>` : '';
+    const out = f.type === 'range' && !f.num ? ` <output id="out-${f.key}">${f.fmt(v)}</output>` : '';
     return `<div class="set"><div><div class="n">${esc(f.name)}${out}</div>${f.desc ? `<div class="d">${esc(f.desc)}</div>` : ''}</div>${ctl}</div>`;
   }
   function renderSettings() {
     $('settings-list').innerHTML = GRAPHICS_FIELDS.map(fieldHTML).join('');
     $('settings-game').innerHTML = GAME_FIELDS.map(fieldHTML).join('');
+    $('settings-sens').innerHTML = SENS_FIELDS.map(fieldHTML).join('');
     document.querySelectorAll('#presets button').forEach(b => b.classList.toggle('on', b.dataset.p === settings.preset));
     $('preset-hint').textContent = settings.preset === 'custom' ? 'Свои настройки' : `Пресет: ${({ low: 'низкие — для максимального FPS', medium: 'средние — рекомендуется для Quest 3', high: 'высокие — для ПК', ultra: 'ультра — для мощных видеокарт' })[settings.preset]}`;
   }
   renderSettings();
+  // показать новое значение во всех полях (слайдер, число, «как в CS2», быстрый слайдер в паузе)
+  function syncSens() {
+    for (const f of SENS_FIELDS) {
+      if (f.type !== 'range') continue;
+      const r = $('set-' + f.key), n = $('num-' + f.key);
+      if (r && document.activeElement !== r) r.value = settings[f.key];
+      if (n && document.activeElement !== n) n.value = settings[f.key];
+    }
+    const c = $('set-cs2'); if (c && document.activeElement !== c) c.value = (settings.sens / CS2_FACTOR).toFixed(2);
+    const q = $('quick-sens'); if (q && document.activeElement !== q) q.value = settings.sens;
+    const qo = $('quick-sens-out'); if (qo) qo.textContent = settings.sens.toFixed(2);
+  }
+  app.syncSens = syncSens;
   function bindFields(fields) {
     for (const f of fields) {
+      if (f.type === 'cs2') {
+        $('set-cs2')?.addEventListener('input', (e) => { const c = +e.target.value; if (c > 0) { settings.sens = Math.min(5, Math.max(0.05, Math.round(c * CS2_FACTOR * 1000) / 1000)); saveSettings('sens'); syncSens(); } });
+        continue;
+      }
+      const num = $('num-' + f.key);
+      if (num) num.addEventListener('input', () => {
+        const v = +num.value; if (!(v >= f.min && v <= f.max)) return;
+        settings[f.key] = v; saveSettings(f.key); syncSens();
+      });
       const el = $('set-' + f.key); if (!el) continue;
       el.addEventListener(f.type === 'range' ? 'input' : 'change', () => {
         let v;
-        if (f.type === 'range') { v = +el.value; $('out-' + f.key).textContent = f.fmt(v); }
+        if (f.type === 'range') { v = +el.value; const o = $('out-' + f.key); if (o) o.textContent = f.fmt(v); }
         else if (f.type === 'check') v = el.checked;
         else { const vals = f.values || f.options.map((_, i) => i); v = vals[+el.value]; }
         settings[f.key] = v;
         if (GRAPHICS_FIELDS.includes(f)) { settings.preset = 'custom'; document.querySelectorAll('#presets button').forEach(b => b.classList.remove('on')); $('preset-hint').textContent = 'Свои настройки'; }
         saveSettings(f.key);
+        if (SENS_FIELDS.includes(f)) syncSens();
         if (f.key === 'msaa') toast('Сглаживание применится после перезагрузки страницы');
         if (f.key === 'textures') toast('Качество текстур применится при следующей загрузке карты');
       });
     }
   }
-  function rebindAll() { renderSettings(); bindFields(GRAPHICS_FIELDS); bindFields(GAME_FIELDS); }
+  function rebindAll() { renderSettings(); bindFields(GRAPHICS_FIELDS); bindFields(SENS_FIELDS); bindFields(GAME_FIELDS); syncSens(); }
+  // быстрый слайдер чувствительности в меню паузы
+  $('quick-sens').addEventListener('input', (e) => { settings.sens = +e.target.value; saveSettings('sens'); syncSens(); });
   rebindAll();
   document.querySelectorAll('#presets button').forEach(b => b.addEventListener('click', () => {
     const prevMsaa = settings.msaa;

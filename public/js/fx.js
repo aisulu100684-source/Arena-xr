@@ -176,4 +176,17 @@ export class Audio {
   hit(head) { this.click(head ? 2400 : 1600, 0.22, 0.05); }
   hurt() { this.click(180, 0.35, 0.12); }
   empty() { this.click(2000, 0.15, 0.02); }
+  // свист ножа: шум через полосовой фильтр с «пролётом» частоты
+  swing(heavy) {
+    if (!this.ctx || !this.noise) return;
+    const t = this.ctx.currentTime, len = heavy ? 0.32 : 0.2;
+    const src = this.ctx.createBufferSource(); src.buffer = this.noise;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2.5;
+    f.frequency.setValueAtTime(heavy ? 500 : 900, t); f.frequency.exponentialRampToValueAtTime(heavy ? 2200 : 3800, t + len * 0.6);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + len * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    src.connect(f).connect(g).connect(this.master); src.start(t); src.stop(t + len + 0.05);
+  }
+  // раскрытие/флип балисонга — пара металлических щелчков
+  flip() { this.click(3200, 0.08, 0.015); setTimeout(() => this.click(2600, 0.1, 0.02), 180); }
+  stab() { this.click(240, 0.3, 0.06); this.click(900, 0.12, 0.03); }
 }
