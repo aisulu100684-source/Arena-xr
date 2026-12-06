@@ -573,11 +573,9 @@ async function connectOnline({ name, room, map }) {
   const info = await net.connect({ name, room, map, loadout });
   setupNet();
   state.netInfo = info;
-  setLoading(true, 'Загрузка карты…');
-  await world.load(info.map);
-  setLoading(false);
+  await selectMap(info.map);
+  if (!state.mapReady) throw new Error('карта не загрузилась, нажмите «Повторить»');
   for (const p of info.players) remotes.set(p.id, new Remote(p));
-  state.mapReady = true; updateGoButtons();
   return info;
 }
 function clearRemotes() { for (const r of remotes.values()) r.dispose(); remotes.clear(); }
@@ -907,15 +905,34 @@ async function selectMap(id) {
   const token = ++mapToken;
   state.mapReady = false; state.mapId = id; updateGoButtons();
   setLoading(true, 'Загрузка карты…');
-  try {
-    await world.load(id);
-    if (token !== mapToken) return;
-    state.mapReady = true;
-    world.applyQuality(envMap);
-    renderer.compile(scene, camera);
-  } catch (e) { console.error(e); toast('Ошибка загрузки карты: ' + e.message, 5000); }
-  if (token === mapToken) { setLoading(false); updateGoButtons(); }
+  $('load-retry').classList.add('hidden');
+  let err = null;
+  // до 3 попыток: при сбое сети повторяем, а потом берём облегчённую версию карты
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await world.load(id, attempt >= 1 ? 0 : undefined);
+      if (token !== mapToken) return;
+      state.mapReady = true; err = null;
+      world.applyQuality(envMap);
+      try { renderer.compile(scene, camera); } catch (e) { console.warn(e); }
+      break;
+    } catch (e) {
+      err = e; console.error('map load', attempt, e);
+      if (token !== mapToken) return;
+      setLoading(true, 'Повторная загрузка карты…');
+      await new Promise(r => setTimeout(r, 800 * (attempt + 1)));
+    }
+  }
+  if (token !== mapToken) return;
+  if (err) {
+    const msg = (err && (err.message || err.type)) || String(err);
+    toast('Ошибка загрузки карты: ' + msg, 8000);
+    setLoading(true, 'Карта не загрузилась: ' + msg);
+    $('load-retry').classList.remove('hidden');
+  } else setLoading(false);
+  updateGoButtons();
 }
+$('load-retry').onclick = () => { if (!state.assetsReady) location.reload(); else selectMap(state.mapId || $('bots-map').value); };
 
 // ================= Главный цикл =================
 const clock = new THREE.Clock();

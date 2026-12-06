@@ -7,8 +7,10 @@ const manager = new THREE.LoadingManager();
 // На claude.ai страница не может запрашивать data:-ссылки (политика безопасности),
 // а blob:-ссылки — может. Поэтому встроенные в glTF данные отдаём загрузчику как blob:.
 const blobUrls = [];
+// Версия сборки (подставляется при публикации): новые файлы моделей не смешиваются со старыми из кэша браузера.
+const VER = document.querySelector('meta[name=arena-ver]')?.content || 'dev';
 manager.setURLModifier((url) => {
-  if (!url.startsWith('data:')) return url;
+  if (!url.startsWith('data:')) return (VER !== 'dev' && /^assets\/.*\.glb$/.test(url)) ? url + '?v=' + VER : url;
   const comma = url.indexOf(',');
   const meta = url.slice(5, comma), body = url.slice(comma + 1);
   let bytes;

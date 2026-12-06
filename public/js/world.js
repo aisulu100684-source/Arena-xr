@@ -50,9 +50,9 @@ export class World {
     this.group.add(this.sky);
   }
 
-  async load(id) {
+  async load(id, forceTex) {
     const cfg = MAPS[id] || MAPS.sponza;
-    const tex = settings.textures ? 1 : 0;
+    const tex = forceTex ?? (settings.textures ? 1 : 0);
     const key = id + tex;
     if (this.key === key) return;
     const gltf = await loadGLTF(cfg.files[tex], cfg.sizes[tex]);

@@ -19,6 +19,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Метка версии (чтобы браузер не смешивал старые файлы с новыми)
+        run: |
+          V="${GITHUB_SHA::8}"
+          sed -i -E "s#(from |import\()'(\./[^']+\.js)'#\1'\2?v=$V'#g" public/js/*.js
+          sed -i -E "s#src=\"js/main\.js\"#src=\"js/main.js?v=$V\"#; s#href=\"style\.css\"#href=\"style.css?v=$V\"#; s#src=\"config\.js\"#src=\"config.js?v=$V\"#; s#name=\"arena-ver\" content=\"dev\"#name=\"arena-ver\" content=\"$V\"#" public/index.html
+          grep -c "?v=$V" public/index.html public/js/main.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
