@@ -6,19 +6,19 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST } from './settings.js?v=202612060827';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612060827';
-import { World, MAPS } from './world.js?v=202612060827';
-import { Player } from './player.js?v=202612060827';
-import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612060827';
-import { knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT } from './knife.js?v=202612060827';
-import { skinTime } from './skins.js?v=202612060827';
-import { Avatar, viewer } from './avatar.js?v=202612060827';
-import { Bot } from './bots.js?v=202612060827';
-import { FX, Audio } from './fx.js?v=202612060827';
-import { HUD } from './hud.js?v=202612060827';
-import { Net } from './net.js?v=202612060827';
-import { initUI, toast } from './ui.js?v=202612060827';
+import { settings, saveSettings, onSettingsChange, IS_QUEST } from './settings.js?v=202612060832';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612060832';
+import { World, MAPS } from './world.js?v=202612060832';
+import { Player } from './player.js?v=202612060832';
+import { WEAPONS, WEAPON_ORDER, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612060832';
+import { knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT } from './knife.js?v=202612060832';
+import { skinTime } from './skins.js?v=202612060832';
+import { Avatar, viewer } from './avatar.js?v=202612060832';
+import { Bot } from './bots.js?v=202612060832';
+import { FX, Audio } from './fx.js?v=202612060832';
+import { HUD } from './hud.js?v=202612060832';
+import { Net } from './net.js?v=202612060832';
+import { initUI, toast } from './ui.js?v=202612060832';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -115,6 +115,8 @@ function equip(i, silent) {
   if (ni !== W.idx) W.prevIdx = W.idx;
   W.idx = ni;
   const wm = curModel();
+  // убрать из рук все остальные модели (на случай, если какая-то осталась прикреплена)
+  for (const k of Object.keys(W.models)) if (W.models[k] !== wm) W.models[k].group.removeFromParent();
   gunParent().add(wm.group);
   wm.group.position.copy(wm.hip);
   W.reloadT = 0; W.nextShot = performance.now() / 1000 + 0.35; W.kick = 0.12; W.inspectT = -1; W.melee = null;
@@ -638,13 +640,14 @@ function leave() {
 // ================= Игровой цикл =================
 const look = new THREE.Euler(0, 0, 0, 'YXZ');
 function updateGame(dt, now) {
-  const id = curId(), w = WEAPONS[id], wm = curModel();
-  const st = wm.stats;
+  let id = curId(), w = WEAPONS[id], wm = curModel();
+  let st = wm.stats;
   // --- ввод ---
   let inp;
   if (state.vr) {
     inp = readXRInput();
-    if (inp.next) equip(W.idx + 1);
+    // после смены оружия весь остаток кадра работает уже с новой моделью
+    if (inp.next) { equip(W.idx + 1); id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats; }
     if (inp.reload) startReload();
     if (inp.light) toggleLight();
     // поворот
@@ -782,6 +785,7 @@ function turnRig(angle) {
 // VR: оружие в руке, хват двумя руками
 const _base = new THREE.Quaternion(), _fwd = V();
 function updateVRGun(dt, inp, wm) {
+  if (wm !== curModel()) return;   // устаревшая модель — не прикреплять обратно
   const g = wm.group;
   if (g.parent !== gunParent()) gunParent().add(g);
   g.visible = player.alive;
