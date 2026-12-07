@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612070754';
-import { makeSoldierMaterial } from './charmat.js?v=202612070754';
-import { solveArm } from './avatar.js?v=202612070754';
+import { assets } from './assets.js?v=202612070816';
+import { makeSoldierMaterial } from './charmat.js?v=202612070816';
+import { solveArm } from './avatar.js?v=202612070816';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
