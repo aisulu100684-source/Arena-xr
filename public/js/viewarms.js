@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612072106';
-import { makeSoldierMaterial } from './charmat.js?v=202612072106';
-import { solveArm } from './avatar.js?v=202612072106';
+import { assets } from './assets.js?v=202612072128';
+import { makeSoldierMaterial } from './charmat.js?v=202612072128';
+import { solveArm } from './avatar.js?v=202612072128';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -17,7 +17,7 @@ const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _qw = new THR
 // направление пальцев относительно рукояти ножа: своя поза покоя (handF), в анимациях по ключам — обычная (вес handW)
 const handDir = (k) => { const d = V(0.55, -0.83, 0).normalize(); return k?.handF ? d.lerp(V(...k.handF).normalize(), k.handW ?? 1).normalize() : d; };
 const TWIST = 0.85;   // какая доля скрута кисти уходит в предплечье (запястье без скрута не «сужается»)
-const LEFT_GUARD = [[-0.2, -0.13, -0.42], [0.55, 0.55, -0.6], [0.2, -0.6, -0.75], 0.35, [0.6, 0.2, -0.75], 0.35];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сжатие, куда смотрит большой палец, его сгиб
+const LEFT_GUARD = [[-0.23, -0.15, -0.48], [0.6, 0.35, -0.7], [0.1, -0.7, -0.7], 0.15, [0.7, 0.25, -0.65], 0.15, 0.25];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев
 
 // Ключи [[t, a, b, ...], ...] → значения в момент t (плавно между ключами)
 function keyed(rows, t, out) {
@@ -226,6 +226,7 @@ export class ViewArms {
       // знак сгиба пальцев: кончик должен уходить к ладони
       H.curlSign = this.probeCurl(H, H.fingers[1], hq.clone(), palm);
       H.thumbAxis = this.probeThumb(H, palm);
+      H.spreadSign = this.probeSpread(H);
       H.curl = 0.8; H.idx = 0.8;
       // вынос плеча в системе камеры: левое — вперёд и к центру, правое — чуть вперёд
       H.shoulder = H === this.L ? V(0.07, 0.01, -0.17) : V(-0.01, 0.0, -0.06);
@@ -250,6 +251,15 @@ export class ViewArms {
     // также подтянуть дальние фаланги: кончик пальца
     return after.sub(before).dot(palmW) > 0 ? 1 : -1;
   }
+  // знак сведения пальцев: поворот указательного вокруг его Z должен приближать его кончик к среднему
+  probeSpread(H) {
+    const [a1, , a3] = H.fingers[0], m3 = H.fingers[1][2]; if (!a1 || !a3 || !m3) return 1;
+    const mid = m3.getWorldPosition(V()), before = a3.getWorldPosition(V()).distanceTo(mid), q0 = a1.quaternion.clone();
+    a1.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), 0.2)); a1.updateMatrixWorld(true);
+    const after = a3.getWorldPosition(V()).distanceTo(mid);
+    a1.quaternion.copy(q0); a1.updateMatrixWorld(true);
+    return after < before ? 1 : -1;
+  }
   probeThumb(H, palmLocal) {
     const [t1, t2, t3] = H.thumb; if (!t1 || !t3) return { axis: V(1, 0, 0), sign: 1 };
     const handQ = H.hand.getWorldQuaternion(new THREE.Quaternion());
@@ -268,11 +278,14 @@ export class ViewArms {
     return best;
   }
 
-  setCurl(H, curl, idx, thumb) {
+  setCurl(H, curl, idx, thumb, spread) {
     for (let f = 0; f < 4; f++) {
       const c = f === 0 ? idx : curl;
       const amt = [1.05, 1.25, 0.85];
       H.fingers[f].forEach((b, i) => { if (b) b.quaternion.copy(H.rest.get(b)).multiply(_q.setFromAxisAngle(_x, c * amt[i] * H.curlSign)); });
+      // сведение пальцев вместе (spread > 0): указательный к среднему, безымянный и мизинец — тоже к нему
+      const b1 = H.fingers[f][0];
+      if (spread && b1 && f !== 1) b1.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), spread * H.spreadSign * [1, 0, -1, -1.6][f]));
     }
     const tc = thumb ?? Math.min(1, curl * 0.9);
     H.thumb.forEach((b, i) => { if (b) b.quaternion.copy(H.rest.get(b)).multiply(_q.setFromAxisAngle(H.thumbAxis.axis, tc * [0.35, 0.45, 0.4][i] * H.thumbAxis.sign)); });
@@ -471,12 +484,14 @@ export class ViewAnim {
       if (k) {
         const p = k.getWorldPosition(V()); const q = k.getWorldQuaternion(new THREE.Quaternion());
         // хват как у пистолетной рукояти: рукоять вдоль +X (к клинку), ладонь сбоку (справа), пальцы обхватывают снизу со стороны лезвия
-        this.applyTarget(A.R, { p, f: handDir(wm.k).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: wm.k?.curl ?? 0.92, idx: (wm.k?.curl ?? 0.92) * 0.89, inset: [0.068, 0.03] }, poleR);
+        this.applyTarget(A.R, { p, f: handDir(wm.k).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: wm.k?.curl ?? 0.92, idx: (wm.k?.curl ?? 0.92) * 0.89, inset: [0.068, 0.03],
+          // большой палец под рукоятью: виден только его край (направление — в системе рукояти)
+          ...(window.__rt || (wm.k?.thumbDir && (wm.k.handW ?? 1) > 0.5) ? { td: V(...(window.__rt?.[0] || wm.k.thumbDir)).normalize().applyQuaternion(q), thumb: window.__rt?.[1] ?? wm.k.thumbCurl ?? 0.5 } : {}) }, poleR);
       }
       // левая рука для вида, как в CS2: лежит внизу слева тыльной стороной вверх, пальцы вместе вперёд-вправо, чуть покачивается
       const lh = window.__lh || LEFT_GUARD, bob = Math.sin(performance.now() / 1000 * 1.6) * 0.003;
       const lT = offT || this.camTarget([lh[0][0], lh[0][1] + bob, lh[0][2]], lh[1], lh[2], lh[3]);
-      if (!offT && lh[4]) { lT.td = V(...lh[4]).normalize().applyQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())); lT.thumb = lh[5] ?? 0.6; }
+      if (!offT && lh[4]) { lT.td = V(...lh[4]).normalize().applyQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())); lT.thumb = lh[5] ?? 0.6; lT.spread = lh[6] || 0; }
       this.applyTarget(A.L, lT, poleL);
       A.shell.visible = false;
       return;
@@ -505,7 +520,7 @@ export class ViewAnim {
   }
 
   applyTarget(H, T, pole) {
-    this.arms.setCurl(H, T.curl, T.idx ?? T.curl, T.thumb);
+    this.arms.setCurl(H, T.curl, T.idx ?? T.curl, T.thumb, T.spread);
     this.arms.placeHand(H, T.p, T.f, T.n, T.inset || [0.075, 0.032], pole);
     if (T.td) this.arms.aimThumb(H, T.td);
   }
