@@ -1,9 +1,9 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612071952';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612071952';
-import { buildKnife, KNIVES } from './knife.js?v=202612071952';
-import { settings } from './settings.js?v=202612071952';
+import { assets } from './assets.js?v=202612072002';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612072002';
+import { buildKnife, KNIVES } from './knife.js?v=202612072002';
+import { settings } from './settings.js?v=202612072002';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
