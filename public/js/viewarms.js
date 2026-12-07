@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612062147';
-import { makeSoldierMaterial } from './charmat.js?v=202612062147';
-import { solveArm } from './avatar.js?v=202612062147';
+import { assets } from './assets.js?v=202612070226';
+import { makeSoldierMaterial } from './charmat.js?v=202612070226';
+import { solveArm } from './avatar.js?v=202612070226';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -188,8 +188,8 @@ export class ViewArms {
       o.frustumCulled = false; o.castShadow = false; o.receiveShadow = true;
       if (!mat) {
         mat = makeSoldierMaterial(o.material, { seed: 7, camo: camo || 'desert' }); mat.userData.charUniforms.uHideParts.value = 0; mat.envMapIntensity = 0.8;
-        // перчатки тёмные, как у стандартных перчаток в CS2 (рисунок кожи и швы — в текстуре)
-        const g = new THREE.Color().setRGB(0.17, 0.165, 0.16, THREE.SRGBColorSpace);
+        // перчатки серые, как стандартные в CS2 (сетка «в шашечку», накладки и швы — в текстуре)
+        const g = new THREE.Color().setRGB(0.34, 0.34, 0.345, THREE.SRGBColorSpace);
         mat.userData.charUniforms.uPal.value[2].set(g.r, g.g, g.b);
       }
       o.material = mat;

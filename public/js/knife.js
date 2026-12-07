@@ -2,8 +2,8 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612062147';
-import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612062147';
+import { assets } from './assets.js?v=202612070226';
+import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612070226';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.0065;     // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -119,7 +119,7 @@ function geometries() {
 // draw — анимация доставания.
 export const KNIVES = {
   butterfly: { name: 'Нож-бабочка', draw: 'butterfly', drawDur: 0.62 },
-  karambit: { name: 'Керамбит', file: 'karambit', rot: [-Math.PI / 2, 0, 0], pose: [1.9, 1.45, 0.5, 0], hip: [0.17, -0.15, -0.42], grip: [0.035, 0.022, 0], ring: [0.08, 0.014, 0], draw: 'ring', drawDur: 0.95, raw: true, shift: [0.016, -0.038, 0.007] },
+  karambit: { name: 'Керамбит', file: 'karambit', rot: [-Math.PI / 2, 0, 0], pose: [1.9, 1.45, 0.9, 0], hip: [0.04, -0.14, -0.4], roll: 0.8, grip: [0.035, 0.022, 0], ring: [0.08, 0.014, 0], draw: 'ring', drawDur: 0.95, raw: true, shift: [0.016, -0.038, 0.007] },
   m9: { name: 'Боевой нож', file: 'combat', rot: [0, 0, 0], grip: [-0.1, 0, 0], draw: 'toss', drawDur: 0.85 },
   extrema: { name: 'Нож Extrema Ratio', file: 'extrema', rot: [0, Math.PI, 0], grip: [0.095, -0.004, 0], draw: 'twirl', drawDur: 0.8 },
   bayonet: { name: 'Штык-нож M9', file: 'm9bayonet', rot: [0, Math.PI, 0], grip: [0.095, -0.025, 0], draw: 'twirl', drawDur: 0.9 },
@@ -185,7 +185,7 @@ function buildModelKnife(kd, cfg, opts, stats, src) {
     id: 'knife', cfg, group, inner, scale: 1, melee: true, scope: null, dot: null, stats, zoom: 1,
     muzzle: tip, tip, sight: mk(0.03, 0.03, 0), sightInfo: { iron: true, r: 0 }, fore: null, ammoAnchor: mk(-0.05, 0.03, -0.02),
     gripR, hip: new THREE.Vector3(...(kd.hip || [0.14, -0.13, -0.36])).sub(gripR), gripMarkerR: mk(gripLocal.x, gripLocal.y, 0), gripMarkerL: null,
-    k: { hold, spin, spinAxis: kd.ring ? new THREE.Vector3(0, 0, 1).applyQuaternion(q) : null, pose: kd.pose, type: kd.draw, drawDur: kd.drawDur, bladePivot: null, bitePivot: null, ts: 0, tb: 0, t: 10, draw: opts.lite ? 1 : 0, inspect: -1, attack: -1, heavy: false, ent: null },
+    k: { hold, spin, roll: kd.roll || 0, spinAxis: kd.ring ? new THREE.Vector3(0, 0, 1).applyQuaternion(q) : null, pose: kd.pose, type: kd.draw, drawDur: kd.drawDur, bladePivot: null, bitePivot: null, ts: 0, tb: 0, t: 10, draw: opts.lite ? 1 : 0, inspect: -1, attack: -1, heavy: false, ent: null },
     parts: null, anim: { fire: 9, reload: 0 },
   };
 }
@@ -226,6 +226,7 @@ export function buildKnife(id, cfg, opts, stats) {
 }
 
 // ---------- анимации ----------
+const _qRoll = new THREE.Quaternion(), _xAxis = new THREE.Vector3(1, 0, 0);
 const ease = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const seg = (t, a, b) => ease((t - a) / (b - a));
 function setOpen(km, closed) { km.k.ts = Math.PI * closed; km.k.tb = Math.PI * closed; apply(km); }
@@ -322,7 +323,10 @@ export function animateKnife(km, dt) {
   // лёгкое покачивание
   rz += Math.sin(k.t * 1.3) * 0.015; py += Math.sin(k.t * 2.1) * 0.002;
   k.ts = ts; k.tb = tb; apply(km);
-  if (k.spin) { if (k.spinAxis) k.spin.quaternion.setFromAxisAngle(k.spinAxis, spin); else k.spin.rotation.z = spin; }
+  if (k.spin) {
+    if (k.spinAxis) k.spin.quaternion.setFromAxisAngle(k.spinAxis, spin); else k.spin.rotation.z = spin;
+    if (k.roll) k.spin.quaternion.premultiply(_qRoll.setFromAxisAngle(_xAxis, k.roll));   // поворот вокруг рукояти через кольцо
+  }
   // повороты вокруг рукояти (ось X системы ножа)
   h.rotation.set(rx, 0, 0);     // рукоять лежит на оси X — поворот идёт вокруг неё
   return { px, py, pz, rx: P[0], ry, rz, roll, tilt };
