@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612072006';
-import { makeSoldierMaterial } from './charmat.js?v=202612072006';
-import { solveArm } from './avatar.js?v=202612072006';
+import { assets } from './assets.js?v=202612072106';
+import { makeSoldierMaterial } from './charmat.js?v=202612072106';
+import { solveArm } from './avatar.js?v=202612072106';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -17,7 +17,7 @@ const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _qw = new THR
 // направление пальцев относительно рукояти ножа: своя поза покоя (handF), в анимациях по ключам — обычная (вес handW)
 const handDir = (k) => { const d = V(0.55, -0.83, 0).normalize(); return k?.handF ? d.lerp(V(...k.handF).normalize(), k.handW ?? 1).normalize() : d; };
 const TWIST = 0.85;   // какая доля скрута кисти уходит в предплечье (запястье без скрута не «сужается»)
-const LEFT_GUARD = [[-0.17, -0.12, -0.37], [0.35, 0.6, -0.7], [0.9, -0.2, 0.3], 1.0, [0.6, -0.3, -0.7], 0.6];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сжатие, куда смотрит большой палец, его сгиб
+const LEFT_GUARD = [[-0.2, -0.13, -0.42], [0.55, 0.55, -0.6], [0.2, -0.6, -0.75], 0.35, [0.6, 0.2, -0.75], 0.35];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сжатие, куда смотрит большой палец, его сгиб
 
 // Ключи [[t, a, b, ...], ...] → значения в момент t (плавно между ключами)
 function keyed(rows, t, out) {
@@ -473,7 +473,7 @@ export class ViewAnim {
         // хват как у пистолетной рукояти: рукоять вдоль +X (к клинку), ладонь сбоку (справа), пальцы обхватывают снизу со стороны лезвия
         this.applyTarget(A.R, { p, f: handDir(wm.k).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: wm.k?.curl ?? 0.92, idx: (wm.k?.curl ?? 0.92) * 0.89, inset: [0.068, 0.03] }, poleR);
       }
-      // левая рука для вида, как в CS2: кулак внизу слева прикрывает корпус, чуть покачивается
+      // левая рука для вида, как в CS2: лежит внизу слева тыльной стороной вверх, пальцы вместе вперёд-вправо, чуть покачивается
       const lh = window.__lh || LEFT_GUARD, bob = Math.sin(performance.now() / 1000 * 1.6) * 0.003;
       const lT = offT || this.camTarget([lh[0][0], lh[0][1] + bob, lh[0][2]], lh[1], lh[2], lh[3]);
       if (!offT && lh[4]) { lT.td = V(...lh[4]).normalize().applyQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())); lT.thumb = lh[5] ?? 0.6; }
