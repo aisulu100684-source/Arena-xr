@@ -5,14 +5,16 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612070842';
-import { makeSoldierMaterial } from './charmat.js?v=202612070842';
-import { solveArm } from './avatar.js?v=202612070842';
+import { assets } from './assets.js?v=202612071929';
+import { makeSoldierMaterial } from './charmat.js?v=202612071929';
+import { solveArm } from './avatar.js?v=202612071929';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _v2 = V(), _v3 = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 const _x = V(1, 0, 0);
+const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _qw = new THREE.Quaternion();
+const TWIST = 0.85;   // какая доля скрута кисти уходит в предплечье (запястье без скрута не «сужается»)
 
 // Ключи [[t, a, b, ...], ...] → значения в момент t (плавно между ключами)
 function keyed(rows, t, out) {
@@ -211,6 +213,7 @@ export class ViewArms {
     for (const H of [this.R, this.L]) {
       if (!H.hand) continue;
       H.upperP = H.upper.position.clone();
+      H.upperQ = H.upper.quaternion.clone(); H.foreQ = H.fore.quaternion.clone(); H.handQ = H.hand.quaternion.clone();
       const hq = H.hand.getWorldQuaternion(new THREE.Quaternion());
       const palm = V(0, -1, 0).applyQuaternion(modelQ).applyQuaternion(hq.clone().invert());
       palm.addScaledVector(V(0, 1, 0), -palm.y).normalize();
@@ -294,11 +297,12 @@ export class ViewArms {
     const ly = V(0, 1, 0), lz = H.palmLocal, lx = V().crossVectors(ly, lz);
     _m2.makeBasis(lx, ly, lz).transpose();
     _m.multiply(_m2);
-    const qWorld = _q2.setFromRotationMatrix(_m);
+    const qWorld = _qw.setFromRotationMatrix(_m);
     // запястье: от ладонной точки назад вдоль кисти и от ладони
     const wrist = V().copy(p).addScaledVector(y, -inset[0]).addScaledVector(z, -inset[1]);
     // плечо: базовый вынос вперёд/внутрь (как при изготовке к стрельбе), а если не дотягиваемся — ещё к цели
-    H.upper.position.copy(H.upperP);
+    // каждый кадр от позы привязки: иначе скрут плеча и предплечья накапливается и кисть «сужается»
+    H.upper.position.copy(H.upperP); H.upper.quaternion.copy(H.upperQ); H.fore.quaternion.copy(H.foreQ);
     if (H.shoulder && !this.vr) {
       const parentInv = H.upper.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
       const cq = this.group.parent ? this.group.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
@@ -320,8 +324,20 @@ export class ViewArms {
     // поворот кисти — абсолютный в мире
     H.hand.parent.getWorldQuaternion(_q).invert();
     H.hand.quaternion.copy(_q.multiply(qWorld));
+    // скрут кисти вокруг оси предплечья (относительно позы привязки) переносим в предплечье:
+    // так вращается настоящая рука, а запястье не перекручивается и не сужается
+    const ax = _v.copy(H.hand.position).normalize();
+    const D = _tq.copy(H.hand.quaternion).multiply(_tq2.copy(H.handQ).invert());
+    const d = D.x * ax.x + D.y * ax.y + D.z * ax.z;
+    const tw = _tq2.set(ax.x * d, ax.y * d, ax.z * d, D.w);
+    if (tw.lengthSq() > 1e-10) {
+      tw.normalize(); if (tw.w < 0) tw.set(-tw.x, -tw.y, -tw.z, -tw.w);
+      H.fore.quaternion.multiply(_tq.identity().slerp(tw, TWIST));
+      H.fore.updateMatrixWorld(true);
+      H.hand.parent.getWorldQuaternion(_q).invert();
+      H.hand.quaternion.copy(_q.multiply(qWorld));
+    }
     H.hand.updateMatrixWorld(true);
-    // предплечье немного докручиваем вслед за кистью (меньше «перекрута» кожи)
   }
 
   dispose() { this.group.removeFromParent(); this.shell.removeFromParent(); for (const d of this.drops) d.o.removeFromParent(); }
