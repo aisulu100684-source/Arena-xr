@@ -5,15 +5,17 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612071929';
-import { makeSoldierMaterial } from './charmat.js?v=202612071929';
-import { solveArm } from './avatar.js?v=202612071929';
+import { assets } from './assets.js?v=202612071952';
+import { makeSoldierMaterial } from './charmat.js?v=202612071952';
+import { solveArm } from './avatar.js?v=202612071952';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _v2 = V(), _v3 = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 const _x = V(1, 0, 0);
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _qw = new THREE.Quaternion();
+// направление пальцев относительно рукояти ножа: своя поза покоя (handF), в анимациях по ключам — обычная (вес handW)
+const handDir = (k) => { const d = V(0.55, -0.83, 0).normalize(); return k?.handF ? d.lerp(V(...k.handF).normalize(), k.handW ?? 1).normalize() : d; };
 const TWIST = 0.85;   // какая доля скрута кисти уходит в предплечье (запястье без скрута не «сужается»)
 
 // Ключи [[t, a, b, ...], ...] → значения в момент t (плавно между ключами)
@@ -468,7 +470,7 @@ export class ViewAnim {
       if (k) {
         const p = k.getWorldPosition(V()); const q = k.getWorldQuaternion(new THREE.Quaternion());
         // хват как у пистолетной рукояти: рукоять вдоль +X (к клинку), ладонь сбоку (справа), пальцы обхватывают снизу со стороны лезвия
-        this.applyTarget(A.R, { p, f: V(0.55, -0.83, 0).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: wm.k?.curl ?? 0.92, idx: (wm.k?.curl ?? 0.92) * 0.89, inset: [0.068, 0.03] }, poleR);
+        this.applyTarget(A.R, { p, f: handDir(wm.k).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: wm.k?.curl ?? 0.92, idx: (wm.k?.curl ?? 0.92) * 0.89, inset: [0.068, 0.03] }, poleR);
       }
       this.applyTarget(A.L, offT || this.camTarget([-0.3, -0.75, 0.05], [0.2, 1, -0.2], [1, 0, 0], 0.4), poleL);
       A.shell.visible = false;

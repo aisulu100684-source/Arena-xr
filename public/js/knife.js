@@ -2,8 +2,8 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612071929';
-import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612071929';
+import { assets } from './assets.js?v=202612071952';
+import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612071952';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.0065;     // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -119,7 +119,7 @@ function geometries() {
 // draw — анимация доставания.
 export const KNIVES = {
   butterfly: { name: 'Нож-бабочка', draw: 'butterfly', drawDur: 0.62 },
-  karambit: { name: 'Керамбит', file: 'karambit', rot: [-Math.PI / 2, 0, 0], pose: [-1.719, 1.31, -2.567, 0], hip: [-0.008, -0.188, -0.432], roll: 0.8, spin0: -0.4, size: 1.22, keys: { insp: [[0, -1.719, 1.31, -2.567, -0.008, -0.188, -0.432, 0.8, 0, 0.92], [0.15, 2.465, 1.347, 0.292, 0.054, -0.107, -0.43, 0.8, -1.471, 0.45], [0.32, 2.465, 1.347, 0.292, 0.054, -0.092, -0.43, 0.8, -7.754, 0.45], [0.42, 2.465, 1.347, 0.292, 0.054, -0.097, -0.42, 0.8, -10.896, 0.6], [0.72, 1.694, -0.601, -2.348, 0.045, 0.04, -0.3, 0.8, -12.466, 0.92], [1.6, 1.754, -0.601, -2.348, 0.039, 0.046, -0.3, 0.8, -12.466, 0.92], [2.5, 1.694, -0.601, -2.288, 0.049, 0.05, -0.3, 0.8, -12.466, 0.92], [3.2, 1.694, -0.601, -2.348, 0.045, 0.04, -0.3, 0.8, -12.466, 0.92], [3.38, 2.465, 1.347, 0.292, 0.084, -0.107, -0.43, 0.8, -14.037, 0.45], [3.56, 2.465, 1.347, 0.292, 0.089, -0.097, -0.43, 0.8, -20.32, 0.45], [3.72, 2.465, 1.347, 0.292, 0.084, -0.107, -0.43, 0.8, -23.462, 0.55], [3.95, -1.719, 1.31, -2.567, 0.002, -0.178, -0.432, 0.8, -25.133, 0.85], [4.15, -1.719, 1.31, -2.567, -0.008, -0.188, -0.432, 0.8, -25.133, 0.92]], draw: [[0, 2.465, 1.347, 0.292, 0.114, -0.367, -0.43, 0.8, -1.471, 0.45], [0.14, 2.465, 1.347, 0.292, 0.059, -0.087, -0.43, 0.8, -4.612, 0.45], [0.3, 2.465, 1.347, 0.292, 0.039, -0.057, -0.43, 0.8, -10.896, 0.45], [0.45, 2.465, 1.347, 0.292, 0.039, -0.047, -0.43, 0.8, -17.179, 0.5], [0.58, 2.465, 1.347, 0.292, 0.044, -0.137, -0.43, 0.8, -18.75, 0.7], [0.8, -1.719, 1.31, -2.567, -0.008, -0.188, -0.432, 0.8, -18.85, 0.92]] }, grip: [0.035, 0.022, 0], ring: [0.08, 0.014, 0], draw: 'ring', drawDur: 1.05, raw: true, shift: [0.031, -0.038, 0.019] },
+  karambit: { name: 'Керамбит', file: 'karambit', rot: [-Math.PI / 2, 0, 0], pose: [-2.055, 1.279, -2.217, 0], hip: [-0.018, -0.17, -0.432], roll: 0.8, spin0: -0.43, curl: 1.08, handF: [0.3, -0.95, 0], size: 1.22, keys: { insp: [[0, -2.055, 1.279, -2.217, -0.018, -0.17, -0.432, 0.8, 0, 1.08], [0.15, 2.465, 1.347, 0.292, 0.054, -0.107, -0.43, 0.8, -1.441, 0.45], [0.32, 2.465, 1.347, 0.292, 0.054, -0.092, -0.43, 0.8, -7.724, 0.45], [0.42, 2.465, 1.347, 0.292, 0.054, -0.097, -0.42, 0.8, -10.866, 0.6], [0.72, 1.179, -1.181, -2.613, 0.15, 0.055, -0.4, 0.8, -12.75, 0.92], [1.6, 1.209, -1.181, -2.613, 0.144, 0.061, -0.4, 0.8, -12.75, 0.92], [2.5, 1.179, -1.181, -2.553, 0.154, 0.065, -0.4, 0.8, -12.75, 0.92], [3.2, 1.179, -1.181, -2.613, 0.15, 0.055, -0.4, 0.8, -12.75, 0.92], [3.38, 2.465, 1.347, 0.292, 0.084, -0.107, -0.43, 0.8, -14.007, 0.45], [3.56, 2.465, 1.347, 0.292, 0.089, -0.097, -0.43, 0.8, -20.29, 0.45], [3.72, 2.465, 1.347, 0.292, 0.084, -0.107, -0.43, 0.8, -23.432, 0.55], [3.95, -2.055, 1.279, -2.217, -0.008, -0.16, -0.432, 0.8, -25.133, 0.85], [4.15, -2.055, 1.279, -2.217, -0.018, -0.17, -0.432, 0.8, -25.133, 1.08]], draw: [[0, 2.465, 1.347, 0.292, 0.114, -0.367, -0.43, 0.8, -1.441, 0.45], [0.14, 2.465, 1.347, 0.292, 0.059, -0.087, -0.43, 0.8, -4.582, 0.45], [0.3, 2.465, 1.347, 0.292, 0.039, -0.057, -0.43, 0.8, -10.866, 0.45], [0.45, 2.465, 1.347, 0.292, 0.039, -0.047, -0.43, 0.8, -17.149, 0.5], [0.58, 2.465, 1.347, 0.292, 0.044, -0.137, -0.43, 0.8, -18.72, 0.7], [0.8, -2.055, 1.279, -2.217, -0.018, -0.17, -0.432, 0.8, -18.85, 1.08]] }, grip: [0.035, 0.022, 0], ring: [0.08, 0.014, 0], draw: 'ring', drawDur: 1.05, raw: true, shift: [0.031, -0.038, 0.019] },
   m9: { name: 'Боевой нож', file: 'combat', rot: [0, 0, 0], grip: [-0.1, 0, 0], draw: 'toss', drawDur: 0.85 },
   extrema: { name: 'Нож Extrema Ratio', file: 'extrema', rot: [0, Math.PI, 0], grip: [0.095, -0.004, 0], draw: 'twirl', drawDur: 0.8 },
   bayonet: { name: 'Штык-нож M9', file: 'm9bayonet', rot: [0, Math.PI, 0], grip: [0.095, -0.025, 0], draw: 'twirl', drawDur: 0.9 },
@@ -186,7 +186,7 @@ function buildModelKnife(kd, cfg, opts, stats, src) {
     id: 'knife', cfg, group, inner, scale: 1, melee: true, scope: null, dot: null, stats, zoom: 1,
     muzzle: tip, tip, sight: mk(0.03, 0.03, 0), sightInfo: { iron: true, r: 0 }, fore: null, ammoAnchor: mk(-0.05, 0.03, -0.02),
     gripR, hip: new THREE.Vector3(...(kd.hip || [0.14, -0.13, -0.36])).sub(gripR), gripMarkerR: mk(gripLocal.x, gripLocal.y, 0), gripMarkerL: null,
-    k: { hold, spin, keys: kd.keys || null, spin0: kd.spin0 || 0, hip0: kd.hip || [0.14, -0.13, -0.36], roll: kd.roll || 0, spinAxis: kd.ring ? new THREE.Vector3(0, 0, 1).applyQuaternion(q) : null, pose: kd.pose, type: kd.draw, drawDur: kd.drawDur, bladePivot: null, bitePivot: null, ts: 0, tb: 0, t: 10, draw: opts.lite ? 1 : 0, inspect: -1, attack: -1, heavy: false, ent: null },
+    k: { hold, spin, keys: kd.keys || null, spin0: kd.spin0 || 0, curl0: kd.curl ?? null, handF: kd.handF || null, hip0: kd.hip || [0.14, -0.13, -0.36], roll: kd.roll || 0, spinAxis: kd.ring ? new THREE.Vector3(0, 0, 1).applyQuaternion(q) : null, pose: kd.pose, type: kd.draw, drawDur: kd.drawDur, bladePivot: null, bitePivot: null, ts: 0, tb: 0, t: 10, draw: opts.lite ? 1 : 0, inspect: -1, attack: -1, heavy: false, ent: null },
     parts: null, anim: { fire: 9, reload: 0 },
   };
 }
@@ -258,6 +258,9 @@ function animateKeyed(km, K, t) {
   const k = km.k, H = k.hip0;
   const s = keyedPose(K, t);
   k.ts = 0; k.tb = 0; k.curl = s.curl;
+  // хват покоя (handF) плавно уходит после первого ключа и возвращается к последнему, если они — поза покоя
+  const n = K.length, P = k.pose, isIdle = (r) => P && Math.abs(r[1] - P[0]) + Math.abs(r[2] - P[1]) + Math.abs(r[3] - P[2]) < 1e-3;
+  k.handW = isIdle(K[0]) && t < K[1][0] ? 1 - ease(t / K[1][0]) : isIdle(K[n - 1]) && t > K[n - 2][0] ? ease((t - K[n - 2][0]) / (K[n - 1][0] - K[n - 2][0])) : 0;
   k.spin.quaternion.setFromAxisAngle(k.spinAxis, s.spin + k.spin0).premultiply(_qRoll.setFromAxisAngle(_xAxis, s.roll));
   k.hold.rotation.set(0, 0, 0);
   return { px: s.x - H[0], py: s.y - H[1], pz: s.z - H[2], q: s.q, rx: 0, ry: 0, rz: 0, roll: 0, tilt: 0, twist: 0 };
@@ -269,7 +272,8 @@ export function animateKnife(km, dt) {
   if (k.tscale !== undefined) dt *= k.tscale;   // отладка: замедление анимации
   k.t += dt;
   // ножи с ключевыми кадрами (керамбит): доставание и осмотр как в CS2, покой — своя поза
-  k.curl = null;
+  k.curl = k.curl0;   // сжатие кулака в покое (null — обычное)
+  k.handW = 1;
   if (k.keys) {
     if (k.draw < 1 && k.keys.draw) {
       k.draw = Math.min(1, k.draw + dt / k.keys.draw[k.keys.draw.length - 1][0]);
