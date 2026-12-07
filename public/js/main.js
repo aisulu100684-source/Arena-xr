@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612070703';
-import { TouchControls } from './touch.js?v=202612070703';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612070703';
-import { World, MAPS } from './world.js?v=202612070703';
-import { Player } from './player.js?v=202612070703';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612070703';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612070703';
-import { skinTime } from './skins.js?v=202612070703';
-import { ViewAnim } from './viewarms.js?v=202612070703';
-import { Avatar, viewer } from './avatar.js?v=202612070703';
-import { Bot } from './bots.js?v=202612070703';
-import { FX, Audio } from './fx.js?v=202612070703';
-import { HUD } from './hud.js?v=202612070703';
-import { Net } from './net.js?v=202612070703';
-import { initUI, toast } from './ui.js?v=202612070703';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612070754';
+import { TouchControls } from './touch.js?v=202612070754';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612070754';
+import { World, MAPS } from './world.js?v=202612070754';
+import { Player } from './player.js?v=202612070754';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612070754';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612070754';
+import { skinTime } from './skins.js?v=202612070754';
+import { ViewAnim } from './viewarms.js?v=202612070754';
+import { Avatar, viewer } from './avatar.js?v=202612070754';
+import { Bot } from './bots.js?v=202612070754';
+import { FX, Audio } from './fx.js?v=202612070754';
+import { HUD } from './hud.js?v=202612070754';
+import { Net } from './net.js?v=202612070754';
+import { initUI, toast } from './ui.js?v=202612070754';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -889,7 +889,7 @@ function updateGame(dt, now) {
     if (wm.melee) {
       const o = animateKnife(wm, dt);
       g.position.x += o.px; g.position.y += o.py; g.position.z += o.pz;
-      g.rotation.set(o.rx, o.ry, o.rz);
+      if (o.q) g.quaternion.copy(o.q); else g.rotation.set(o.rx, o.ry, o.rz);
       // поворот кисти при осмотре — вокруг предплечья (от локтя справа снизу к кисти) и наклон
       if (o.roll) g.quaternion.premultiply(_qK.setFromAxisAngle(FOREARM, o.roll));
       if (o.tilt) g.quaternion.premultiply(_qK.setFromAxisAngle(_xK, o.tilt));
