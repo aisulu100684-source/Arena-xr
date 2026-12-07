@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612070226';
-import { TouchControls } from './touch.js?v=202612070226';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612070226';
-import { World, MAPS } from './world.js?v=202612070226';
-import { Player } from './player.js?v=202612070226';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612070226';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612070226';
-import { skinTime } from './skins.js?v=202612070226';
-import { ViewAnim } from './viewarms.js?v=202612070226';
-import { Avatar, viewer } from './avatar.js?v=202612070226';
-import { Bot } from './bots.js?v=202612070226';
-import { FX, Audio } from './fx.js?v=202612070226';
-import { HUD } from './hud.js?v=202612070226';
-import { Net } from './net.js?v=202612070226';
-import { initUI, toast } from './ui.js?v=202612070226';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612070342';
+import { TouchControls } from './touch.js?v=202612070342';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612070342';
+import { World, MAPS } from './world.js?v=202612070342';
+import { Player } from './player.js?v=202612070342';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612070342';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612070342';
+import { skinTime } from './skins.js?v=202612070342';
+import { ViewAnim } from './viewarms.js?v=202612070342';
+import { Avatar, viewer } from './avatar.js?v=202612070342';
+import { Bot } from './bots.js?v=202612070342';
+import { FX, Audio } from './fx.js?v=202612070342';
+import { HUD } from './hud.js?v=202612070342';
+import { Net } from './net.js?v=202612070342';
+import { initUI, toast } from './ui.js?v=202612070342';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -158,7 +158,7 @@ function fitFov(v) {
   return THREE.MathUtils.radToDeg(2 * Math.atan(h / a));
 }
 const NO_POSE = [0, 0, 0, 0, 0, 0];
-const FOREARM = new THREE.Vector3(-0.45, 0.4, -0.8).normalize(), _xK = new THREE.Vector3(1, 0, 0), _qK = new THREE.Quaternion();
+const FOREARM = new THREE.Vector3(-0.45, 0.4, -0.8).normalize(), _xK = new THREE.Vector3(1, 0, 0), _zK = new THREE.Vector3(0, 0, 1), _qK = new THREE.Quaternion();
 // снайперка с встроенной оптикой на ПК/телефоне: прицел во весь экран, как в CS2
 const isFullScope = (wm) => !state.vr && !!wm.scope && curId() === 'sniper';
 let scopedNow = false;
@@ -893,6 +893,7 @@ function updateGame(dt, now) {
       // поворот кисти при осмотре — вокруг предплечья (от локтя справа снизу к кисти) и наклон
       if (o.roll) g.quaternion.premultiply(_qK.setFromAxisAngle(FOREARM, o.roll));
       if (o.tilt) g.quaternion.premultiply(_qK.setFromAxisAngle(_xK, o.tilt));
+      if (o.twist) g.quaternion.premultiply(_qK.setFromAxisAngle(_zK, o.twist));
     }
     g.visible = player.alive;
     vanim?.pose(dt, player.alive);
@@ -1218,4 +1219,4 @@ state.arsenalWeapon = 'ak';
 })();
 
 // для отладки и автотестов
-window.__arena = { startReload, dbgVanim: () => vanim, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, equip, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)) };
+window.__arena = { startReload, dbgVanim: () => vanim, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, equip, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };

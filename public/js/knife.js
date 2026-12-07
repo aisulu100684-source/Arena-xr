@@ -2,8 +2,8 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612070226';
-import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612070226';
+import { assets } from './assets.js?v=202612070342';
+import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612070342';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.0065;     // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -119,7 +119,7 @@ function geometries() {
 // draw — анимация доставания.
 export const KNIVES = {
   butterfly: { name: 'Нож-бабочка', draw: 'butterfly', drawDur: 0.62 },
-  karambit: { name: 'Керамбит', file: 'karambit', rot: [-Math.PI / 2, 0, 0], pose: [1.9, 1.45, 0.9, 0], hip: [0.04, -0.14, -0.4], roll: 0.8, grip: [0.035, 0.022, 0], ring: [0.08, 0.014, 0], draw: 'ring', drawDur: 0.95, raw: true, shift: [0.016, -0.038, 0.007] },
+  karambit: { name: 'Керамбит', file: 'karambit', rot: [-Math.PI / 2, 0, 0], pose: [0.112, 0.876, -2.486, 0], hip: [0.035, -0.11, -0.35], roll: 2.688, grip: [0.035, 0.022, 0], ring: [0.08, 0.014, 0], draw: 'ring', drawDur: 1.05, raw: true, shift: [0.016, -0.038, 0.007] },
   m9: { name: 'Боевой нож', file: 'combat', rot: [0, 0, 0], grip: [-0.1, 0, 0], draw: 'toss', drawDur: 0.85 },
   extrema: { name: 'Нож Extrema Ratio', file: 'extrema', rot: [0, Math.PI, 0], grip: [0.095, -0.004, 0], draw: 'twirl', drawDur: 0.8 },
   bayonet: { name: 'Штык-нож M9', file: 'm9bayonet', rot: [0, Math.PI, 0], grip: [0.095, -0.025, 0], draw: 'twirl', drawDur: 0.9 },
@@ -238,7 +238,7 @@ function apply(km) {
 
 export function knifeDraw(km) { km.k.draw = 0; km.k.inspect = -1; km.k.attack = -1; }
 export function knifeInspect(km) { if (km.k.attack < 0) { km.k.inspect = 0; } }
-export function knifeAttack(km, heavy) { km.k.attack = 0; km.k.heavy = heavy; km.k.inspect = -1; }
+export function knifeAttack(km, heavy) { const k = km.k; k.attack = 0; k.heavy = heavy; k.inspect = -1; if (!heavy) k.alt = !k.alt; }
 export const KNIFE_POSE = [0.45, 0.55, 0.35, -1.2];
 export const ATTACK_TIME = { light: 0.42, heavy: 0.95 };
 export const HIT_AT = { light: 0.12, heavy: 0.22 };
@@ -251,7 +251,7 @@ export function animateKnife(km, dt) {
   const P = k.pose || KNIFE_POSE;   // [наклон группы, рыскание, крен, поворот вокруг рукояти]
   let ts = 0, tb = 0, rx = P[3], ry = P[1], rz = P[2], px = 0, py = 0, pz = 0;
   // раскрытие при доставании: клинок с «кусачей» рукоятью делают полный оборот вокруг оси
-  let spin = 0;
+  let spin = 0, roll = 0, tilt = 0, twist = 0;
   if (k.draw < 1) {
     k.draw = Math.min(1, k.draw + dt / (k.drawDur || 0.62));
     const d = k.draw;
@@ -264,10 +264,12 @@ export function animateKnife(km, dt) {
       tb = Math.PI * (1 - seg(d, 0.3, 0.95));
       rx += -0.9 * (1 - seg(d, 0.2, 1)); py += -0.06 * (1 - seg(d, 0, 0.7));
     } else if (k.type === 'ring') {
-      // керамбит: два оборота на указательном пальце через кольцо, затем хват
-      spin = -Math.PI * 4 * (1 - seg(d, 0.08, 0.85));
-      py += -0.07 * (1 - seg(d, 0, 0.45)) + 0.02 * Math.sin(Math.PI * seg(d, 0.4, 1));
-      rx += -0.5 * (1 - seg(d, 0.6, 1));
+      // керамбит как в CS2: рука выходит снизу справа поднятой (пальцы вверх), нож висит на указательном
+      // пальце и делает три оборота через кольцо, потом кисть опускается в хват
+      const up = 1 - seg(d, 0.62, 0.95);
+      spin = -Math.PI * 6 * (1 - seg(d, 0.04, 0.68));
+      tilt += 1.2 * up; twist += -1.5 * up;
+      px += 0.09 * up - 0.05 * rise; py += 0.11 * up + 0.1 * rise; pz += -0.01 * up;
     } else if (k.type === 'toss') {
       // подбрасывает и ловит — оборот клинка через голову
       spin = Math.PI * 2 * seg(d, 0.3, 0.8);
@@ -285,8 +287,16 @@ export function animateKnife(km, dt) {
   }
   // осмотр (F) как в CS2: кисть подносит нож ближе к центру, поворачивает его плашмя к себе,
   // потом другой стороной и обухом вверх, у каждого ножа свой трюк в середине
-  let roll = 0, tilt = 0;
-  if (k.inspect >= 0) {
+  if (k.inspect >= 0 && k.type === 'ring') {
+    // осмотр керамбита (CS2): оборот на пальце, кисть встаёт вертикально тыльной стороной к себе
+    // (кольцо сверху, клинок вниз), держит, снова прокрут на пальце и возврат в хват
+    k.inspect += dt; const t = k.inspect;
+    const up = seg(t, 0.25, 0.7) * (1 - seg(t, 3.0, 3.5));
+    spin += -Math.PI * 2 * seg(t, 0, 0.45) - Math.PI * 4 * seg(t, 2.85, 3.45);
+    tilt += 1.25 * up + 0.08 * Math.sin(t * 1.7) * up; twist += -1.45 * up + 0.1 * Math.sin(Math.PI * seg(t, 0.7, 2.8)) * up;
+    px += 0.07 * up; py += 0.125 * up + 0.02 * Math.sin(Math.PI * seg(t, 2.8, 3.5)); pz += 0.05 * up;
+    if (t > 3.6) k.inspect = -1;
+  } else if (k.inspect >= 0) {
     k.inspect += dt; const t = k.inspect;
     const lift = seg(t, 0, 0.4) * (1 - seg(t, 2.3, 2.75));
     px += -0.06 * lift; py += 0.045 * lift; pz += 0.03 * lift;
@@ -310,13 +320,20 @@ export function animateKnife(km, dt) {
   if (k.attack >= 0) {
     k.attack += dt; const t = k.attack;
     if (!k.heavy) {
-      const sw = seg(t, 0, 0.14), back = seg(t, 0.18, ATTACK_TIME.light);
-      ry += 1.1 * (1 - back) * (0.9 - 1.8 * sw); rz += -0.6 * (1 - back) * sw; px += -0.12 * (1 - back) * sw; pz += -0.08 * (1 - back) * sw;
+      const sw = seg(t, 0, 0.14), back = seg(t, 0.18, ATTACK_TIME.light), dir = k.alt ? -1 : 1;
+      // лёгкие удары чередуются: справа налево и обратно (как в CS2)
+      ry += dir * 1.1 * (1 - back) * (0.9 - 1.8 * sw); rz += -0.6 * (1 - back) * sw; px += dir * -0.12 * (1 - back) * (sw - 0.5) - 0.02 * (1 - back); pz += -0.08 * (1 - back) * sw;
       if (t > ATTACK_TIME.light) k.attack = -1;
     } else {
       const wind = seg(t, 0, 0.16), thrust = seg(t, 0.16, 0.24), back = seg(t, 0.4, ATTACK_TIME.heavy);
-      pz += (0.06 * wind - 0.26 * thrust) * (1 - back); rx += (0.2 * wind - 0.35 * thrust) * (1 - back); py += 0.03 * thrust * (1 - back);
-      ry += 0.12 * (1 - back) * thrust;
+      if (k.type === 'ring') {
+        // тяжёлый удар керамбитом: кисть вскидывается вверх-вправо и рубит вниз вперёд
+        py += (0.22 * wind - 0.26 * thrust) * (1 - back); px += (0.06 * wind - 0.08 * thrust) * (1 - back); pz += (0.03 * wind - 0.16 * thrust) * (1 - back);
+        tilt += (0.5 * wind - 0.9 * thrust) * (1 - back); twist += 0.5 * (wind - thrust) * (1 - back);
+      } else {
+        pz += (0.06 * wind - 0.26 * thrust) * (1 - back); rx += (0.2 * wind - 0.35 * thrust) * (1 - back); py += 0.03 * thrust * (1 - back);
+        ry += 0.12 * (1 - back) * thrust;
+      }
       if (t > ATTACK_TIME.heavy) k.attack = -1;
     }
   }
@@ -329,5 +346,5 @@ export function animateKnife(km, dt) {
   }
   // повороты вокруг рукояти (ось X системы ножа)
   h.rotation.set(rx, 0, 0);     // рукоять лежит на оси X — поворот идёт вокруг неё
-  return { px, py, pz, rx: P[0], ry, rz, roll, tilt };
+  return { px, py, pz, rx: P[0], ry, rz, roll, tilt, twist };
 }
