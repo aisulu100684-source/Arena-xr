@@ -181,6 +181,18 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         float edge = 1.0 - smoothstep(0.035 - tfw, 0.035 + tfw, td), cellC = smoothstep(0.15 - tfw, 0.15 + tfw, td);
         vec3 meshCol = uGlC * (0.9 + 0.4 * edge * aa) * (1.0 - 0.6 * cellC * aa);
         col = mix(col, meshCol, inP); h += inP * (aa * (edge * 0.4 - cellC * 0.7) - 0.3); rough = mix(rough, 0.5, inP);
+        // длинные тонкие бирюзовые полоски вдоль пальцев (как на фото)
+        float sdS = 1e3;
+        for (int k = 0; k < 4; k++) {
+          float aK = k == 0 ? 0.25 : k == 1 ? 0.04 : k == 2 ? -0.14 : -0.33;
+          float aL = aK * (0.4 + 0.6 * clamp(b, 0.0, 1.0));
+          float sg = min(max(0.34 - b, b - 0.9), max(1.04 - b, b - 1.62)) * 0.5;
+          sdS = min(sdS, max(abs(a - aL) - 0.0065, sg));
+        }
+        float slotOn = inP * (1.0 - smoothstep(-0.05, -0.035, sdP));
+        float slot = (1.0 - smoothstep(-fw, fw, sdS)) * slotOn, slotRim = (1.0 - smoothstep(0.004 - fw, 0.004 + fw, abs(sdS))) * slotOn * (1.0 - slot);
+        col = mix(col, uGlC * 0.45, slotRim * 0.6); col = mix(col, uGlB * 0.95, slot);
+        h += -0.5 * slot - 0.25 * slotRim; rough = mix(rough, 0.4, slot);
         // широкая бирюзовая полоса-кант по краю панели
         float pd = abs(sdP + 0.004), pipe = 1.0 - smoothstep(0.024 - fw, 0.024 + fw, pd);
         col = mix(col, uGlB * (0.8 + 0.3 * (1.0 - pd / 0.024)), pipe);
@@ -246,7 +258,7 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5) normal = ch_bump(-vViewPosition, normal, glH, faceDirection);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.15, 0.1) * uFlash;');
   };
-  m.customProgramCacheKey = () => 'soldier-v5';
+  m.customProgramCacheKey = () => 'soldier-v6';
   return m;
 }
 
