@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612081644';
-import { makeSoldierMaterial, setGloveUniforms } from './charmat.js?v=202612081644';
-import { solveArm } from './avatar.js?v=202612081644';
+import { assets } from './assets.js?v=202612081657';
+import { makeSoldierMaterial, setGloveUniforms } from './charmat.js?v=202612081657';
+import { solveArm } from './avatar.js?v=202612081657';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -328,11 +328,12 @@ export class ViewArms {
   }
 
   // Большой палец кончиком в направлении dir (мир): поворот основания пальца
-  aimThumb(H, dir) {
+  aimThumb(H, dir, w = 1) {
     const [t1, , t3] = H.thumb; if (!t1 || !t3) return;
     t1.updateMatrixWorld(true);
     const p1 = t1.getWorldPosition(V()), cur = t3.getWorldPosition(V()).sub(p1).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(cur, V().copy(dir).normalize());
+    if (w < 1) q.slerp(_tq.identity(), 1 - w);   // частично: плавный переход между хватом покоя и обычным
     const wq = t1.getWorldQuaternion(new THREE.Quaternion());
     const pq = t1.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
     t1.quaternion.copy(pq.multiply(q.multiply(wq)));
@@ -523,9 +524,10 @@ export class ViewAnim {
       if (k) {
         const p = k.getWorldPosition(V()); const q = k.getWorldQuaternion(new THREE.Quaternion());
         // хват как у пистолетной рукояти: рукоять вдоль +X (к клинку), ладонь сбоку (справа), пальцы обхватывают снизу со стороны лезвия
-        this.applyTarget(A.R, { p, f: handDir(wm.k).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: wm.k?.curl ?? 0.92, idx: (wm.k?.curl ?? 0.92) * 0.89, inset: [0.068, 0.03],
+        this.applyTarget(A.R, { p, f: handDir(wm.k).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: wm.k?.curl ?? 0.92, idx: window.__ridx ?? (wm.k?.curl ?? 0.92) * (0.89 + ((wm.k?.idxIdle ?? 0.89) - 0.89) * (wm.k?.handW ?? 1)), inset: [0.068, 0.03],
           // большой палец под рукоятью: виден только его край (направление — в системе рукояти)
-          ...(window.__rt || (wm.k?.thumbDir && (wm.k.handW ?? 1) > 0.5) ? { td: V(...(window.__rt?.[0] || wm.k.thumbDir)).normalize().applyQuaternion(q), thumb: window.__rt?.[1] ?? wm.k.thumbCurl ?? 0.5 } : {}) }, vr ? poleR : cam.localToWorld(V(...(window.__rpole || RIGHT_POLE))));
+          ...(window.__rt || wm.k?.thumbDir ? { td: V(...(window.__rt?.[0] || wm.k.thumbDir)).normalize().applyQuaternion(q), tw: window.__rt ? 1 : (wm.k.handW ?? 1),
+            thumb: window.__rt?.[1] ?? (wm.k.thumbCurl ?? 0.5) * (wm.k.handW ?? 1) + Math.min(1, (wm.k?.curl ?? 0.92) * 0.9) * (1 - (wm.k.handW ?? 1)) } : {}) }, vr ? poleR : cam.localToWorld(V(...(window.__rpole || RIGHT_POLE))));
       }
       // левая рука для вида, как в CS2: лежит внизу слева тыльной стороной вверх, пальцы вместе вперёд-вправо, чуть покачивается
       // при ударе и осмотре (и в начале доставания) она быстро уходит вниз за экран, потом плавно возвращается снизу
@@ -570,7 +572,7 @@ export class ViewAnim {
   applyTarget(H, T, pole) {
     this.arms.setCurl(H, T.curl, T.idx ?? T.curl, T.thumb, T.spread);
     this.arms.placeHand(H, T.p, T.f, T.n, T.inset || [0.075, 0.032], pole);
-    if (T.td) this.arms.aimThumb(H, T.td);
+    if (T.td && (T.tw ?? 1) > 0.001) this.arms.aimThumb(H, T.td, T.tw ?? 1);
   }
 
   blend(a, b, u) {
