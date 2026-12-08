@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612081842';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612081842';
-import { solveArm } from './avatar.js?v=202612081842';
+import { assets, loadGLTF } from './assets.js?v=202612081914';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612081914';
+import { solveArm } from './avatar.js?v=202612081914';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -451,7 +451,7 @@ export class ViewArms {
     const n = P.count, S = new Float32Array(n * 3), v = V();
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(bind); S[i * 3] = v.x; S[i * 3 + 1] = v.y; S[i * 3 + 2] = v.z; }
     const out = { skin: [], gold: [], face: [], white: [] };   // [{pos, idx, col?, w: [si, sw] | null}]
-    const skinTone = new THREE.Color('#b07a56'), rimFlag = [];
+    const skinTone = new THREE.Color('#e3b597'), rimFlag = [];
     for (const H of [this.R, this.L]) {
       if (!H.hand) continue;
       const wr = headOf(H.hand), el = headOf(H.fore), sh = headOf(H.upper), mid = headOf(H.fingers[1][0]);

@@ -181,18 +181,6 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         float edge = 1.0 - smoothstep(0.035 - tfw, 0.035 + tfw, td), cellC = smoothstep(0.15 - tfw, 0.15 + tfw, td);
         vec3 meshCol = uGlC * (0.9 + 0.4 * edge * aa) * (1.0 - 0.6 * cellC * aa);
         col = mix(col, meshCol, inP); h += inP * (aa * (edge * 0.4 - cellC * 0.7) - 0.3); rough = mix(rough, 0.5, inP);
-        // прорези-ямки: короткие бирюзовые щели по линиям пальцев (на тыле сходятся к запястью)
-        float sdS = 1e3;
-        for (int k = 0; k < 4; k++) {
-          float aK = k == 0 ? 0.25 : k == 1 ? 0.04 : k == 2 ? -0.14 : -0.33;
-          float aL = aK * (0.4 + 0.6 * clamp(b, 0.0, 1.0));
-          float row = fract((b - 0.3) / 0.16), db = (abs(row - 0.28) - 0.28) * 0.16;
-          sdS = min(sdS, max(abs(a - aL) - 0.013, db));
-        }
-        float slotOn = inP * step(0.3, b) * (1.0 - smoothstep(-0.05, -0.035, sdP));
-        float slot = (1.0 - smoothstep(-fw, fw, sdS)) * slotOn, slotRim = (1.0 - smoothstep(0.006 - fw, 0.006 + fw, abs(sdS))) * slotOn;
-        col = mix(col, uGlC * 0.35, slotRim); col = mix(col, uGlB * (0.75 + 0.25 * smoothstep(-0.012, 0.0, -abs(sdS + 0.006))), slot);
-        h += -0.9 * slot - 0.4 * slotRim; rough = mix(rough, 0.45, slot);
         // широкая бирюзовая полоса-кант по краю панели
         float pd = abs(sdP + 0.004), pipe = 1.0 - smoothstep(0.024 - fw, 0.024 + fw, pd);
         col = mix(col, uGlB * (0.8 + 0.3 * (1.0 - pd / 0.024)), pipe);
@@ -258,7 +246,7 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5) normal = ch_bump(-vViewPosition, normal, glH, faceDirection);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.15, 0.1) * uFlash;');
   };
-  m.customProgramCacheKey = () => 'soldier-v4';
+  m.customProgramCacheKey = () => 'soldier-v5';
   return m;
 }
 
