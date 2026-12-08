@@ -5,19 +5,53 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612080738';
-import { makeSoldierMaterial } from './charmat.js?v=202612080738';
-import { solveArm } from './avatar.js?v=202612080738';
+import { assets } from './assets.js?v=202612080818';
+import { makeSoldierMaterial } from './charmat.js?v=202612080818';
+import { solveArm } from './avatar.js?v=202612080818';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _v2 = V(), _v3 = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 const _x = V(1, 0, 0);
+// худее рукава и предплечья, чем у модели солдата (у камеры они казались «накачанными»): [плечо, предплечье]
+const ARM_SLIM = [0.72, 0.74];
+// поджимает вершины к оси костей плеча и предплечья (в позе привязки); у запястья — плавно к исходной толщине, кисть не трогаем
+function slimArms(mesh, k) {
+  const sk = mesh.skeleton, geo = mesh.geometry = mesh.geometry.clone();
+  const pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
+  const bind = mesh.bindMatrix, bindInv = mesh.bindMatrixInverse;
+  const idx = (n) => sk.bones.findIndex(b => b.name === THREE.PropertyBinding.sanitizeNodeName(n));
+  const segs = new Map();
+  for (const s of ['L', 'R']) {
+    const ids = ['DEF-upper_arm.', 'DEF-forearm.', 'DEF-hand.'].map(n => idx(n + s));
+    if (ids.some(i => i < 0)) continue;
+    const head = ids.map(i => V().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[i]).invert()));
+    for (let j = 0; j < 2; j++) {
+      const ax = V().subVectors(head[j + 1], head[j]), len = ax.length();
+      segs.set(ids[j], { h: head[j], ax: ax.divideScalar(len), len, k: k[j], fade: j === 1 });
+    }
+  }
+  const v = V(), d = V(), r = V();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(bind); d.set(0, 0, 0);
+    for (let c = 0; c < 4; c++) {
+      const S = segs.get(si.getComponent(i, c)), w = sw.getComponent(i, c);
+      if (!S || w <= 0) continue;
+      const t = r.subVectors(v, S.h).dot(S.ax);
+      r.addScaledVector(S.ax, -t);   // от оси к вершине
+      let f = 1 - S.k;
+      if (S.fade) f *= 1 - THREE.MathUtils.smoothstep(t / S.len, 0.7, 1.0);
+      d.addScaledVector(r, -f * w);
+    }
+    if (d.lengthSq() > 0) { v.add(d).applyMatrix4(bindInv); pos.setXYZ(i, v.x, v.y, v.z); }
+  }
+  pos.needsUpdate = true; geo.computeBoundingSphere();
+}
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _qw = new THREE.Quaternion();
 // направление пальцев относительно рукояти ножа: своя поза покоя (handF), в анимациях по ключам — обычная (вес handW)
 const handDir = (k) => { const d = V(0.55, -0.83, 0).normalize(); return k?.handF ? d.lerp(V(...k.handF).normalize(), k.handW ?? 1).normalize() : d; };
 const TWIST = 0.85;   // какая доля скрута кисти уходит в предплечье (запястье без скрута не «сужается»)
-const LEFT_GUARD = [[-0.23, -0.15, -0.48], [0.6, 0.35, -0.7], [0.1, -0.7, -0.7], 0.15, [0.7, 0.25, -0.65], 0.15, 0.25];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев
+const LEFT_GUARD = [[-0.23, -0.14, -0.48], [0.6, 0.35, -0.7], [0.1, -0.7, -0.7], 0.15, [0.7, 0.25, -0.65], 0.15, 0.25];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев
 
 // Ключи [[t, a, b, ...], ...] → значения в момент t (плавно между ключами)
 function keyed(rows, t, out) {
@@ -200,6 +234,7 @@ export class ViewArms {
       o.material = mat;
     });
     this.mat = mat;
+    this.model.traverse((o) => { if (o.isSkinnedMesh) slimArms(o, window.__armSlim ?? ARM_SLIM); });
     const bones = {};
     this.model.traverse((o) => { if (o.isBone) bones[o.name] = o; });
     const bn = (n) => bones[THREE.PropertyBinding.sanitizeNodeName(n)];
