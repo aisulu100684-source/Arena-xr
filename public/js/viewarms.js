@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612081719';
-import { makeSoldierMaterial, setGloveUniforms } from './charmat.js?v=202612081719';
-import { solveArm } from './avatar.js?v=202612081719';
+import { assets } from './assets.js?v=202612081745';
+import { makeSoldierMaterial, setGloveUniforms } from './charmat.js?v=202612081745';
+import { solveArm } from './avatar.js?v=202612081745';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -15,6 +15,32 @@ const _v = V(), _v2 = V(), _v3 = V(), _q = new THREE.Quaternion(), _q2 = new THR
 const _x = V(1, 0, 0);
 // худее рукава и предплечья, чем у модели солдата (у камеры они казались «накачанными»): [плечо, предплечье]
 const ARM_SLIM = [0.8, [0.78, 1.2]], ARM_FADE = [0.98, 1.12];   // толщина: плечо; предплечье [у локтя, у запястья] (>1 — толще); за запястьем — к исходной, ладонь не трогаем
+function gloveCoords(mesh, sides) {
+  const sk = mesh.skeleton, geo = mesh.geometry, pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
+  const n = pos.count, out = new Float32Array(n * 4), bind = mesh.bindMatrix;
+  const head = (b) => V().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[sk.bones.indexOf(b)]).invert());
+  const S = sides.filter(H => H.hand).map(H => {
+    const hi = sk.bones.indexOf(H.hand), inv = sk.boneInverses[hi];
+    const set = new Set([H.hand, ...H.fingers.flat(), ...H.thumb].filter(Boolean).map(b => sk.bones.indexOf(b)));
+    const loc = (b) => head(b).applyMatrix4(inv);
+    const L = loc(H.fingers[1][0]).length();
+    const ay = V(0, 1, 0), az = H.palmLocal.clone().normalize(), ax = V().crossVectors(ay, az).normalize();
+    if (loc(H.thumb[0]).dot(ax) < 0) ax.negate();
+    return { inv, set, L, ax, ay, az };
+  });
+  const v = V(), p = V();
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(bind);
+    for (const H of S) {
+      let w = 0; for (let c = 0; c < 4; c++) if (H.set.has(si.getComponent(i, c))) w += sw.getComponent(i, c);
+      if (w < 0.5) continue;
+      p.copy(v).applyMatrix4(H.inv);
+      out[i * 4] = p.dot(H.ax) / H.L; out[i * 4 + 1] = p.dot(H.ay) / H.L; out[i * 4 + 2] = p.dot(H.az) / H.L; out[i * 4 + 3] = 1;
+      break;
+    }
+  }
+  geo.setAttribute('aGlove', new THREE.BufferAttribute(out, 4));
+}
 // поджимает вершины к оси костей плеча и предплечья (в позе привязки); у запястья — плавно к исходной толщине, кисть не трогаем
 function slimArms(mesh, k) {
   const sk = mesh.skeleton, geo = mesh.geometry = mesh.geometry.clone();
@@ -268,6 +294,8 @@ export class ViewArms {
       // вынос плеча в системе камеры: левое — вперёд и к центру, правое — чуть вперёд
       H.shoulder = H === this.L ? V(0.07, 0.01, -0.17) : V(-0.01, 0.0, -0.06);
     }
+    // координаты на кисти для рисунка перчаток: поперёк (+ — сторона большого пальца), вдоль (0 — запястье, 1 — костяшки), сторона ладони (+) / тыла (−)
+    this.model.traverse((o) => { if (o.isSkinnedMesh) gloveCoords(o, [this.R, this.L]); });
     // гильза дробовика в левой руке
     const shell = new THREE.Group();
     const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.0104, 0.0104, 0.058, 14), new THREE.MeshStandardMaterial({ color: 0x8c1d18, roughness: 0.55 }));
