@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612080818';
-import { TouchControls } from './touch.js?v=202612080818';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612080818';
-import { World, MAPS } from './world.js?v=202612080818';
-import { Player } from './player.js?v=202612080818';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612080818';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612080818';
-import { skinTime } from './skins.js?v=202612080818';
-import { ViewAnim } from './viewarms.js?v=202612080818';
-import { Avatar, viewer } from './avatar.js?v=202612080818';
-import { Bot } from './bots.js?v=202612080818';
-import { FX, Audio } from './fx.js?v=202612080818';
-import { HUD } from './hud.js?v=202612080818';
-import { Net } from './net.js?v=202612080818';
-import { initUI, toast } from './ui.js?v=202612080818';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612081605';
+import { TouchControls } from './touch.js?v=202612081605';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612081605';
+import { World, MAPS } from './world.js?v=202612081605';
+import { Player } from './player.js?v=202612081605';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612081605';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612081605';
+import { skinTime } from './skins.js?v=202612081605';
+import { ViewAnim } from './viewarms.js?v=202612081605';
+import { Avatar, viewer } from './avatar.js?v=202612081605';
+import { Bot } from './bots.js?v=202612081605';
+import { FX, Audio } from './fx.js?v=202612081605';
+import { HUD } from './hud.js?v=202612081605';
+import { Net } from './net.js?v=202612081605';
+import { initUI, toast } from './ui.js?v=202612081605';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -197,6 +197,7 @@ function setLoadout(lo) {
   applyPistol(loadout); W.ammo.pistol = Math.min(W.ammo.pistol ?? WEAPONS.pistol.mag, WEAPONS.pistol.mag);
   try { localStorage.setItem('arenaxr.loadout', JSON.stringify(loadout)); } catch { }
   rebuildWeapons();
+  vanim?.setGloves(loadout.gloves);
   if (net.connected) net.send({ t: 'loadout', loadout });
 }
 
@@ -1203,6 +1204,7 @@ state.arsenalWeapon = 'ak';
     await loadCoreAssets();
     state.assetsReady = true; state.assetsError = '';
     vanim = new ViewAnim(scene, camera, audio);
+    vanim.setGloves(loadout.gloves);
     vanim.onEvent = (ev) => {
       // дробовик: патрон за патроном
       const id = curId();

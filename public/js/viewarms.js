@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612080818';
-import { makeSoldierMaterial } from './charmat.js?v=202612080818';
-import { solveArm } from './avatar.js?v=202612080818';
+import { assets } from './assets.js?v=202612081605';
+import { makeSoldierMaterial, setGloveUniforms } from './charmat.js?v=202612081605';
+import { solveArm } from './avatar.js?v=202612081605';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -51,7 +51,7 @@ const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _qw = new THR
 // направление пальцев относительно рукояти ножа: своя поза покоя (handF), в анимациях по ключам — обычная (вес handW)
 const handDir = (k) => { const d = V(0.55, -0.83, 0).normalize(); return k?.handF ? d.lerp(V(...k.handF).normalize(), k.handW ?? 1).normalize() : d; };
 const TWIST = 0.85;   // какая доля скрута кисти уходит в предплечье (запястье без скрута не «сужается»)
-const LEFT_GUARD = [[-0.23, -0.14, -0.48], [0.6, 0.35, -0.7], [0.1, -0.7, -0.7], 0.15, [0.7, 0.25, -0.65], 0.15, 0.25];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев
+const LEFT_GUARD = [[-0.23, -0.158, -0.5], [0.75, 0.12, -0.65], [0.1, -0.7, -0.7], 0.15, [0.7, 0.1, -0.65], 0.15, 0.25];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев
 
 // Ключи [[t, a, b, ...], ...] → значения в момент t (плавно между ключами)
 function keyed(rows, t, out) {
@@ -391,6 +391,8 @@ export class ViewArms {
     H.hand.updateMatrixWorld(true);
   }
 
+  setGloves(id) { setGloveUniforms(this.mat, id); }
+
   dispose() { this.group.removeFromParent(); this.shell.removeFromParent(); for (const d of this.drops) d.o.removeFromParent(); }
 }
 
@@ -452,6 +454,7 @@ export class ViewAnim {
   stop(name) { if (!name || this.name === name) { this.clip = null; this.name = ''; } }
   // руки крепятся к камере (ПК) или к «телу» под головой (VR: поворот только по рыску)
   mount(obj, vr) { if (!this.arms) return; obj.add(this.arms.group); this.arms.vr = !!vr; this.arms.group.position.set(0, vr ? -0.08 : 0, vr ? 0.06 : 0); }
+  setGloves(id) { this.arms?.setGloves(id); }
   get playing() { return this.clip ? this.name : ''; }
 
   // dt — шаг; возвращает смещение позы оружия (для main.js) — до расстановки рук
