@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612080147';
-import { makeSoldierMaterial } from './charmat.js?v=202612080147';
-import { solveArm } from './avatar.js?v=202612080147';
+import { assets } from './assets.js?v=202612080738';
+import { makeSoldierMaterial } from './charmat.js?v=202612080738';
+import { solveArm } from './avatar.js?v=202612080738';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -489,8 +489,13 @@ export class ViewAnim {
           ...(window.__rt || (wm.k?.thumbDir && (wm.k.handW ?? 1) > 0.5) ? { td: V(...(window.__rt?.[0] || wm.k.thumbDir)).normalize().applyQuaternion(q), thumb: window.__rt?.[1] ?? wm.k.thumbCurl ?? 0.5 } : {}) }, poleR);
       }
       // левая рука для вида, как в CS2: лежит внизу слева тыльной стороной вверх, пальцы вместе вперёд-вправо, чуть покачивается
+      // при ударе и осмотре (и в начале доставания) она быстро уходит вниз за экран, потом плавно возвращается снизу
+      const kk = wm.k, hide = kk && (kk.attack >= 0 || kk.inspect >= 0 || kk.draw < 0.72);
+      const LD = this.lhDrop = Math.min(1, Math.max(0, (this.lhDrop ?? 1) + (hide ? dt / 0.09 : -dt / 0.2)));
+      const e = LD * LD * (3 - 2 * LD);
       const lh = window.__lh || LEFT_GUARD, bob = Math.sin(performance.now() / 1000 * 1.6) * 0.003;
-      const lT = offT || this.camTarget([lh[0][0], lh[0][1] + bob, lh[0][2]], lh[1], lh[2], lh[3]);
+      const bx = wm.bobX || 0, by = wm.bobY || 0;
+      const lT = offT || this.camTarget([lh[0][0] + bx - 0.05 * e, lh[0][1] + bob + by - 0.3 * e, lh[0][2] + 0.06 * e], lh[1], lh[2], lh[3]);
       if (!offT && lh[4]) { lT.td = V(...lh[4]).normalize().applyQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())); lT.thumb = lh[5] ?? 0.6; lT.spread = lh[6] || 0; }
       this.applyTarget(A.L, lT, poleL);
       A.shell.visible = false;
