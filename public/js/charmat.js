@@ -81,7 +81,7 @@ export function makeSoldierMaterial(src, opts = {}) {
     uPal: { value: pal }, uTint: { value: TINT_MASK }, uHideParts: { value: HIDE_VARIANTS[(seed >>> 7) % 3] },
     uSkinTone: { value: new THREE.Vector3(...face) }, uHair: { value: new THREE.Vector3(...HAIR[(seed >>> 11) % HAIR.length]) },
     uVariant: { value: (seed % 997) / 997 }, uFlash: { value: 0 },
-    uGlove: { value: new THREE.Vector4() }, uGlA: { value: new THREE.Vector3() }, uGlB: { value: new THREE.Vector3() }, uGlC: { value: new THREE.Vector3() }, uGlD: { value: new THREE.Vector3() },
+    uArms: { value: 0 }, uGlove: { value: new THREE.Vector4() }, uGlA: { value: new THREE.Vector3() }, uGlB: { value: new THREE.Vector3() }, uGlC: { value: new THREE.Vector3() }, uGlD: { value: new THREE.Vector3() },
   };
   const m = src.clone();
   m.userData.charUniforms = u;
@@ -90,7 +90,7 @@ export function makeSoldierMaterial(src, opts = {}) {
     patchVertex(sh, u);
     sh.fragmentShader = /* glsl */`
 uniform vec3 uPal[16]; uniform int uTint; uniform vec3 uSkinTone, uHair; uniform float uVariant, uFlash;
-uniform vec4 uGlove; uniform vec3 uGlA, uGlB, uGlC, uGlD;
+uniform float uArms; uniform vec4 uGlove; uniform vec3 uGlA, uGlB, uGlC, uGlD;
 varying vec4 vGlove;
 varying float vRole;
 float ch_hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -124,6 +124,7 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
     diffuseColor.rgb = mix(diffuseColor.rgb, uHair * strand, hair);
   }
   float glOn = 0.0, glPad = 0.0, glH = 0.0, glRough = -1.0;
+  if (uArms > 0.5 && (role == 7 || role == 9 || role == 12)) discard;   // руки от первого лица: без квадратных часов-«панельки» на запястье
   if (role == 2 && uGlove.x > 0.5) {
     // свои перчатки: рисунок строится по координатам на кисти (vGlove: поперёк, вдоль, ладонь/тыл) — панели, канты, строчка, ткань и рельеф
     glOn = 1.0;
