@@ -34,15 +34,19 @@ export const GLOVES = [
   { id: 'sahara', name: 'Спортивные · Сахара', style: 10, a: '#b48f58', b: '#4c311a', c: '#8f7d5e', d: '#7a6041', css: 'linear-gradient(135deg,#b48f58 0 45%,#4c311a 45% 52%,#8f7d5e 52%)' },
   { id: 'toxic', name: 'Спортивные · Токсик', style: 10, a: '#2d3035', b: '#9ee22e', c: '#5d6269', d: '#202327', css: 'linear-gradient(135deg,#2d3035 0 45%,#9ee22e 45% 52%,#5d6269 52%)' },
   { id: 'cognac', name: 'Водительские · Коньяк', style: 11, a: '#7d4a25', b: '#3b2415', c: '#000000', d: '#000000', css: 'radial-gradient(circle,#3b2415 18%,transparent 20%) 0 0/7px 7px,#7d4a25' },
+  { id: 'moto', name: 'Мото (3D)', style: 0, model: 'moto', css: 'radial-gradient(circle at 50% 40%,#555 0 22%,#111 24%)' },
+  { id: 'tactical', name: 'Тактические (3D)', style: 0, model: 'tactical', css: 'radial-gradient(circle at 50% 35%,#3a3a3a 0 25%,#151515 27%)' },
   { id: 'noir', name: 'Водительские · Нуар', style: 11, a: '#1d1d20', b: '#6e1016', c: '#000000', d: '#000000', css: 'radial-gradient(circle,#6e1016 18%,transparent 20%) 0 0/7px 7px,#1d1d20' },
 ];
 export const GLOVE_IDS = GLOVES.map(g => g.id);
+// у голых рук перчатка обрезается здесь (доля длины кисти от запястья, «−» — к локтю)
+export const GLOVE_CUT = -0.08;
 const linHex = (h) => { const k = new THREE.Color(h); return new THREE.Vector3(k.r, k.g, k.b); };   // THREE.Color из hex уже переводит sRGB в линейный
 /** Ставит перчатки в униформы материала (руки от первого лица). */
 export function setGloveUniforms(mat, id) {
   const u = mat?.userData?.charUniforms; if (!u) return;
   const g = GLOVES.find(x => x.id === id) || GLOVES[0];
-  u.uGlove.value.set(g.style, g.metal || 0, g.rough || 0, 0);
+  u.uGlove.value.set(g.style, g.metal || 0, g.rough || 0, g.model ? 1 : g.style === 10 ? 2 : 0);   // w = 1: своя кисть скрыта, надета 3D-перчатка
   if (g.style) { u.uGlA.value.copy(linHex(g.a)); u.uGlB.value.copy(linHex(g.b)); u.uGlC.value.copy(linHex(g.c)); u.uGlD.value.copy(linHex(g.d)); }
 }
 
@@ -56,10 +60,12 @@ uniform int uHideParts;
 varying float vRole;
 attribute vec4 aGlove;
 varying vec4 vGlove;
+attribute vec2 aGlove2;
+varying vec2 vGlove2;
 `;
 const VERT_HIDE = /* glsl */`
 vRole = floor(clamp(uv1.x * 16.0, 0.0, 15.0));
-vGlove = aGlove;
+vGlove = aGlove; vGlove2 = aGlove2;
 { int grp = int(clamp(uv1.y * 16.0, 0.0, 15.0)); if (((uHideParts >> grp) & 1) != 0) transformed = vec3(0.0); }
 `;
 
@@ -92,9 +98,11 @@ export function makeSoldierMaterial(src, opts = {}) {
 uniform vec3 uPal[16]; uniform int uTint; uniform vec3 uSkinTone, uHair; uniform float uVariant, uFlash;
 uniform float uArms; uniform vec4 uGlove; uniform vec3 uGlA, uGlB, uGlC, uGlD;
 varying vec4 vGlove;
+varying vec2 vGlove2;
 varying float vRole;
 float ch_hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 // рельеф по высоте h (в метрах) без текстуры: как bumpMap three.js, но производные берутся от процедурной высоты
+#define CH_CUT ${GLOVE_CUT.toFixed(3)}
 vec3 ch_bump(vec3 surf_pos, vec3 surf_norm, float h, float faceDir) {
   vec3 sx = dFdx(surf_pos), sy = dFdy(surf_pos), R1 = cross(sy, surf_norm), R2 = cross(surf_norm, sx);
   float det = dot(sx, R1) * faceDir;
@@ -125,6 +133,13 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   }
   float glOn = 0.0, glPad = 0.0, glH = 0.0, glRough = -1.0;
   if (uArms > 0.5 && (role == 7 || role == 9 || role == 12)) discard;   // руки от первого лица: без квадратных часов-«панельки» на запястье
+  if (uGlove.w > 0.5 && uGlove.w < 1.5 && vGlove.w > 0.5) discard;
+  if (uGlove.w > 1.5 && (vGlove.y < CH_CUT || role != 2)) discard;
+  if (uArms > 0.5 && role == 2 && uGlove.x < 0.5) {
+    // стандартные перчатки рук — гладкая резина: текстура размыта (без вязки), остаются только крупные накладки и панели
+    glOn = 1.0; glRough = 0.36;
+    diffuseColor.rgb = uPal[2] * textureLod(map, vMapUv, 4.5).rgb * 2.0 * (0.94 + 0.12 * ch_noise(vMapUv * 6.0));
+  }
   if (role == 2 && uGlove.x > 0.5) {
     // свои перчатки: рисунок строится по координатам на кисти (vGlove: поперёк, вдоль, ладонь/тыл) — панели, канты, строчка, ткань и рельеф
     glOn = 1.0;
@@ -148,57 +163,72 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
                      : vec3(uv.x, uv.y, 0.15) + step(0.93, max(fract(uv.x * 20.0), fract(uv.y * 20.0)));
       cuff = 0.0;
     } else if (gs == 10) {
-      // спортивные: тыл — сетчатая панель с треугольной перфорацией в выпуклом канте, двойная строчка, вставка у запястья, сгибы на пальцах; ладонь — кожа с накладкой
+      // спортивные как на фото: тыл — сетчатая панель (со стороны мизинца, по костяшкам и основаниям пальцев) с бирюзовыми прорезями, кантом и полосой;
+      // со стороны большого пальца — розовая полоса с трапецией; большой палец тёмный с розовым кончиком; ладонь тёмно-розовая, у большого пальца — чёрная вставка;
+      // на запястье — валик канта и розовая лямка с перфорацией и значком
+      cuff = 0.0;
+      float aaA = 1.0 - smoothstep(0.2, 0.5, fwidth(hp.x * 15.0));
+      float embA = smoothstep(0.025, 0.1, ch_tri(hp * 15.0)) * aaA;
+      float thumbW = smoothstep(0.3, 0.6, vGlove2.x), tipW = smoothstep(0.35, 0.7, vGlove2.y);
+      float grainD = ch_noise(hp * 160.0) * 0.6 + ch_noise(hp * 330.0) * 0.4, aaG = 1.0 - smoothstep(0.25, 0.6, fwidth(hp.x * 160.0));
+      vec3 dark = vec3(0.03, 0.03, 0.034) * (0.8 + 0.4 * grainD * aaG);
+      col = uGlA * (0.84 + 0.16 * embA); h += embA * 0.55; rough = 0.34;
+      float e1 = ((0.02 - 0.55 * (b - 0.1)) + a) / 1.14;   // диагональ: у запястья панель со стороны мизинца, к костяшкам — на всю ширину
       if (!palm) {
-        float a = -vGlove.x;   // панель — со стороны мизинца, трапеция — со стороны большого пальца
-        // основа: тиснёные треугольники (плато с канавками по краям), полуглянец
-        float aaA = 1.0 - smoothstep(0.2, 0.5, fwidth(hp.x * 15.0));
-        float embA = smoothstep(0.025, 0.1, ch_tri(hp * 15.0)) * aaA;
-        col *= 0.84 + 0.16 * embA; h += embA * 0.55; rough = 0.48;
-        // сетчатая панель: у запястья — со стороны большого пальца, к костяшкам расширяется на всю ширину
-        float e1 = ((0.06 - 0.5 * (b - 0.14)) - a) / 1.12;
-        float sdP = max(max(e1, a - 0.47), max(b - 1.07, 0.12 - b));
-        float inP = (1.0 - smoothstep(-fw, fw, sdP)) * onHand;
+        float sdP = max(max(e1, -a - 0.5), max(b - 1.32, CH_CUT + 0.08 - b));
+        float inP = 1.0 - smoothstep(-fw, fw, sdP);
         float td = ch_tri(hp * 32.0), tfw = fwidth(td) + 1e-4, aa = 1.0 - smoothstep(0.25, 0.6, fwidth(hp.x * 32.0));
         float edge = 1.0 - smoothstep(0.035 - tfw, 0.035 + tfw, td), cellC = smoothstep(0.15 - tfw, 0.15 + tfw, td);
-        vec3 meshCol = uGlC * (0.9 + 0.35 * edge * aa) * (1.0 - 0.55 * cellC * aa);
-        col = mix(col, meshCol, inP);
-        h += inP * (aa * (edge * 0.35 - cellC * 0.6) - 0.3);
-        rough = mix(rough, 0.55, inP);
-        // накладные полоски в панели
-        float rib = 0.0;
-        for (int r = 0; r < 3; r++) {
-          float a0 = 0.13 + 0.1 * float(r), b0 = 0.42 + 0.12 * float(r);
-          float sr = max(abs(a - a0 + 0.12 * (b - 0.6)) - 0.011, abs(b - 0.72) - (0.95 - b0) * 0.5);
-          rib = max(rib, 1.0 - smoothstep(-fw, fw, sr));
+        vec3 meshCol = uGlC * (0.9 + 0.4 * edge * aa) * (1.0 - 0.6 * cellC * aa);
+        col = mix(col, meshCol, inP); h += inP * (aa * (edge * 0.4 - cellC * 0.7) - 0.3); rough = mix(rough, 0.5, inP);
+        // прорези-ямки: короткие бирюзовые щели по линиям пальцев (на тыле сходятся к запястью)
+        float sdS = 1e3;
+        for (int k = 0; k < 4; k++) {
+          float aK = k == 0 ? 0.25 : k == 1 ? 0.04 : k == 2 ? -0.14 : -0.33;
+          float aL = aK * (0.4 + 0.6 * clamp(b, 0.0, 1.0));
+          float row = fract((b - 0.3) / 0.16), db = (abs(row - 0.28) - 0.28) * 0.16;
+          sdS = min(sdS, max(abs(a - aL) - 0.013, db));
         }
-        rib *= inP * (1.0 - smoothstep(-0.04, -0.03, sdP));
-        col = mix(col, uGlB * 0.95, rib); h += rib * 0.9; rough = mix(rough, 0.4, rib);
-        // выпуклый кант по краю панели и двойная строчка
-        float pd = abs(sdP), pipe = (1.0 - smoothstep(0.017 - fw, 0.017 + fw, pd)) * onHand;
-        col = mix(col, uGlB * (0.82 + 0.3 * (1.0 - pd / 0.017)), pipe);
-        h += pipe * sqrt(max(0.0, 1.0 - (pd / 0.017) * (pd / 0.017))) * 1.4;
-        rough = mix(rough, 0.38, pipe);
-        float st = (1.0 - smoothstep(0.0022, 0.0022 + fw, abs(sdP + 0.03))) + (1.0 - smoothstep(0.0022, 0.0022 + fw, abs(sdP - 0.03)));
-        st *= stitchDash * onHand * aa;
-        col = mix(col, vec3(0.85), st * 0.5); h += st * 0.35;
-        // трапеция со стороны мизинца
-        float sdT = max(max(-0.31 - a, e1 + 0.075), max(b - 0.66, 0.24 - b));
-        float trIn = (1.0 - smoothstep(-fw, fw, sdT)) * onHand, tr = (1.0 - smoothstep(0.011 - fw, 0.011 + fw, abs(sdT))) * onHand;
-        col = mix(col, uGlA * 0.72, trIn * (1.0 - tr)); h -= trIn * 0.25;
-        col = mix(col, uGlB, tr); h += tr * 0.8; rough = mix(rough, 0.4, tr);
-        // сгибы на пальцах
-        float fg = (1.0 - smoothstep(0.004, 0.004 + fw * 1.5, abs(b - 1.33))) + (1.0 - smoothstep(0.004, 0.004 + fw * 1.5, abs(b - 1.63)));
-        fg *= fingers * onHand;
-        col *= 1.0 - 0.35 * fg; h -= fg * 0.7;
+        float slotOn = inP * step(0.3, b) * (1.0 - smoothstep(-0.05, -0.035, sdP));
+        float slot = (1.0 - smoothstep(-fw, fw, sdS)) * slotOn, slotRim = (1.0 - smoothstep(0.006 - fw, 0.006 + fw, abs(sdS))) * slotOn;
+        col = mix(col, uGlC * 0.35, slotRim); col = mix(col, uGlB * (0.75 + 0.25 * smoothstep(-0.012, 0.0, -abs(sdS + 0.006))), slot);
+        h += -0.9 * slot - 0.4 * slotRim; rough = mix(rough, 0.45, slot);
+        // широкая бирюзовая полоса-кант по краю панели
+        float pd = abs(sdP + 0.004), pipe = 1.0 - smoothstep(0.024 - fw, 0.024 + fw, pd);
+        col = mix(col, uGlB * (0.8 + 0.3 * (1.0 - pd / 0.024)), pipe);
+        h += pipe * sqrt(max(0.0, 1.0 - (pd / 0.024) * (pd / 0.024))) * 1.6; rough = mix(rough, 0.35, pipe);
+        float st = (1.0 - smoothstep(0.002, 0.002 + fw, abs(sdP + 0.036))) * stitchDash * aa;
+        col = mix(col, vec3(0.85), st * 0.4); h += st * 0.3;
+        // трапеция на розовой полосе (контур и вставка внутри)
+        float aLo = 0.55 * (b - 0.1) - 0.02 + 0.06;
+        float sdT = max(max(aLo - a, a - 0.39), max(b - 0.62, 0.2 - b));
+        float sdT2 = max(max(aLo + 0.045 - a, a - 0.345), max(b - 0.55, 0.28 - b));
+        float trO = 1.0 - smoothstep(0.012 - fw, 0.012 + fw, abs(sdT)), trI = 1.0 - smoothstep(-fw, fw, sdT2), trIn = 1.0 - smoothstep(-fw, fw, sdT);
+        col = mix(col, uGlA * 0.8, trIn); col = mix(col, uGlB, max(trO, trI)); h += trO * 0.9 + trI * 0.5 - trIn * 0.2; rough = mix(rough, 0.38, max(trO, trI));
+        // сгибы фаланг
+        float fg = (1.0 - smoothstep(0.004, 0.004 + fw * 1.5, abs(b - 1.45))) + (1.0 - smoothstep(0.004, 0.004 + fw * 1.5, abs(b - 1.72)));
+        fg *= fingers; col *= 1.0 - 0.4 * fg; h -= fg * 0.8;
       } else {
         float grain = ch_noise(hp * 140.0) * 0.6 + ch_noise(hp * 310.0) * 0.4, aa = 1.0 - smoothstep(0.25, 0.6, fwidth(hp.x * 140.0));
-        col = mix(uGlD, uGlA, fingers) * (0.9 + 0.2 * grain * aa);
-        h += (grain - 0.5) * 0.3 * aa; rough = 0.6;
-        float sdM = max(abs(a + 0.02) - 0.3, max(b - 0.9, 0.12 - b));
-        float st = (1.0 - smoothstep(0.0022, 0.0022 + fw, abs(sdM + 0.012))) * stitchDash * onHand;
-        float seam = (1.0 - smoothstep(0.003, 0.003 + fw, abs(sdM))) * onHand;
-        col = mix(col, uGlB, st * 0.7); col *= 1.0 - 0.3 * seam; h += st * 0.3 - seam * 0.6;
+        col = mix(uGlD, uGlA * 0.9, fingers) * (0.9 + 0.2 * grain * aa); h += (grain - 0.5) * 0.3 * aa; rough = 0.6;
+        float web = smoothstep(0.1 - fw, 0.14 + fw, a) * smoothstep(0.12, 0.18, b) * (1.0 - smoothstep(0.92, 0.98, b));
+        col = mix(col, dark, web); h -= web * 0.2; rough = mix(rough, 0.75, web);
+      }
+      // большой палец — тёмный, кончик розовый
+      col = mix(col, dark, thumbW * (1.0 - tipW)); rough = mix(rough, 0.75, thumbW * (1.0 - tipW));
+      // валик на конце перчатки
+      float ub = (b - CH_CUT) / 0.075, band = step(0.0, ub) * (1.0 - smoothstep(0.95, 1.0, ub));
+      col = mix(col, uGlB * (0.75 + 0.35 * sin(clamp(ub, 0.0, 1.0) * 3.14159)), band); h += band * sin(clamp(ub, 0.0, 1.0) * 3.14159) * 2.0; rough = mix(rough, 0.4, band);
+      // лямка со стороны мизинца: перфорация и значок
+      float phi = atan(vGlove.z, -a), tx = (phi - 0.35) / 0.42, ty = (b - CH_CUT - 0.02) / 0.26;
+      float tab = (1.0 - smoothstep(0.92, 1.0, abs(tx))) * step(0.0, ty) * (1.0 - smoothstep(0.96, 1.0, ty));
+      if (tab > 0.0) {
+        vec2 dc = vec2(tx * 7.0, ty * 9.0), dg = fract(dc) - 0.5;
+        float dots = (1.0 - smoothstep(0.22, 0.3, length(dg))) * step(abs(tx), 0.72) * step(0.42, ty) * step(ty, 0.93);
+        float logo = (1.0 - smoothstep(0.03, 0.05, abs((ty - 0.12) - 0.32 * abs(tx)))) * step(abs(tx), 0.45) * step(0.06, ty) * step(ty, 0.32);
+        vec3 tc = uGlA * 0.95 * (1.0 - 0.75 * dots);
+        tc = mix(tc, vec3(0.92), logo);
+        col = mix(col, tc, tab); h += tab * (0.7 - dots * 0.6); rough = mix(rough, 0.55, tab);
       }
     } else if (gs == 11) {
       // водительские: гладкая кожа, перфорация на пальцах, ремешок на запястье со строчкой, шов по костяшкам
@@ -218,7 +248,7 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         col = mix(col, vec3(0.75, 0.7, 0.62), (st + knSt) * 0.6); col *= 1.0 - 0.35 * kn; h += (st + knSt) * 0.3 - kn * 0.8;
       }
     }
-    if (gs < 98 && onHand < 0.5) col = uGlA;
+    if (gs < 98 && gs != 10 && onHand < 0.5) col = uGlA;
     col = mix(col, uGlB * det, cuff); h += cuff * (det - 1.0) * 1.2;
     diffuseColor.rgb = col;
     glH = h * 0.0006; glRough = mix(rough, 0.8, cuff);
@@ -228,7 +258,7 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5) normal = ch_bump(-vViewPosition, normal, glH, faceDirection);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.15, 0.1) * uFlash;');
   };
-  m.customProgramCacheKey = () => 'soldier-v3';
+  m.customProgramCacheKey = () => 'soldier-v4';
   return m;
 }
 

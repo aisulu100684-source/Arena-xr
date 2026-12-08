@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612081836';
-import { makeSoldierMaterial, setGloveUniforms } from './charmat.js?v=202612081836';
-import { solveArm } from './avatar.js?v=202612081836';
+import { assets, loadGLTF } from './assets.js?v=202612081842';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612081842';
+import { solveArm } from './avatar.js?v=202612081842';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -17,30 +17,48 @@ const _x = V(1, 0, 0);
 const ARM_SLIM = [0.8, [0.78, 1.2]], ARM_FADE = [0.98, 1.12];   // толщина: плечо; предплечье [у локтя, у запястья] (>1 — толще); за запястьем — к исходной, ладонь не трогаем
 function gloveCoords(mesh, sides) {
   const sk = mesh.skeleton, geo = mesh.geometry, pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
-  const n = pos.count, out = new Float32Array(n * 4), bind = mesh.bindMatrix;
+  const n = pos.count, out = new Float32Array(n * 4), out2 = new Float32Array(n * 2), bind = mesh.bindMatrix;
   const head = (b) => V().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[sk.bones.indexOf(b)]).invert());
   const S = sides.filter(H => H.hand).map(H => {
     const hi = sk.bones.indexOf(H.hand), inv = sk.boneInverses[hi];
     const set = new Set([H.hand, ...H.fingers.flat(), ...H.thumb].filter(Boolean).map(b => sk.bones.indexOf(b)));
+    const th = H.thumb.map(b => sk.bones.indexOf(b));
     const loc = (b) => head(b).applyMatrix4(inv);
     const L = loc(H.fingers[1][0]).length();
     const ay = V(0, 1, 0), az = H.palmLocal.clone().normalize(), ax = V().crossVectors(ay, az).normalize();
     if (loc(H.thumb[0]).dot(ax) < 0) ax.negate();
-    return { inv, set, L, ax, ay, az };
+    return { inv, set, th, L, ax, ay, az, wrist: head(H.hand) };
   });
   const v = V(), p = V();
   for (let i = 0; i < n; i++) {
     v.fromBufferAttribute(pos, i).applyMatrix4(bind);
+    let best = null, bd = 1e9;
     for (const H of S) {
       let w = 0; for (let c = 0; c < 4; c++) if (H.set.has(si.getComponent(i, c))) w += sw.getComponent(i, c);
-      if (w < 0.5) continue;
-      p.copy(v).applyMatrix4(H.inv);
-      out[i * 4] = p.dot(H.ax) / H.L; out[i * 4 + 1] = p.dot(H.ay) / H.L; out[i * 4 + 2] = p.dot(H.az) / H.L; out[i * 4 + 3] = 1;
-      break;
+      const d = v.distanceTo(H.wrist);
+      if (w >= 0.5) { best = H; bd = -1; out[i * 4 + 3] = 1; break; }
+      if (d < bd) { bd = d; best = H; }
     }
+    // координаты считаем для всех вершин рук (по ближней кисти): по «вдоль» (y) обрезаем рукав у голых рук
+    p.copy(v).applyMatrix4(best.inv);
+    out[i * 4] = p.dot(best.ax) / best.L; out[i * 4 + 1] = p.dot(best.ay) / best.L; out[i * 4 + 2] = p.dot(best.az) / best.L;
+    // вес большого пальца и его последней фаланги
+    for (let c = 0; c < 4; c++) { const j = si.getComponent(i, c), w = sw.getComponent(i, c); if (best.th.includes(j)) { out2[i * 2] += w; if (j === best.th[2]) out2[i * 2 + 1] += w; } }
   }
   geo.setAttribute('aGlove', new THREE.BufferAttribute(out, 4));
+  geo.setAttribute('aGlove2', new THREE.BufferAttribute(out2, 2));
 }
+// сетка из колец точек (кольца — вдоль, точки — по кругу): позиции и индексы; closed — замкнуть по кругу
+function gridGeo(rings, closed = true) {
+  const R = rings.length, A = rings[0].length, pos = new Float32Array(R * A * 3), idx = [];
+  rings.forEach((r, i) => r.forEach((p, j) => p.toArray(pos, (i * A + j) * 3)));
+  for (let i = 0; i < R - 1; i++) for (let j = 0; j < (closed ? A : A - 1); j++) {
+    const a = i * A + j, b = i * A + (j + 1) % A, c = (i + 1) * A + j, d = (i + 1) * A + (j + 1) % A;
+    idx.push(a, c, b, b, c, d);
+  }
+  return { pos, idx };
+}
+function fromGeo(g) { const ng = g.index ? g : g; return { pos: Float32Array.from(ng.attributes.position.array), idx: ng.index ? Array.from(ng.index.array) : [...Array(ng.attributes.position.count).keys()] }; }
 // поджимает вершины к оси костей плеча и предплечья (в позе привязки); у запястья — плавно к исходной толщине, кисть не трогаем
 function slimArms(mesh, k) {
   const sk = mesh.skeleton, geo = mesh.geometry = mesh.geometry.clone();
@@ -262,7 +280,7 @@ export class ViewArms {
       o.material = mat;
     });
     this.mat = mat;
-    this.model.traverse((o) => { if (o.isSkinnedMesh) slimArms(o, window.__armSlim ?? ARM_SLIM); });
+    this.model.traverse((o) => { if (o.isSkinnedMesh) { slimArms(o, window.__armSlim ?? ARM_SLIM); this.armMesh = o; } });
     const bones = {};
     this.model.traverse((o) => { if (o.isBone) bones[o.name] = o; });
     const bn = (n) => bones[THREE.PropertyBinding.sanitizeNodeName(n)];
@@ -422,7 +440,168 @@ export class ViewArms {
     H.hand.updateMatrixWorld(true);
   }
 
-  setGloves(id) { setGloveUniforms(this.mat, id); }
+  // голые предплечья (для спортивных перчаток): трубка по костям от обреза перчатки к плечу, на обрезе — валик канта,
+  // на правом запястье — часы, на левом — два браслета. Всё — сетки с весами ближайших вершин рук (двигаются вместе с ними)
+  buildBare() {
+    const arm = this.armMesh, sk = arm.skeleton, geo = arm.geometry;
+    const P = geo.attributes.position, AG = geo.attributes.aGlove, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight;
+    const bind = arm.bindMatrix, binv = bind.clone().invert();
+    const boneM = (b) => new THREE.Matrix4().copy(sk.boneInverses[sk.bones.indexOf(b)]).invert();
+    const headOf = (b) => V().setFromMatrixPosition(boneM(b));
+    const n = P.count, S = new Float32Array(n * 3), v = V();
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(bind); S[i * 3] = v.x; S[i * 3 + 1] = v.y; S[i * 3 + 2] = v.z; }
+    const out = { skin: [], gold: [], face: [], white: [] };   // [{pos, idx, col?, w: [si, sw] | null}]
+    const skinTone = new THREE.Color('#b07a56'), rimFlag = [];
+    for (const H of [this.R, this.L]) {
+      if (!H.hand) continue;
+      const wr = headOf(H.hand), el = headOf(H.fore), sh = headOf(H.upper), mid = headOf(H.fingers[1][0]);
+      const L = mid.distanceTo(wr), ax = mid.clone().sub(wr).normalize();
+      const back = H.palmLocal.clone().transformDirection(boneM(H.hand)).negate();
+      const e2 = back.addScaledVector(ax, -back.dot(ax)).normalize(), e3 = V().crossVectors(ax, e2).normalize();
+      // срез перчатки на обрезе: по углу — внешний радиус
+      const NB = 48, prof = new Array(NB).fill(0), cut = wr.clone().addScaledVector(ax, GLOVE_CUT * L);
+      const side = [];
+      for (let i = 0; i < n; i++) { const dx = S[i * 3] - wr.x, dy = S[i * 3 + 1] - wr.y, dz = S[i * 3 + 2] - wr.z; if (dx * dx + dy * dy + dz * dz < 0.09 && Math.sign(S[i * 3]) === Math.sign(wr.x)) side.push(i); }
+      const C0 = V(); let cn = 0;
+      for (const i of side) { if (Math.abs(AG.getY(i) - GLOVE_CUT) < 0.02) { C0.add(v.set(S[i * 3], S[i * 3 + 1], S[i * 3 + 2])); cn++; } }
+      C0.divideScalar(Math.max(1, cn)); C0.addScaledVector(ax, -C0.clone().sub(cut).dot(ax));
+      for (const i of side) {
+        if (Math.abs(AG.getY(i) - GLOVE_CUT) > 0.025) continue;
+        const d = v.set(S[i * 3], S[i * 3 + 1], S[i * 3 + 2]).sub(C0); d.addScaledVector(ax, -d.dot(ax));
+        const th = Math.atan2(d.dot(e3), d.dot(e2)), k = ((Math.round(th / (2 * Math.PI) * NB) % NB) + NB) % NB;
+        prof[k] = Math.max(prof[k], d.length());
+      }
+      for (let it = 0; it < NB; it++) for (let k = 0; k < NB; k++) if (!prof[k]) prof[k] = prof[(k + 1) % NB] || prof[(k + NB - 1) % NB];
+      const sm = prof.map((r, k) => (prof[(k + NB - 1) % NB] + 2 * r + prof[(k + 1) % NB]) / 4);
+      const profAt = (th) => { const f = ((th / (2 * Math.PI)) * NB % NB + NB) % NB, k0 = Math.floor(f), t = f - k0; return sm[k0] * (1 - t) + sm[(k0 + 1) % NB] * t; };
+      const wristR = sm.reduce((a, b) => a + b, 0) / NB;
+      // кольцо трубки: центр, радиус от угла
+      const NA = 40, ring = (c, r) => { const pts = []; for (let j = 0; j < NA; j++) { const th = j / NA * Math.PI * 2; pts.push(c.clone().addScaledVector(e2, Math.cos(th) * r(th)).addScaledVector(e3, Math.sin(th) * r(th))); } return pts; };
+      const ell = (rf) => (th) => { const ry = rf * 0.9, rx = rf * 1.1; return 1 / Math.sqrt((Math.cos(th) / ry) ** 2 + (Math.sin(th) / rx) ** 2); };
+      const rings = [], flags = [];
+      // предплечье: от обреза к локтю, центр — от центра среза к локтю
+      const s0 = cut.clone(), fl = el.distanceTo(s0);
+      for (let k = 0; k <= 26; k++) {
+        const u = k / 26, c = C0.clone().lerp(el, u);
+        const rf = wristR * (0.93 + 0.5 * THREE.MathUtils.smoothstep(u, 0.0, 0.7) - 0.08 * THREE.MathUtils.smoothstep(u, 0.85, 1.0));
+        const wP = 1 - THREE.MathUtils.smoothstep(u, 0.0, 0.2), E = ell(rf);
+        rings.push(ring(c, (th) => profAt(th) * 0.97 * wP + E(th) * (1 - wP))); flags.push(0);
+      }
+      // плечо: от локтя к плечевому суставу (не до конца — дальше камера)
+      for (let k = 1; k <= 8; k++) { const u = k / 8, c = el.clone().lerp(sh, u * 0.8); rings.push(ring(c, ell(wristR * 1.38 + wristR * 0.12 * u))); flags.push(0); }
+      out.skin.push({ ...gridGeo(rings, true), rim: flags, side: H });
+      // валик канта: тор вдоль края перчатки
+      const rr = Math.max(0.004, wristR * 0.16), tor = [];
+      for (let j = 0; j <= NA; j++) {
+        const th = j / NA * Math.PI * 2, dir = e2.clone().multiplyScalar(Math.cos(th)).addScaledVector(e3, Math.sin(th));
+        const c = C0.clone().addScaledVector(dir, profAt(th) + rr * 0.35).addScaledVector(ax, rr * 0.4), pts = [];
+        for (let q = 0; q < 12; q++) { const ph = q / 12 * Math.PI * 2; pts.push(c.clone().addScaledVector(dir, Math.cos(ph) * rr).addScaledVector(ax, Math.sin(ph) * rr * 1.1)); }
+        tor.push(pts);
+      }
+      out.skin.push({ ...gridGeo(tor, true, true), rimAll: true, side: H });
+      // браслеты (левая) / часы (правая) — у запястья, чуть выше канта
+      const at = (u) => C0.clone().lerp(el, u), rfAt = (u) => wristR * (0.93 + 0.5 * THREE.MathUtils.smoothstep(u, 0.0, 0.7));
+      const bandSweep = (u, extra, tubeR, flat) => {
+        const c = at(u), E = ell(rfAt(u)), wP = 1 - THREE.MathUtils.smoothstep(u, 0.0, 0.2), R = (th) => profAt(th) * 0.97 * wP + E(th) * (1 - wP), g = [];
+        for (let j = 0; j <= NA; j++) {
+          const th = j / NA * Math.PI * 2, dir = e2.clone().multiplyScalar(Math.cos(th)).addScaledVector(e3, Math.sin(th)), cc = c.clone().addScaledVector(dir, R(th) + extra), pts = [];
+          for (let q = 0; q < 8; q++) { const ph = q / 8 * Math.PI * 2; pts.push(cc.clone().addScaledVector(dir, Math.cos(ph) * tubeR * (flat ? 0.45 : 1)).addScaledVector(ax, Math.sin(ph) * tubeR * (flat ? 2.2 : 1))); }
+          g.push(pts);
+        }
+        return gridGeo(g, true, true);
+      };
+      if (H === this.L) {
+        out.gold.push({ ...bandSweep(0.1, wristR * 0.1, wristR * 0.07), side: H });
+        out.gold.push({ ...bandSweep(0.155, wristR * 0.1, wristR * 0.07), side: H });
+      } else {
+        const u = 0.14, c = at(u), E = ell(rfAt(u)), top = c.clone().addScaledVector(e2, E(0) + wristR * 0.02);
+        out.gold.push({ ...bandSweep(u, wristR * 0.06, wristR * 0.09, true), side: H });
+        // корпус: ось — наружу (e2)
+        const M = new THREE.Matrix4().makeBasis(e3, e2, ax.clone().negate()).setPosition(top);
+        const caseG = new THREE.CylinderGeometry(wristR * 0.55, wristR * 0.6, wristR * 0.3, 28).translate(0, wristR * 0.15, 0).applyMatrix4(M);
+        const bez = new THREE.TorusGeometry(wristR * 0.52, wristR * 0.07, 8, 28).rotateX(Math.PI / 2).translate(0, wristR * 0.31, 0).applyMatrix4(M);
+        const crown = new THREE.CylinderGeometry(wristR * 0.07, wristR * 0.07, wristR * 0.16, 10).rotateZ(Math.PI / 2).translate(wristR * 0.64, wristR * 0.15, 0).applyMatrix4(M);
+        const pushA = new THREE.CylinderGeometry(wristR * 0.05, wristR * 0.05, wristR * 0.12, 8).rotateZ(Math.PI / 2).translate(wristR * 0.6, wristR * 0.15, wristR * 0.3).applyMatrix4(M);
+        const pushB = new THREE.CylinderGeometry(wristR * 0.05, wristR * 0.05, wristR * 0.12, 8).rotateZ(Math.PI / 2).translate(wristR * 0.6, wristR * 0.15, -wristR * 0.3).applyMatrix4(M);
+        for (const g of [caseG, bez, crown, pushA, pushB]) out.gold.push({ ...fromGeo(g), side: H, rigid: top });
+        const face = new THREE.CircleGeometry(wristR * 0.47, 28).rotateX(-Math.PI / 2).translate(0, wristR * 0.305, 0).applyMatrix4(M);
+        out.face.push({ ...fromGeo(face), side: H, rigid: top });
+        const hand1 = new THREE.BoxGeometry(wristR * 0.03, wristR * 0.01, wristR * 0.36).translate(0, wristR * 0.315, wristR * 0.16).rotateY(0.9).applyMatrix4(M);
+        const hand2 = new THREE.BoxGeometry(wristR * 0.035, wristR * 0.01, wristR * 0.26).translate(0, wristR * 0.318, wristR * 0.11).rotateY(-1.3).applyMatrix4(M);
+        out.white.push({ ...fromGeo(hand1), side: H, rigid: top }, { ...fromGeo(hand2), side: H, rigid: top });
+      }
+    }
+    // веса: от ближайшей вершины рук той же стороны (у жёстких деталей — одна точка на всю деталь)
+    const nearest = (p) => { let bi = 0, bd = 1e9; for (let i = 0; i < n; i++) { if (Math.sign(S[i * 3]) !== Math.sign(p.x)) continue; const dx = S[i * 3] - p.x, dy = S[i * 3 + 1] - p.y, dz = S[i * 3 + 2] - p.z, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; bi = i; } } return bi; };
+    const mk = (list, mat, colorFn) => {
+      if (!list.length) return null;
+      let nv = 0, ni = 0; for (const g of list) { nv += g.pos.length / 3; ni += g.idx.length; }
+      const pos = new Float32Array(nv * 3), si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), idx = new Uint32Array(ni), col = colorFn ? new Float32Array(nv * 3) : null;
+      let vo = 0, io = 0; const p = V();
+      for (const g of list) {
+        const cnt = g.pos.length / 3, rj = g.rigid ? nearest(g.rigid) : -1;
+        for (let k = 0; k < cnt; k++) {
+          p.fromArray(g.pos, k * 3); const j = rj >= 0 ? rj : nearest(p);
+          for (let c = 0; c < 4; c++) { si[(vo + k) * 4 + c] = SI.getComponent(j, c); sw[(vo + k) * 4 + c] = SW.getComponent(j, c); }
+          p.applyMatrix4(binv); p.toArray(pos, (vo + k) * 3);
+          if (col) colorFn(g, k).toArray(col, (vo + k) * 3);
+        }
+        for (let k = 0; k < g.idx.length; k++) idx[io + k] = g.idx[k] + vo;
+        vo += cnt; io += g.idx.length;
+      }
+      const G = new THREE.BufferGeometry();
+      G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); G.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+      if (col) G.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      G.setIndex(new THREE.BufferAttribute(idx, 1)); G.computeVertexNormals();
+      const m = new THREE.SkinnedMesh(G, mat); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true;
+      m.position.copy(arm.position); m.quaternion.copy(arm.quaternion); m.scale.copy(arm.scale);
+      return m;
+    };
+    const skinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
+    const tone = skinTone.clone().convertSRGBToLinear();
+    const skinColor = (g, k) => g.rimAll ? new THREE.Color(1, 1, 1) : tone.clone().multiplyScalar(0.92 + 0.16 * Math.abs(Math.sin(k * 12.9898) * 43758.5453 % 1));
+    const group = new THREE.Group(); group.name = 'bare-arms';
+    const meshes = [mk(out.skin, skinMat, skinColor), mk(out.gold, new THREE.MeshStandardMaterial({ color: 0xd9a845, metalness: 1, roughness: 0.28 })),
+      mk(out.face, new THREE.MeshStandardMaterial({ color: 0x1c4a86, metalness: 0.2, roughness: 0.08, emissive: 0x0a1a33 })), mk(out.white, new THREE.MeshBasicMaterial({ color: 0xf2f2f2 }))].filter(Boolean);
+    for (const m of meshes) { arm.parent.add(m); m.updateMatrixWorld(true); m.bind(sk, arm.bindMatrix); }
+    // цвет валика — второй цвет перчаток (вершины валика помечены белым, их перекрашиваем)
+    const skinMesh = meshes[0], cA = skinMesh.geometry.attributes.color, white = new Float32Array(cA.array);
+    this.bare = { meshes, setRim: (c) => { for (let i = 0; i < cA.count; i++) if (white[i * 3] === 1 && white[i * 3 + 1] === 1) cA.setXYZ(i, c.r, c.g, c.b); cA.needsUpdate = true; } };
+  }
+  setBare(on, rimHex) {
+    if (on && !this.bare && this.armMesh) this.buildBare();
+    if (!this.bare) return;
+    for (const m of this.bare.meshes) m.visible = on;
+    if (on && rimHex) this.bare.setRim(new THREE.Color(rimHex));
+  }
+  // перчатки: рисунок в шейдере или 3D-модель, заранее подогнанная к кисти и привязанная к костям рук (scripts/glove-fit)
+  setGloves(id) {
+    setGloveUniforms(this.mat, id);
+    const gd = GLOVES.find(g => g.id === id);
+    this.setBare(gd?.style === 10, gd?.b);
+    const want = gd?.model || null;
+    if (this.gloveModel === want) return;
+    this.gloveModel = want;
+    if (this.glove3d) { this.glove3d.parent?.remove(this.glove3d); this.glove3d = null; }
+    if (!want || !this.armMesh) return;
+    loadGLTF(`assets/gloves/${want}.glb`, 1e6).then((gl) => {
+      if (this.gloveModel !== want || !this.armMesh) return;
+      let src = null; gl.scene.traverse((o) => { if (o.isMesh && !src) src = o; });
+      const names = src.userData.bones || src.parent?.userData?.bones || [];
+      const arm = this.armMesh, sk = arm.skeleton, map = names.map(n => Math.max(0, sk.bones.findIndex(b => b.name === n)));
+      const geo = src.geometry.clone(), si = geo.attributes.skinIndex;
+      const idx = new Uint16Array(si.count * 4);
+      for (let i = 0; i < si.count; i++) for (let c = 0; c < 4; c++) idx[i * 4 + c] = map[si.getComponent(i, c)] ?? 0;
+      geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
+      const m = new THREE.SkinnedMesh(geo, src.material);
+      m.name = 'glove3d'; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true;
+      m.position.copy(arm.position); m.quaternion.copy(arm.quaternion); m.scale.copy(arm.scale);
+      arm.parent.add(m); m.updateMatrixWorld(true);
+      m.bind(sk, arm.bindMatrix);
+      if (src.material.map) src.material.map.anisotropy = 4;
+      this.glove3d = m;
+    }).catch((e) => console.warn('перчатки', e));
+  }
 
   dispose() { this.group.removeFromParent(); this.shell.removeFromParent(); for (const d of this.drops) d.o.removeFromParent(); }
 }

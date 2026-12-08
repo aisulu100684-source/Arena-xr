@@ -37,3 +37,8 @@
 - Стилет — tigeruppercut, «Stiletto Dagger», OpenGameArt, CC0: https://opengameart.org/content/stiletto-dagger
 - Мачете — lucian-pavel, «PBR Machete CC0», OpenGameArt, CC0: https://opengameart.org/content/pbr-machete-cc0
 - Модели переведены в GLB и выровнены скриптом scripts/knives/normalize.py (Blender); анимации доставания и осмотра сделаны вручную.
+
+## Перчатки (3D)
+- Мото — volvor, «Black Gloves», Sketchfab, CC-BY 4.0: https://sketchfab.com/3d-models/black-gloves-d4c6e50292c34d539d384d05450ab1df
+- Тактические — Exactly (txyrm70), «Tactical Combat Gloves - Game Ready», Sketchfab, CC-BY 4.0: https://sketchfab.com/3d-models/5e8f53fcba864163a199fa22baa653cb
+- Модели подогнаны под кисти рук и привязаны к их скелету скриптами для этого проекта. Спортивные перчатки, голые руки, часы и браслеты сделаны процедурно для этого проекта.
