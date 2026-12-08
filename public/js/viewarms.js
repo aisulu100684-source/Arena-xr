@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612081933';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612081933';
-import { solveArm } from './avatar.js?v=202612081933';
+import { assets, loadGLTF } from './assets.js?v=202612081952';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612081952';
+import { solveArm } from './avatar.js?v=202612081952';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -47,6 +47,48 @@ function gloveCoords(mesh, sides) {
   }
   geo.setAttribute('aGlove', new THREE.BufferAttribute(out, 4));
   geo.setAttribute('aGlove2', new THREE.BufferAttribute(out2, 2));
+}
+// спортивные перчатки «прямые»: сглаженная (Таубин) кисть — смещение aFlat для тыла кисти и пальцев, без бугров костяшек
+function flatHands(mesh) {
+  const geo = mesh.geometry, pos = geo.attributes.position, AG = geo.attributes.aGlove, A2 = geo.attributes.aGlove2, n = pos.count;
+  const key = new Map(), id = new Int32Array(n); let u = 0;
+  for (let i = 0; i < n; i++) { const k = `${Math.round(pos.getX(i) * 1e5)},${Math.round(pos.getY(i) * 1e5)},${Math.round(pos.getZ(i) * 1e5)}`; let j = key.get(k); if (j === undefined) { j = u++; key.set(k, j); } id[i] = j; }
+  const P = new Float64Array(u * 3), M = new Float32Array(u), nb = Array.from({ length: u }, () => new Set());
+  for (let i = 0; i < n; i++) {
+    const j = id[i]; P[j * 3] = pos.getX(i); P[j * 3 + 1] = pos.getY(i); P[j * 3 + 2] = pos.getZ(i);
+    const b = AG.getY(i), m = AG.getW(i) > 0.5 ? THREE.MathUtils.smoothstep(b, 0.55, 0.8) * (1 - Math.min(1, A2.getX(i) * 1.5)) : 0;
+    M[j] = Math.max(M[j], m);
+  }
+  const ix = geo.index.array;
+  for (let t = 0; t < ix.length; t += 3) { const a = id[ix[t]], b = id[ix[t + 1]], c = id[ix[t + 2]]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
+  const Q = Float64Array.from(P), T = new Float64Array(u * 3), NB = nb.map(s => Int32Array.from(s));
+  for (let it = 0; it < 24; it++) for (const k of [0.6, -0.63]) {
+    for (let j = 0; j < u; j++) {
+      if (!M[j] || !NB[j].length) continue;
+      let x = 0, y = 0, z = 0; for (const q of NB[j]) { x += Q[q * 3]; y += Q[q * 3 + 1]; z += Q[q * 3 + 2]; }
+      const c = NB[j].length, f = k * M[j];
+      T[j * 3] = Q[j * 3] + f * (x / c - Q[j * 3]); T[j * 3 + 1] = Q[j * 3 + 1] + f * (y / c - Q[j * 3 + 1]); T[j * 3 + 2] = Q[j * 3 + 2] + f * (z / c - Q[j * 3 + 2]);
+    }
+    for (let j = 0; j < u; j++) if (M[j] && NB[j].length) { Q[j * 3] = T[j * 3]; Q[j * 3 + 1] = T[j * 3 + 1]; Q[j * 3 + 2] = T[j * 3 + 2]; }
+  }
+  // нормали сглаженной кисти (по сваренным вершинам), смещение — с весом маски
+  const N = new Float64Array(u * 3), e1 = V(), e2 = V(), fn = V(), pa = V(), pb = V(), pc = V();
+  for (let t = 0; t < ix.length; t += 3) {
+    const a = id[ix[t]], b = id[ix[t + 1]], c = id[ix[t + 2]];
+    pa.fromArray(Q, a * 3); pb.fromArray(Q, b * 3); pc.fromArray(Q, c * 3);
+    fn.crossVectors(e1.subVectors(pb, pa), e2.subVectors(pc, pa));
+    for (const q of [a, b, c]) { N[q * 3] += fn.x; N[q * 3 + 1] += fn.y; N[q * 3 + 2] += fn.z; }
+  }
+  const out = new Float32Array(n * 3), outN = new Float32Array(n * 3), NO = geo.attributes.normal, nn = V(), no = V();
+  for (let i = 0; i < n; i++) {
+    const j = id[i]; for (let c = 0; c < 3; c++) out[i * 3 + c] = Q[j * 3 + c] - P[j * 3 + c];
+    if (!M[j]) continue;
+    nn.fromArray(N, j * 3).normalize(); no.fromBufferAttribute(NO, i);
+    if (nn.dot(no) < 0) nn.negate();
+    nn.sub(no).multiplyScalar(M[j]); nn.toArray(outN, i * 3);
+  }
+  geo.setAttribute('aFlat', new THREE.BufferAttribute(out, 3));
+  geo.setAttribute('aFlatN', new THREE.BufferAttribute(outN, 3));
 }
 // сетка из колец точек (кольца — вдоль, точки — по кругу): позиции и индексы; closed — замкнуть по кругу
 function gridGeo(rings, closed = true) {
@@ -97,7 +139,7 @@ const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _qw = new THR
 const handDir = (k) => { const d = V(0.55, -0.83, 0).normalize(); return k?.handF ? d.lerp(V(...k.handF).normalize(), k.handW ?? 1).normalize() : d; };
 const TWIST = 0.85;   // какая доля скрута кисти уходит в предплечье (запястье без скрута не «сужается»)
 const LEFT_POLE = [-1.5, -0.3, -0.2], LEFT_SH = [-0.12, 0.05, -0.1], RIGHT_POLE = [1.4, -0.5, 0.3];   // левая рука с ножом: куда тянется локоть и вынос плеча (камера)
-const LEFT_GUARD = [[-0.216, -0.211, -0.713], [0.82, 0.2, -0.55], [0.15, -0.45, -0.9], 0.15, [0.8, -0.35, -0.45], 0.45, 0.25];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев
+const LEFT_GUARD = [[-0.216, -0.211, -0.713], [0.82, 0.2, -0.55], [0.15, -0.45, -0.9], 0.02, [0.8, -0.35, -0.45], 0.45, 0.25];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев
 
 // Ключи [[t, a, b, ...], ...] → значения в момент t (плавно между ключами)
 function keyed(rows, t, out) {
@@ -313,7 +355,7 @@ export class ViewArms {
       H.shoulder = H === this.L ? V(0.07, 0.01, -0.17) : V(-0.01, 0.0, -0.06);
     }
     // координаты на кисти для рисунка перчаток: поперёк (+ — сторона большого пальца), вдоль (0 — запястье, 1 — костяшки), сторона ладони (+) / тыла (−)
-    this.model.traverse((o) => { if (o.isSkinnedMesh) gloveCoords(o, [this.R, this.L]); });
+    this.model.traverse((o) => { if (o.isSkinnedMesh) { gloveCoords(o, [this.R, this.L]); flatHands(o); } });
     // гильза дробовика в левой руке
     const shell = new THREE.Group();
     const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.0104, 0.0104, 0.058, 14), new THREE.MeshStandardMaterial({ color: 0x8c1d18, roughness: 0.55 }));

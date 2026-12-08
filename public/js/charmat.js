@@ -62,6 +62,9 @@ attribute vec4 aGlove;
 varying vec4 vGlove;
 attribute vec2 aGlove2;
 varying vec2 vGlove2;
+attribute vec3 aFlat;
+attribute vec3 aFlatN;
+uniform vec4 uGloveV;
 `;
 const VERT_HIDE = /* glsl */`
 vRole = floor(clamp(uv1.x * 16.0, 0.0, 15.0));
@@ -71,7 +74,11 @@ vGlove = aGlove; vGlove2 = aGlove2;
 
 function patchVertex(sh, u) {
   sh.uniforms.uHideParts = u.uHideParts;
-  sh.vertexShader = VERT_DECL + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + VERT_HIDE);
+  sh.uniforms.uGloveV = u.uGlove;
+  sh.vertexShader = VERT_DECL + sh.vertexShader
+    .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (uGloveV.w > 1.5) objectNormal = normalize(objectNormal + aFlatN);')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (uGloveV.w > 1.5) transformed += aFlat;')   // спортивные: кисть без «холмов» костяшек
+    .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + VERT_HIDE);
 }
 
 /** opts: { seed, bot, camo } — свой материал на каждого бойца (разные цвета, одна программа шейдера). */
@@ -207,7 +214,7 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         col = mix(col, uGlA * 0.8, trIn); col = mix(col, uGlB, max(trO, trI)); h += trO * 0.9 + trI * 0.5 - trIn * 0.2; rough = mix(rough, 0.38, max(trO, trI));
         // сгибы фаланг
         float fg = (1.0 - smoothstep(0.004, 0.004 + fw * 1.5, abs(b - 1.45))) + (1.0 - smoothstep(0.004, 0.004 + fw * 1.5, abs(b - 1.72)));
-        fg *= fingers; col *= 1.0 - 0.4 * fg; h -= fg * 0.8;
+        fg *= 0.0;
       } else {
         float grain = ch_noise(hp * 140.0) * 0.6 + ch_noise(hp * 310.0) * 0.4, aa = 1.0 - smoothstep(0.25, 0.6, fwidth(hp.x * 140.0));
         col = mix(uGlD, uGlA * 0.9, fingers) * (0.9 + 0.2 * grain * aa); h += (grain - 0.5) * 0.3 * aa; rough = 0.6;
@@ -258,7 +265,7 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5) normal = ch_bump(-vViewPosition, normal, glH, faceDirection);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.15, 0.1) * uFlash;');
   };
-  m.customProgramCacheKey = () => 'soldier-v6';
+  m.customProgramCacheKey = () => 'soldier-v7';
   return m;
 }
 
