@@ -262,10 +262,10 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   }`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  if (chSkin) metalnessFactor = 0.0;\n  if (glOn > 0.5) metalnessFactor = 0.0;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if (glOn > 0.5 && glRough >= 0.0) roughnessFactor = glRough;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5) normal = ch_bump(-vViewPosition, normal, glH, faceDirection);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5 && uGlove.x > 9.5 && uGlove.x < 10.5) normal = nonPerturbedNormal;\n  if (glOn > 0.5) normal = ch_bump(-vViewPosition, normal, glH, faceDirection);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.15, 0.1) * uFlash;');
   };
-  m.customProgramCacheKey = () => 'soldier-v7';
+  m.customProgramCacheKey = () => 'soldier-v8';
   return m;
 }
 
