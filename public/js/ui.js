@@ -1,11 +1,11 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS } from './settings.js?v=202612081657';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef } from './weapons.js?v=202612081657';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612081657';
-import { SKINS } from './skins.js?v=202612081657';
-import { GLOVES } from './charmat.js?v=202612081657';
-import { MAPS } from './world.js?v=202612081657';
-import { fetchRooms, isClaudeSite, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612081657';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS } from './settings.js?v=202612081719';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef } from './weapons.js?v=202612081719';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612081719';
+import { SKINS } from './skins.js?v=202612081719';
+import { GLOVES } from './charmat.js?v=202612081719';
+import { MAPS } from './world.js?v=202612081719';
+import { fetchRooms, isClaudeSite, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612081719';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
