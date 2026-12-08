@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612082003';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612082003';
-import { solveArm } from './avatar.js?v=202612082003';
+import { assets, loadGLTF } from './assets.js?v=202612082034';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612082034';
+import { solveArm } from './avatar.js?v=202612082034';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -56,13 +56,13 @@ function flatHands(mesh) {
   const P = new Float64Array(u * 3), M = new Float32Array(u), nb = Array.from({ length: u }, () => new Set());
   for (let i = 0; i < n; i++) {
     const j = id[i]; P[j * 3] = pos.getX(i); P[j * 3 + 1] = pos.getY(i); P[j * 3 + 2] = pos.getZ(i);
-    const b = AG.getY(i), m = AG.getW(i) > 0.5 ? THREE.MathUtils.smoothstep(b, 0.55, 0.8) * (1 - Math.min(1, A2.getX(i) * 1.5)) : 0;
+    const b = AG.getY(i), m = AG.getW(i) > 0.5 ? THREE.MathUtils.smoothstep(b, 0.4, 0.7) * (1 - Math.min(1, A2.getX(i) * 1.5)) : 0;
     M[j] = Math.max(M[j], m);
   }
   const ix = geo.index.array;
   for (let t = 0; t < ix.length; t += 3) { const a = id[ix[t]], b = id[ix[t + 1]], c = id[ix[t + 2]]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
   const Q = Float64Array.from(P), T = new Float64Array(u * 3), NB = nb.map(s => Int32Array.from(s));
-  for (let it = 0; it < 24; it++) for (const k of [0.6, -0.63]) {
+  for (let it = 0; it < 45; it++) for (const k of [0.6, -0.63]) {
     for (let j = 0; j < u; j++) {
       if (!M[j] || !NB[j].length) continue;
       let x = 0, y = 0, z = 0; for (const q of NB[j]) { x += Q[q * 3]; y += Q[q * 3 + 1]; z += Q[q * 3 + 2]; }
@@ -139,7 +139,7 @@ const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _qw = new THR
 const handDir = (k) => { const d = V(0.55, -0.83, 0).normalize(); return k?.handF ? d.lerp(V(...k.handF).normalize(), k.handW ?? 1).normalize() : d; };
 const TWIST = 0.85;   // какая доля скрута кисти уходит в предплечье (запястье без скрута не «сужается»)
 const LEFT_POLE = [-1.5, -0.3, -0.2], LEFT_SH = [-0.12, 0.05, -0.1], RIGHT_POLE = [1.4, -0.5, 0.3];   // левая рука с ножом: куда тянется локоть и вынос плеча (камера)
-const LEFT_GUARD = [[-0.216, -0.211, -0.713], [0.82, 0.2, -0.55], [0.15, -0.45, -0.9], 0.15, [0.8, -0.35, -0.45], 0.45, 0.25];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев
+const LEFT_GUARD = [[-0.216, -0.211, -0.713], [0.82, 0.2, -0.55], [0.15, -0.45, -0.9], 0.06, [0.8, -0.35, -0.45], 0.45, 0.15];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев
 
 // Ключи [[t, a, b, ...], ...] → значения в момент t (плавно между ключами)
 function keyed(rows, t, out) {
