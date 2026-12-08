@@ -5,16 +5,16 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612081630';
-import { makeSoldierMaterial, setGloveUniforms } from './charmat.js?v=202612081630';
-import { solveArm } from './avatar.js?v=202612081630';
+import { assets } from './assets.js?v=202612081644';
+import { makeSoldierMaterial, setGloveUniforms } from './charmat.js?v=202612081644';
+import { solveArm } from './avatar.js?v=202612081644';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _v2 = V(), _v3 = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 const _x = V(1, 0, 0);
 // худее рукава и предплечья, чем у модели солдата (у камеры они казались «накачанными»): [плечо, предплечье]
-const ARM_SLIM = [0.72, 0.8];
+const ARM_SLIM = [1.0, 1.25], ARM_FADE = [0.98, 1.12];   // >1 — толще (и запястье тоже), за запястьем — к исходной толщине, ладонь не трогаем
 // поджимает вершины к оси костей плеча и предплечья (в позе привязки); у запястья — плавно к исходной толщине, кисть не трогаем
 function slimArms(mesh, k) {
   const sk = mesh.skeleton, geo = mesh.geometry = mesh.geometry.clone();
@@ -40,7 +40,7 @@ function slimArms(mesh, k) {
       const t = r.subVectors(v, S.h).dot(S.ax);
       r.addScaledVector(S.ax, -t);   // от оси к вершине
       let f = 1 - S.k;
-      if (S.fade) f *= 1 - THREE.MathUtils.smoothstep(t / S.len, 0.7, 1.0);
+      if (S.fade) f *= 1 - THREE.MathUtils.smoothstep(t / S.len, ARM_FADE[0], ARM_FADE[1]);
       d.addScaledVector(r, -f * w);
     }
     if (d.lengthSq() > 0) { v.add(d).applyMatrix4(bindInv); pos.setXYZ(i, v.x, v.y, v.z); }
@@ -52,7 +52,7 @@ const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _qw = new THR
 const handDir = (k) => { const d = V(0.55, -0.83, 0).normalize(); return k?.handF ? d.lerp(V(...k.handF).normalize(), k.handW ?? 1).normalize() : d; };
 const TWIST = 0.85;   // какая доля скрута кисти уходит в предплечье (запястье без скрута не «сужается»)
 const LEFT_POLE = [-1.5, -0.3, -0.2], LEFT_SH = [-0.12, 0.05, -0.1], RIGHT_POLE = [1.4, -0.5, 0.3];   // левая рука с ножом: куда тянется локоть и вынос плеча (камера)
-const LEFT_GUARD = [[-0.2, -0.17, -0.66], [0.82, 0.2, -0.55], [0.15, -0.45, -0.9], 0.15, [0.8, -0.35, -0.45], 0.45, 0.25];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев
+const LEFT_GUARD = [[-0.2, -0.195, -0.66], [0.82, 0.2, -0.55], [0.15, -0.45, -0.9], 0.15, [0.8, -0.35, -0.45], 0.45, 0.25];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев
 
 // Ключи [[t, a, b, ...], ...] → значения в момент t (плавно между ключами)
 function keyed(rows, t, out) {
