@@ -94,7 +94,7 @@ export function makeSoldierMaterial(src, opts = {}) {
     uPal: { value: pal }, uTint: { value: TINT_MASK }, uHideParts: { value: HIDE_VARIANTS[(seed >>> 7) % 3] },
     uSkinTone: { value: new THREE.Vector3(...face) }, uHair: { value: new THREE.Vector3(...HAIR[(seed >>> 11) % HAIR.length]) },
     uVariant: { value: (seed % 997) / 997 }, uFlash: { value: 0 },
-    uArms: { value: 0 }, uGlove: { value: new THREE.Vector4() }, uGlA: { value: new THREE.Vector3() }, uGlB: { value: new THREE.Vector3() }, uGlC: { value: new THREE.Vector3() }, uGlD: { value: new THREE.Vector3() },
+    uArms: { value: 0 }, uGlove: { value: new THREE.Vector4(0, 0, 0, 0) }, uGlA: { value: new THREE.Vector3() }, uGlB: { value: new THREE.Vector3() }, uGlC: { value: new THREE.Vector3() }, uGlD: { value: new THREE.Vector3() },
   };
   const m = src.clone();
   m.userData.charUniforms = u;
@@ -140,8 +140,9 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   }
   float glOn = 0.0, glPad = 0.0, glH = 0.0, glRough = -1.0;
   if (uArms > 0.5 && (role == 7 || role == 9 || role == 12)) discard;   // руки от первого лица: без квадратных часов-«панельки» на запястье
-  if (uGlove.w > 0.5 && uGlove.w < 1.5 && vGlove.w > 0.5) discard;
-  if (uGlove.w > 1.5 && (vGlove.y < CH_CUT || role != 2)) discard;
+  // режимы перчаток — только у рук от первого лица (у ботов нет aGlove: там по умолчанию w = 1)
+  if (uArms > 0.5 && uGlove.w > 0.5 && uGlove.w < 1.5 && vGlove.w > 0.5) discard;
+  if (uArms > 0.5 && uGlove.w > 1.5 && (vGlove.y < CH_CUT || role != 2)) discard;
   if (uArms > 0.5 && role == 2 && uGlove.x < 0.5) {
     // стандартные перчатки рук — гладкая резина: текстура размыта (без вязки), остаются только крупные накладки и панели
     glOn = 1.0; glRough = 0.36;
@@ -265,7 +266,7 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5 && uGlove.x > 9.5 && uGlove.x < 10.5) normal = nonPerturbedNormal;\n  if (glOn > 0.5) normal = ch_bump(-vViewPosition, normal, glH, faceDirection);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.15, 0.1) * uFlash;');
   };
-  m.customProgramCacheKey = () => 'soldier-v8';
+  m.customProgramCacheKey = () => 'soldier-v9';
   return m;
 }
 
