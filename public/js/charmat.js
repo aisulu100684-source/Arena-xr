@@ -222,8 +222,10 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         float web = smoothstep(0.1 - fw, 0.14 + fw, a) * smoothstep(0.12, 0.18, b) * (1.0 - smoothstep(0.92, 0.98, b));
         col = mix(col, dark, web); h -= web * 0.2; rough = mix(rough, 0.75, web);
       }
-      // большой палец — тёмный, кончик розовый
-      col = mix(col, dark, thumbW * (1.0 - tipW)); rough = mix(rough, 0.75, thumbW * (1.0 - tipW));
+      // большой палец розовый (как на фото), чёрная вставка — только перепонка у его основания
+      float thP = smoothstep(0.5, 0.75, vGlove2.x), webT = smoothstep(0.12, 0.3, vGlove2.x) * (1.0 - thP);
+      col = mix(col, uGlA * (0.84 + 0.16 * embA), thP); rough = mix(rough, 0.34, thP);
+      col = mix(col, dark, webT); rough = mix(rough, 0.75, webT);
       // валик на конце перчатки
       float ub = (b - CH_CUT) / 0.075, band = step(0.0, ub) * (1.0 - smoothstep(0.95, 1.0, ub));
       col = mix(col, uGlB * (0.75 + 0.35 * sin(clamp(ub, 0.0, 1.0) * 3.14159)), band); h += band * sin(clamp(ub, 0.0, 1.0) * 3.14159) * 2.0; rough = mix(rough, 0.4, band);
@@ -266,7 +268,7 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5 && uGlove.x > 9.5 && uGlove.x < 10.5) normal = nonPerturbedNormal;\n  if (glOn > 0.5) normal = ch_bump(-vViewPosition, normal, glH, faceDirection);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.15, 0.1) * uFlash;');
   };
-  m.customProgramCacheKey = () => 'soldier-v9';
+  m.customProgramCacheKey = () => 'soldier-v10';
   return m;
 }
 

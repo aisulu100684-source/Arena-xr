@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612091738';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612091738';
-import { solveArm } from './avatar.js?v=202612091738';
+import { assets, loadGLTF } from './assets.js?v=202612091743';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612091743';
+import { solveArm } from './avatar.js?v=202612091743';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -49,15 +49,18 @@ function gloveCoords(mesh, sides) {
   geo.setAttribute('aGlove2', new THREE.BufferAttribute(out2, 2));
 }
 // спортивные перчатки «прямые»: сглаженная (Таубин) кисть — смещение aFlat для тыла кисти и пальцев, без бугров костяшек
+const FINGER_INF = 0.0075;   // насколько раздуть пальцы (в единицах модели; палец ~0.025 в поперечнике)
 function flatHands(mesh) {
   const geo = mesh.geometry, pos = geo.attributes.position, AG = geo.attributes.aGlove, A2 = geo.attributes.aGlove2, n = pos.count;
   const key = new Map(), id = new Int32Array(n); let u = 0;
   for (let i = 0; i < n; i++) { const k = `${Math.round(pos.getX(i) * 1e5)},${Math.round(pos.getY(i) * 1e5)},${Math.round(pos.getZ(i) * 1e5)}`; let j = key.get(k); if (j === undefined) { j = u++; key.set(k, j); } id[i] = j; }
-  const P = new Float64Array(u * 3), M = new Float32Array(u), nb = Array.from({ length: u }, () => new Set());
+  const P = new Float64Array(u * 3), M = new Float32Array(u), INF = new Float32Array(u), nb = Array.from({ length: u }, () => new Set());
   for (let i = 0; i < n; i++) {
     const j = id[i]; P[j * 3] = pos.getX(i); P[j * 3 + 1] = pos.getY(i); P[j * 3 + 2] = pos.getZ(i);
     const b = AG.getY(i), m = AG.getW(i) > 0.5 ? THREE.MathUtils.smoothstep(b, 0.4, 0.7) * (1 - Math.min(1, A2.getX(i) * 1.5)) : 0;
     M[j] = Math.max(M[j], m);
+    // пальцы толще (как у спортивных перчаток на фото): раздуваем по нормали
+    if (AG.getW(i) > 0.5) INF[j] = Math.max(INF[j], FINGER_INF * Math.max(THREE.MathUtils.smoothstep(b, 0.95, 1.12), THREE.MathUtils.smoothstep(A2.getX(i), 0.45, 0.75)));
   }
   const ix = geo.index.array;
   for (let t = 0; t < ix.length; t += 3) { const a = id[ix[t]], b = id[ix[t + 1]], c = id[ix[t + 2]]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
@@ -82,9 +85,11 @@ function flatHands(mesh) {
   const out = new Float32Array(n * 3), outN = new Float32Array(n * 3), NO = geo.attributes.normal, nn = V(), no = V();
   for (let i = 0; i < n; i++) {
     const j = id[i]; for (let c = 0; c < 3; c++) out[i * 3 + c] = Q[j * 3 + c] - P[j * 3 + c];
-    if (!M[j]) continue;
+    if (!M[j] && !INF[j]) continue;
     nn.fromArray(N, j * 3).normalize(); no.fromBufferAttribute(NO, i);
     if (nn.dot(no) < 0) nn.negate();
+    if (INF[j]) for (let c = 0; c < 3; c++) out[i * 3 + c] += nn.getComponent(c) * INF[j];
+    if (!M[j]) continue;
     nn.sub(no).multiplyScalar(M[j]); nn.toArray(outN, i * 3);
   }
   geo.setAttribute('aFlat', new THREE.BufferAttribute(out, 3));
