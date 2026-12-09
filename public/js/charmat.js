@@ -219,11 +219,11 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       } else {
         float grain = ch_noise(hp * 140.0) * 0.6 + ch_noise(hp * 310.0) * 0.4, aa = 1.0 - smoothstep(0.25, 0.6, fwidth(hp.x * 140.0));
         col = mix(uGlD, uGlA * 0.9, fingers) * (0.9 + 0.2 * grain * aa); h += (grain - 0.5) * 0.3 * aa; rough = 0.6;
-        float web = smoothstep(0.1 - fw, 0.14 + fw, a) * smoothstep(0.12, 0.18, b) * (1.0 - smoothstep(0.92, 0.98, b));
+        float web = smoothstep(0.1 - fw, 0.14 + fw, a) * smoothstep(0.55, 0.62, b) * (1.0 - smoothstep(0.92, 0.98, b));   // чёрная вставка только в развилке большого и указательного
         col = mix(col, dark, web); h -= web * 0.2; rough = mix(rough, 0.75, web);
       }
       // большой палец розовый (как на фото), чёрная вставка — только перепонка у его основания
-      float thP = smoothstep(0.5, 0.75, vGlove2.x), webT = smoothstep(0.12, 0.3, vGlove2.x) * (1.0 - thP);
+      float thP = smoothstep(0.5, 0.75, vGlove2.x), webT = smoothstep(0.15, 0.22, vGlove2.x) * (1.0 - thP) * smoothstep(0.58, 0.66, b);   // только в развилке у указательного, без пятна на основании
       col = mix(col, uGlA * (0.84 + 0.16 * embA), thP); rough = mix(rough, 0.34, thP);
       col = mix(col, dark, webT); rough = mix(rough, 0.75, webT);
       // валик на конце перчатки
@@ -268,7 +268,7 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5 && uGlove.x > 9.5 && uGlove.x < 10.5) normal = nonPerturbedNormal;\n  if (glOn > 0.5) normal = ch_bump(-vViewPosition, normal, glH, faceDirection);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.15, 0.1) * uFlash;');
   };
-  m.customProgramCacheKey = () => 'soldier-v10';
+  m.customProgramCacheKey = () => 'soldier-v11';
   return m;
 }
 
