@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612091624';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612091624';
-import { solveArm } from './avatar.js?v=202612091624';
+import { assets, loadGLTF } from './assets.js?v=202612091637';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612091637';
+import { solveArm } from './avatar.js?v=202612091637';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -773,11 +773,12 @@ export class ViewAnim {
       const k = wm.gripMarkerR;
       if (k) {
         const p = k.getWorldPosition(V()); const q = k.getWorldQuaternion(new THREE.Quaternion());
+        if (wm.k?.handQ) q.multiply(wm.k.handQ);   // осмотр: кисть повёрнута относительно ножа
         // хват как у пистолетной рукояти: рукоять вдоль +X (к клинку), ладонь сбоку (справа), пальцы обхватывают снизу со стороны лезвия
         this.applyTarget(A.R, { p, f: handDir(wm.k).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: wm.k?.curl ?? 0.92, idx: window.__ridx ?? (wm.k?.curl ?? 0.92) * (0.89 + ((wm.k?.idxIdle ?? 0.89) - 0.89) * (wm.k?.handW ?? 1)), inset: [0.068, 0.03],
           // большой палец под рукоятью: виден только его край (направление — в системе рукояти)
           ...(window.__rt || wm.k?.thumbDir ? { td: V(...(window.__rt?.[0] || wm.k.thumbDir)).normalize().applyQuaternion(q), tw: window.__rt ? 1 : (wm.k.handW ?? 1),
-            thumb: window.__rt?.[1] ?? (wm.k.thumbCurl ?? 0.5) * (wm.k.handW ?? 1) + Math.min(1, (wm.k?.curl ?? 0.92) * 0.9) * (1 - (wm.k.handW ?? 1)) } : {}) }, vr ? poleR : cam.localToWorld(V(...(window.__rpole || RIGHT_POLE))));
+            thumb: window.__rt?.[1] ?? (wm.k.thumbCurl ?? 0.5) * (wm.k.handW ?? 1) + (wm.k.thumbK ?? Math.min(1, (wm.k?.curl ?? 0.92) * 0.9)) * (1 - (wm.k.handW ?? 1)) } : {}) }, vr ? poleR : cam.localToWorld(V(...(window.__rpole || RIGHT_POLE))));
       }
       // левая рука для вида, как в CS2: лежит внизу слева тыльной стороной вверх, пальцы вместе вперёд-вправо, чуть покачивается
       // при ударе и осмотре (и в начале доставания) она быстро уходит вниз за экран, потом плавно возвращается снизу
