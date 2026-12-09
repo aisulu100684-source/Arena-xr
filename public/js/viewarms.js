@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612091743';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612091743';
-import { solveArm } from './avatar.js?v=202612091743';
+import { assets, loadGLTF } from './assets.js?v=202612091758';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612091758';
+import { solveArm } from './avatar.js?v=202612091758';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -49,18 +49,15 @@ function gloveCoords(mesh, sides) {
   geo.setAttribute('aGlove2', new THREE.BufferAttribute(out2, 2));
 }
 // спортивные перчатки «прямые»: сглаженная (Таубин) кисть — смещение aFlat для тыла кисти и пальцев, без бугров костяшек
-const FINGER_INF = 0.0075;   // насколько раздуть пальцы (в единицах модели; палец ~0.025 в поперечнике)
 function flatHands(mesh) {
   const geo = mesh.geometry, pos = geo.attributes.position, AG = geo.attributes.aGlove, A2 = geo.attributes.aGlove2, n = pos.count;
   const key = new Map(), id = new Int32Array(n); let u = 0;
   for (let i = 0; i < n; i++) { const k = `${Math.round(pos.getX(i) * 1e5)},${Math.round(pos.getY(i) * 1e5)},${Math.round(pos.getZ(i) * 1e5)}`; let j = key.get(k); if (j === undefined) { j = u++; key.set(k, j); } id[i] = j; }
-  const P = new Float64Array(u * 3), M = new Float32Array(u), INF = new Float32Array(u), nb = Array.from({ length: u }, () => new Set());
+  const P = new Float64Array(u * 3), M = new Float32Array(u), nb = Array.from({ length: u }, () => new Set());
   for (let i = 0; i < n; i++) {
     const j = id[i]; P[j * 3] = pos.getX(i); P[j * 3 + 1] = pos.getY(i); P[j * 3 + 2] = pos.getZ(i);
     const b = AG.getY(i), m = AG.getW(i) > 0.5 ? THREE.MathUtils.smoothstep(b, 0.4, 0.7) * (1 - Math.min(1, A2.getX(i) * 1.5)) : 0;
     M[j] = Math.max(M[j], m);
-    // пальцы толще (как у спортивных перчаток на фото): раздуваем по нормали
-    if (AG.getW(i) > 0.5) INF[j] = Math.max(INF[j], FINGER_INF * Math.max(THREE.MathUtils.smoothstep(b, 0.95, 1.12), THREE.MathUtils.smoothstep(A2.getX(i), 0.45, 0.75)));
   }
   const ix = geo.index.array;
   for (let t = 0; t < ix.length; t += 3) { const a = id[ix[t]], b = id[ix[t + 1]], c = id[ix[t + 2]]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
@@ -85,11 +82,9 @@ function flatHands(mesh) {
   const out = new Float32Array(n * 3), outN = new Float32Array(n * 3), NO = geo.attributes.normal, nn = V(), no = V();
   for (let i = 0; i < n; i++) {
     const j = id[i]; for (let c = 0; c < 3; c++) out[i * 3 + c] = Q[j * 3 + c] - P[j * 3 + c];
-    if (!M[j] && !INF[j]) continue;
+    if (!M[j]) continue;
     nn.fromArray(N, j * 3).normalize(); no.fromBufferAttribute(NO, i);
     if (nn.dot(no) < 0) nn.negate();
-    if (INF[j]) for (let c = 0; c < 3; c++) out[i * 3 + c] += nn.getComponent(c) * INF[j];
-    if (!M[j]) continue;
     nn.sub(no).multiplyScalar(M[j]); nn.toArray(outN, i * 3);
   }
   geo.setAttribute('aFlat', new THREE.BufferAttribute(out, 3));
@@ -144,7 +139,8 @@ const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _qw = new THR
 const handDir = (k) => { const d = V(0.55, -0.83, 0).normalize(); return k?.handF ? d.lerp(V(...k.handF).normalize(), k.handW ?? 1).normalize() : d; };
 const TWIST = 0.85;   // какая доля скрута кисти уходит в предплечье (запястье без скрута не «сужается»)
 const LEFT_POLE = [-1.5, -0.3, -0.2], LEFT_SH = [-0.12, 0.05, -0.1], RIGHT_POLE = [1.4, -0.5, 0.3];   // левая рука с ножом: куда тянется локоть и вынос плеча (камера)
-const LEFT_GUARD = [[-0.168, -0.175, -0.6], [0.782, 0.271, -0.561], [0.088, -0.94, -0.331], 0.05, [0.78, 0.2, -0.55], 0.1, 0.3];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев
+const RIGHT_FA = null;   // добавка к сгибу пальцев правой руки с ножом [указательный, средний, безымянный, мизинец]
+const LEFT_GUARD = [[-0.168, -0.175, -0.6], [0.782, 0.271, -0.561], [0.088, -0.94, -0.331], 0.05, [0.78, 0.2, -0.55], 0.1, 0.3, [0.15, 1.2, 1.4, 1.5]];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев, сгиб каждого пальца (указательный прямой, остальные поджаты)
 
 // Ключи [[t, a, b, ...], ...] → значения в момент t (плавно между ключами)
 function keyed(rows, t, out) {
@@ -408,9 +404,9 @@ export class ViewArms {
     return best;
   }
 
-  setCurl(H, curl, idx, thumb, spread) {
+  setCurl(H, curl, idx, thumb, spread, fc, fa) {
     for (let f = 0; f < 4; f++) {
-      const c = f === 0 ? idx : curl;
+      const c = (fc?.[f] ?? (f === 0 ? idx : curl)) + (fa?.[f] || 0);   // fc — свой сгиб каждого пальца, fa — добавка к сгибу
       const amt = [1.05, 1.25, 0.85];
       H.fingers[f].forEach((b, i) => { if (b) b.quaternion.copy(H.rest.get(b)).multiply(_q.setFromAxisAngle(_x, c * amt[i] * H.curlSign)); });
       // сведение пальцев вместе (spread > 0): указательный к среднему, безымянный и мизинец — тоже к нему
@@ -780,7 +776,7 @@ export class ViewAnim {
         const p = k.getWorldPosition(V()); const q = k.getWorldQuaternion(new THREE.Quaternion());
         if (wm.k?.handQ) q.multiply(wm.k.handQ);   // осмотр: кисть повёрнута относительно ножа
         // хват как у пистолетной рукояти: рукоять вдоль +X (к клинку), ладонь сбоку (справа), пальцы обхватывают снизу со стороны лезвия
-        this.applyTarget(A.R, { p, f: handDir(wm.k).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: wm.k?.curl ?? 0.92, idx: window.__ridx ?? (wm.k?.curl ?? 0.92) * (0.89 + ((wm.k?.idxIdle ?? 0.89) - 0.89) * (wm.k?.handW ?? 1)), inset: [0.068, 0.03],
+        this.applyTarget(A.R, { p, f: handDir(wm.k).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: wm.k?.curl ?? 0.92, idx: window.__ridx ?? (wm.k?.curl ?? 0.92) * (0.89 + ((wm.k?.idxIdle ?? 0.89) - 0.89) * (wm.k?.handW ?? 1)), inset: [0.068, 0.03], fa: window.__rfa || RIGHT_FA,
           // большой палец под рукоятью: виден только его край (направление — в системе рукояти)
           ...(window.__rt || wm.k?.thumbDir ? { td: V(...(window.__rt?.[0] || wm.k.thumbDir)).normalize().applyQuaternion(q), tw: window.__rt ? 1 : (wm.k.handW ?? 1),
             thumb: window.__rt?.[1] ?? (wm.k.thumbCurl ?? 0.5) * (wm.k.handW ?? 1) + (wm.k.thumbK ?? Math.min(1, (wm.k?.curl ?? 0.92) * 0.9)) * (1 - (wm.k.handW ?? 1)) } : {}) }, vr ? poleR : cam.localToWorld(V(...(window.__rpole || RIGHT_POLE))));
@@ -793,7 +789,7 @@ export class ViewAnim {
       const lh = window.__lh || LEFT_GUARD, bob = Math.sin(performance.now() / 1000 * 1.6) * 0.003;
       const bx = wm.bobX || 0, by = wm.bobY || 0;
       const lT = offT || this.camTarget([lh[0][0] + bx - 0.05 * e, lh[0][1] + bob + by - 0.3 * e, lh[0][2] + 0.06 * e], lh[1], lh[2], lh[3]);
-      if (!offT && lh[4]) { lT.td = V(...lh[4]).normalize().applyQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())); lT.thumb = lh[5] ?? 0.6; lT.spread = lh[6] || 0; }
+      if (!offT && lh[4]) { lT.td = V(...lh[4]).normalize().applyQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())); lT.thumb = lh[5] ?? 0.6; lT.spread = lh[6] || 0; lT.fc = lh[7]; }
       // локоть и плечо левой руки с ножом: предплечье полого уходит влево-вниз и продолжает линию кисти, как в CS2
       const shL = A.L.shoulder;
       if (!offT) A.L.shoulder = V(...(window.__lsh || LEFT_SH));
@@ -826,7 +822,7 @@ export class ViewAnim {
   }
 
   applyTarget(H, T, pole) {
-    this.arms.setCurl(H, T.curl, T.idx ?? T.curl, T.thumb, T.spread);
+    this.arms.setCurl(H, T.curl, T.idx ?? T.curl, T.thumb, T.spread, T.fc, T.fa);
     this.arms.placeHand(H, T.p, T.f, T.n, T.inset || [0.075, 0.032], pole);
     if (T.td && (T.tw ?? 1) > 0.001) this.arms.aimThumb(H, T.td, T.tw ?? 1);
   }
