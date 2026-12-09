@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612091924';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612091924';
-import { solveArm } from './avatar.js?v=202612091924';
+import { assets, loadGLTF } from './assets.js?v=202612091947';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612091947';
+import { solveArm } from './avatar.js?v=202612091947';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -140,7 +140,7 @@ const handDir = (k) => { const d = V(0.55, -0.83, 0).normalize(); return k?.hand
 const TWIST = 0.85;   // какая доля скрута кисти уходит в предплечье (запястье без скрута не «сужается»)
 const LEFT_POLE = [-1.5, -0.3, -0.2], LEFT_SH = [-0.12, 0.05, -0.1], RIGHT_POLE = [1.4, -0.5, 0.3];   // левая рука с ножом: куда тянется локоть и вынос плеча (камера)
 const RIGHT_FA = null;   // добавка к сгибу пальцев правой руки с ножом [указательный, средний, безымянный, мизинец]
-const LEFT_GUARD = [[-0.168, -0.175, -0.6], [0.782, 0.271, -0.561], [-0.097, -0.837, -0.538], 0.05, [0.78, 0.2, -0.55], 0.35, 0.15, [0.3, 0.3, 0.6, 1.2]];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев, сгиб каждого пальца (указательный и средний видны, безымянный виден наполовину, мизинец поджат)
+const LEFT_GUARD = [[-0.168, -0.175, -0.6], [0.782, 0.271, -0.561], [0.027, -0.915, -0.403], 0.05, [0.78, 0.2, -0.55], 0.35, 0.15, [0.03, 0.05, [0.05, 1.6, 1.3], [0.9, 1.6, 1.2]]];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев, сгиб каждого пальца (указательный и средний прямые; безымянный: первая фаланга прямая, дальше резко вниз за кисть; мизинец поджат)
 
 // Ключи [[t, a, b, ...], ...] → значения в момент t (плавно между ключами)
 function keyed(rows, t, out) {
@@ -406,9 +406,10 @@ export class ViewArms {
 
   setCurl(H, curl, idx, thumb, spread, fc, fa) {
     for (let f = 0; f < 4; f++) {
-      const c = (fc?.[f] ?? (f === 0 ? idx : curl)) + (fa?.[f] || 0);   // fc — свой сгиб каждого пальца, fa — добавка к сгибу
+      // fc — свой сгиб каждого пальца (число или [фаланга 1, 2, 3] в радианах), fa — добавка к сгибу
+      const seg = Array.isArray(fc?.[f]) ? fc[f] : null, c = (seg ? 0 : (fc?.[f] ?? (f === 0 ? idx : curl))) + (fa?.[f] || 0);
       const amt = [1.05, 1.25, 0.85];
-      H.fingers[f].forEach((b, i) => { if (b) b.quaternion.copy(H.rest.get(b)).multiply(_q.setFromAxisAngle(_x, c * amt[i] * H.curlSign)); });
+      H.fingers[f].forEach((b, i) => { if (b) b.quaternion.copy(H.rest.get(b)).multiply(_q.setFromAxisAngle(_x, (seg ? seg[i] : c * amt[i]) * H.curlSign)); });
       // сведение пальцев вместе (spread > 0): указательный к среднему, безымянный и мизинец — тоже к нему
       const b1 = H.fingers[f][0];
       if (spread && b1 && f !== 1) b1.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), spread * H.spreadSign * [1, 0, -1, -1.6][f]));
