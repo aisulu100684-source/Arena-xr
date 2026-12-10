@@ -60,8 +60,8 @@ uniform int uHideParts;
 varying float vRole;
 attribute vec4 aGlove;
 varying vec4 vGlove;
-attribute vec2 aGlove2;
-varying vec2 vGlove2;
+attribute vec3 aGlove2;
+varying vec3 vGlove2;
 attribute vec3 aFlat;
 attribute vec3 aFlatN;
 uniform vec4 uGloveV;
@@ -105,7 +105,7 @@ export function makeSoldierMaterial(src, opts = {}) {
 uniform vec3 uPal[16]; uniform int uTint; uniform vec3 uSkinTone, uHair; uniform float uVariant, uFlash;
 uniform float uArms; uniform vec4 uGlove; uniform vec3 uGlA, uGlB, uGlC, uGlD;
 varying vec4 vGlove;
-varying vec2 vGlove2;
+varying vec3 vGlove2;
 varying float vRole;
 float ch_hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 // рельеф по высоте h (в метрах) без текстуры: как bumpMap three.js, но производные берутся от процедурной высоты
@@ -226,6 +226,9 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       float thP = smoothstep(0.5, 0.75, vGlove2.x), webT = smoothstep(0.15, 0.22, vGlove2.x) * (1.0 - thP) * smoothstep(0.58, 0.66, b);   // только в развилке у указательного, без пятна на основании
       col = mix(col, uGlA * (0.84 + 0.16 * embA), thP); rough = mix(rough, 0.34, thP);
       col = mix(col, dark, webT); rough = mix(rough, 0.75, webT);
+      // чёрная полоса вокруг средней фаланги большого пальца, кончик розовый
+      float thB = smoothstep(0.45, 0.7, vGlove2.z) * (1.0 - smoothstep(0.25, 0.5, vGlove2.y));
+      col = mix(col, dark, thB); rough = mix(rough, 0.75, thB);
       // валик на конце перчатки
       float ub = (b - CH_CUT) / 0.075, band = step(0.0, ub) * (1.0 - smoothstep(0.95, 1.0, ub));
       col = mix(col, uGlB * (0.75 + 0.35 * sin(clamp(ub, 0.0, 1.0) * 3.14159)), band); h += band * sin(clamp(ub, 0.0, 1.0) * 3.14159) * 2.0; rough = mix(rough, 0.4, band);
@@ -268,7 +271,7 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5 && uGlove.x > 9.5 && uGlove.x < 10.5) normal = nonPerturbedNormal;\n  if (glOn > 0.5) normal = ch_bump(-vViewPosition, normal, glH, faceDirection);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.15, 0.1) * uFlash;');
   };
-  m.customProgramCacheKey = () => 'soldier-v11';
+  m.customProgramCacheKey = () => 'soldier-v12';
   return m;
 }
 

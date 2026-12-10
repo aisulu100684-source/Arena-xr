@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612092111';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612092111';
-import { solveArm } from './avatar.js?v=202612092111';
+import { assets, loadGLTF } from './assets.js?v=202612100447';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612100447';
+import { solveArm } from './avatar.js?v=202612100447';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -17,7 +17,7 @@ const _x = V(1, 0, 0);
 const ARM_SLIM = [0.8, [0.78, 1.2]], ARM_FADE = [0.98, 1.12];   // толщина: плечо; предплечье [у локтя, у запястья] (>1 — толще); за запястьем — к исходной, ладонь не трогаем
 function gloveCoords(mesh, sides) {
   const sk = mesh.skeleton, geo = mesh.geometry, pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
-  const n = pos.count, out = new Float32Array(n * 4), out2 = new Float32Array(n * 2), bind = mesh.bindMatrix;
+  const n = pos.count, out = new Float32Array(n * 4), out2 = new Float32Array(n * 3), bind = mesh.bindMatrix;
   const head = (b) => V().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[sk.bones.indexOf(b)]).invert());
   const S = sides.filter(H => H.hand).map(H => {
     const hi = sk.bones.indexOf(H.hand), inv = sk.boneInverses[hi];
@@ -42,11 +42,11 @@ function gloveCoords(mesh, sides) {
     // координаты считаем для всех вершин рук (по ближней кисти): по «вдоль» (y) обрезаем рукав у голых рук
     p.copy(v).applyMatrix4(best.inv);
     out[i * 4] = p.dot(best.ax) / best.L; out[i * 4 + 1] = p.dot(best.ay) / best.L; out[i * 4 + 2] = p.dot(best.az) / best.L;
-    // вес большого пальца и его последней фаланги
-    for (let c = 0; c < 4; c++) { const j = si.getComponent(i, c), w = sw.getComponent(i, c); if (best.th.includes(j)) { out2[i * 2] += w; if (j === best.th[2]) out2[i * 2 + 1] += w; } }
+    // вес большого пальца, его последней фаланги и средней (на ней чёрная полоса у спортивных перчаток)
+    for (let c = 0; c < 4; c++) { const j = si.getComponent(i, c), w = sw.getComponent(i, c); if (best.th.includes(j)) { out2[i * 3] += w; if (j === best.th[2]) out2[i * 3 + 1] += w; if (j === best.th[1]) out2[i * 3 + 2] += w; } }
   }
   geo.setAttribute('aGlove', new THREE.BufferAttribute(out, 4));
-  geo.setAttribute('aGlove2', new THREE.BufferAttribute(out2, 2));
+  geo.setAttribute('aGlove2', new THREE.BufferAttribute(out2, 3));
 }
 // спортивные перчатки «прямые»: сглаженная (Таубин) кисть — смещение aFlat для тыла кисти и пальцев, без бугров костяшек
 function flatHands(mesh) {
@@ -140,7 +140,7 @@ const handDir = (k) => { const d = V(0.55, -0.83, 0).normalize(); return k?.hand
 const TWIST = 0.85;   // какая доля скрута кисти уходит в предплечье (запястье без скрута не «сужается»)
 const LEFT_POLE = [-1.5, -0.3, -0.2], LEFT_SH = [-0.12, 0.05, -0.1], RIGHT_POLE = [1.4, -0.5, 0.3];   // левая рука с ножом: куда тянется локоть и вынос плеча (камера)
 const RIGHT_FA = null;   // добавка к сгибу пальцев правой руки с ножом [указательный, средний, безымянный, мизинец]
-const LEFT_GUARD = [[-0.168, -0.175, -0.6], [0.782, 0.271, -0.561], [0.027, -0.915, -0.403], 0.05, [0.78, 0.215, -0.56], 0.3, 0.15, [[-0.05, 0.25, 0.2], [0.1, 0.3, 0.5], [0.15, 1.6, 1.3], [0.9, 1.6, 1.2]]];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев, сгиб каждого пальца (указательный чуть вверх и дальше прямо, средний прямой с опущенным кончиком, расслабленно; безымянный: первая фаланга прямая, дальше резко вниз за кисть; мизинец поджат)
+const LEFT_GUARD = [[-0.168, -0.175, -0.6], [0.782, 0.271, -0.561], [0.027, -0.915, -0.403], 0.05, [0.685, -0.238, -0.689], 0.2, 0.15, [[-0.05, 0.25, 0.2], [0.1, 0.3, 0.5], [0.15, 1.6, 1.3], [0.9, 1.6, 1.2]]];   // левая рука с ножом: точка ладони, пальцы, нормаль ладони (камера), сгиб пальцев, куда смотрит большой палец, его сгиб, сведение пальцев, сгиб каждого пальца (указательный чуть вверх и дальше прямо, средний прямой с опущенным кончиком, расслабленно; безымянный: первая фаланга прямая, дальше резко вниз за кисть; мизинец поджат)
 
 // Ключи [[t, a, b, ...], ...] → значения в момент t (плавно между ключами)
 function keyed(rows, t, out) {
