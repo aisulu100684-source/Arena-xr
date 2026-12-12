@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612122300';
-import { TouchControls } from './touch.js?v=202612122300';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612122300';
-import { World, MAPS } from './world.js?v=202612122300';
-import { Player } from './player.js?v=202612122300';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612122300';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612122300';
-import { skinTime } from './skins.js?v=202612122300';
-import { ViewAnim } from './viewarms.js?v=202612122300';
-import { Avatar, viewer } from './avatar.js?v=202612122300';
-import { Bot } from './bots.js?v=202612122300';
-import { FX, Audio } from './fx.js?v=202612122300';
-import { HUD } from './hud.js?v=202612122300';
-import { Net } from './net.js?v=202612122300';
-import { initUI, toast } from './ui.js?v=202612122300';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612122306';
+import { TouchControls } from './touch.js?v=202612122306';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612122306';
+import { World, MAPS } from './world.js?v=202612122306';
+import { Player } from './player.js?v=202612122306';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612122306';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612122306';
+import { skinTime } from './skins.js?v=202612122306';
+import { ViewAnim } from './viewarms.js?v=202612122306';
+import { Avatar, viewer } from './avatar.js?v=202612122306';
+import { Bot } from './bots.js?v=202612122306';
+import { FX, Audio } from './fx.js?v=202612122306';
+import { HUD } from './hud.js?v=202612122306';
+import { Net } from './net.js?v=202612122306';
+import { initUI, toast } from './ui.js?v=202612122306';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -168,7 +168,7 @@ const remotes = new Map();
 
 // ================= Оружие игрока =================
 let vanim = null;   // руки от первого лица и анимации оружия (создаётся после загрузки моделей)
-const W = { reloadDur: 1, idx: 2, prevIdx: 0, inspectT: -1, melee: null, tipPrev: null, models: {}, ammo: {}, reloadT: 0, nextShot: 0, ads: 0, kick: 0, kickRot: 0, kickYaw: 0, light: true, shootT: 0, twoHand: false, bob: 0, mvS: 0, airS: 0, swY: 0, swP: 0, lookY: null, lookP: null, triggerHeld: false, lastTrigger: false };
+const W = { reloadDur: 1, idx: 2, prevIdx: 0, inspectT: -1, melee: null, tipPrev: null, models: {}, ammo: {}, reloadT: 0, nextShot: 0, ads: 0, kick: 0, kickRot: 0, kickYaw: 0, jx: 0, jy: 0, jvx: 0, jvy: 0, light: true, shootT: 0, twoHand: false, bob: 0, mvS: 0, airS: 0, swY: 0, swP: 0, lookY: null, lookP: null, triggerHeld: false, lastTrigger: false };
 for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
 const curId = () => WEAPON_ORDER[W.idx];
 const curCfg = () => loadout[curId()];
@@ -187,6 +187,46 @@ const FOREARM = new THREE.Vector3(-0.45, 0.4, -0.8).normalize(), _xK = new THREE
 // (вбок — раз за два шага, вверх-вниз — на каждый шаг), в прыжке приподнимается вправо-вверх, при повороте камеры
 // отстаёт — сдвигается против поворота и пружинит обратно. Всё — малыми поворотами вокруг камеры: в видео ствол,
 // коробка и левая кисть сдвигаются на экране одинаково. Углы взяты по кадру 2400x1080 (1 рад ≈ 1552 px).
+// ---------- гильзы у камеры (как в видео: через ~0.07 с после выстрела из окна вправо-вверх, за край экрана за ~4 кадра) ----------
+const BRASS = { geo: null, mat: null, live: [], pend: [] };
+const _bq = new THREE.Quaternion(), _bv = new THREE.Vector3();
+function queueBrass(wm, id) {
+  if (state.vr || id === 'shotgun' || id === 'sniper') return;   // у дробовика и снайперки гильза выходит при передёргивании
+  if (wm.ej === undefined) wm.ej = wm.group.getObjectByName('M_Ejection') || null;
+  if (wm.ej) BRASS.pend.push({ t: 0.065, ej: wm.ej });
+}
+function updBrass(dt) {
+  for (let i = BRASS.pend.length - 1; i >= 0; i--) {
+    const p = BRASS.pend[i]; p.t -= dt; if (p.t > 0) continue;
+    BRASS.pend.splice(i, 1);
+    if (!p.ej.parent) continue;
+    if (!BRASS.geo) {
+      // гильза вдоль Z; на экране — как в видео (там она мельче, чем была бы настоящая у самого окна), лакированная сталь оливкового цвета
+      BRASS.geo = new THREE.CylinderGeometry(0.0025, 0.0031, 0.0215, 10, 1); BRASS.geo.rotateX(Math.PI / 2);
+      BRASS.mat = new THREE.MeshStandardMaterial({ color: 0xb5a465, metalness: 0.7, roughness: 0.35 });
+    }
+    let b = BRASS.live.find((x) => x.life <= 0);
+    if (!b) { b = { m: new THREE.Mesh(BRASS.geo, BRASS.mat), v: new THREE.Vector3(), w: new THREE.Vector3(), life: 0 }; b.m.layers.set(VM_LAYER); b.m.frustumCulled = false; BRASS.live.push(b); }
+    camera.add(b.m); b.m.visible = true;
+    p.ej.updateWorldMatrix(true, false);
+    b.m.position.copy(camera.worldToLocal(p.ej.getWorldPosition(_bv)));
+    // поперёк оружия (дном к окну), скорость в системе камеры: вправо, вверх и чуть назад
+    p.ej.getWorldQuaternion(_bq); b.m.quaternion.copy(camera.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(_bq)).multiply(new THREE.Quaternion().setFromAxisAngle(_bv.set(0, 1, 0), Math.PI / 2));
+    const r = () => Math.random() * 2 - 1;
+    b.v.set(2.1 + 0.3 * r(), 1.15 + 0.3 * r(), 0.35 + 0.35 * r());
+    b.w.set(4 * r(), 22 + 6 * r(), 8 * r());
+    b.life = 0.45;
+  }
+  for (const b of BRASS.live) {
+    if (b.life <= 0) continue;
+    b.life -= dt;
+    if (b.life <= 0) { b.m.visible = false; b.m.removeFromParent(); continue; }
+    b.v.y -= 9.8 * dt;
+    b.m.position.addScaledVector(b.v, dt);
+    const a = b.w.length() * dt; if (a > 0) b.m.quaternion.premultiply(_bq.setFromAxisAngle(_bv.copy(b.w).normalize(), a));
+  }
+}
+
 const _qM = new THREE.Quaternion(), _eM = new THREE.Euler();
 function vmMotion(g, dt) {
   const k = (r) => 1 - Math.exp(-dt * r), ground = player.onGround ? 1 : 0;
@@ -588,6 +628,7 @@ function fire(now, heavy = false) {
   for (const e of ends) fx.tracer(_v2, e);
   wm.group.getWorldQuaternion(_q1); _v3.set(0, 0, -1).applyQuaternion(_q1);
   fx.muzzleFlash(_v2, _v3, st.silenced);
+  queueBrass(wm, id);
   audio.shot(id, st.silenced, null, null);
   if (net.connected) net.send({ t: 'shot', o: r3(_v2), e: ends.flatMap(r3), w: id, s: st.silenced });
   // отдача
@@ -596,7 +637,11 @@ function fire(now, heavy = false) {
   if (state.vr) { W.kick += 0.02 * rec; W.kickRot += 0.05 * rec; haptic(xr.gunCtrl, Math.min(1, 0.3 + rec * 0.15), 30 + rec * 10); if (W.twoHand) haptic(xr.offCtrl, 0.3, 30); }
   else {
     player.pitch += rec * 0.011 * (W.ads > 0.5 ? 0.7 : 1); player.yaw += (Math.random() - 0.5) * rec * 0.006;
-    W.kick += 0.018 * rec; W.kickRot += 0.035 * rec;
+    // автоматы у бедра — как в видео: ствол не задирается и не бьёт назад, оружие резко дёргается влево и чуть вверх (пружина ниже);
+    // в прицеле и у остального оружия — прежний толчок назад с подъёмом ствола
+    const hipJ = w.auto ? 1 - W.ads : 0;
+    W.kick += 0.018 * rec * (1 - hipJ); W.kickRot += 0.035 * rec * (1 - hipJ);
+    W.jx -= 0.00665 * rec * hipJ; W.jy += 0.00135 * rec * hipJ;
   }
 }
 const r3 = (v) => [Math.round(v.x * 100) / 100, Math.round(v.y * 100) / 100, Math.round(v.z * 100) / 100];
@@ -906,6 +951,12 @@ function updateGame(dt, now) {
   animateWeapon(wm, dt);
   // --- камера и оружие ---
   W.kick *= Math.exp(-dt * 14); W.kickRot *= Math.exp(-dt * 12);
+  updBrass(dt);
+  // рывок от выстрела: пружина ω≈34 рад/с, ζ≈0.5 — в видео возврат за ~0.07 с с лёгким перелётом вправо
+  for (let n = Math.min(30, Math.ceil(dt / 0.008)), h = dt / Math.max(1, n), i = 0; i < n; i++) {
+    W.jvx += (-1129 * W.jx - 33.6 * W.jvx) * h; W.jx += W.jvx * h;
+    W.jvy += (-1129 * W.jy - 33.6 * W.jvy) * h; W.jy += W.jvy * h;
+  }
   if (!state.vr) {
     const eyeY = player.alive ? player.eye : THREE.MathUtils.lerp(player.eye, 0.35, 0.9);
     rig.position.copy(player.pos); camera.position.set(0, eyeY, 0);
@@ -931,7 +982,7 @@ function updateGame(dt, now) {
     // взгляд вниз: оружие у бедра опускается и уходит чуть влево (в видео, где смотрят в пол, оно ниже и левее, чем при взгляде прямо)
     const dn = wm.melee ? 0 : THREE.MathUtils.clamp(-player.pitch / 0.6, 0, 1) * (1 - W.ads);
     g.position.x -= 0.0070 * dn; g.position.y -= 0.0074 * dn; g.position.z += 0.0054 * dn;
-    g.position.z += W.kick;
+    g.position.z += W.kick; g.position.x += W.jx; g.position.y += W.jy;
     // клип (доставание, перезарядка, осмотр): смещение и поворот оружия; руки ставятся ниже по IK
     const o = vanim ? vanim.step(dbg.freeze ? 0 : dt) : NO_POSE;
     // от бедра ствол чуть смотрит к прицелу — видно бок оружия (как во вьюмоделях шутеров)
