@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612121722';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612121722';
-import { solveArm } from './avatar.js?v=202612121722';
+import { assets, loadGLTF } from './assets.js?v=202612121750';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612121750';
+import { solveArm } from './avatar.js?v=202612121750';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -430,7 +430,9 @@ export class ViewArms {
       if (fr?.[f] && H.fingers[f][0]) { const b = H.fingers[f][0]; b.quaternion.copy(H.rest.get(b)).multiply(_q.setFromAxisAngle(_v.set(0, 1, 0), fr[f] * H.curlSign)).multiply(_q2.setFromAxisAngle(_x, (seg ? seg[0] : c * amt[0]) * H.curlSign)); }
       // сведение пальцев вместе (spread > 0): указательный к среднему, безымянный и мизинец — тоже к нему
       const b1 = H.fingers[f][0];
-      if (spread && b1 && f !== 1) b1.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), spread * H.spreadSign * [1, 0, -1, -1.6][f]));
+      // spread — число (все к среднему) или массив по пальцам [указательный, средний, безымянный, мизинец] (+ — к среднему, у среднего — к указательному)
+      const sv = Array.isArray(spread) ? spread[f] * [1, -1, -1, -1][f] : (spread || 0) * [1, 0, -1, -1.6][f];
+      if (sv && b1) b1.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), sv * H.spreadSign));
     }
     const tc = thumb ?? Math.min(1, curl * 0.9);
     H.thumb.forEach((b, i) => { if (b) b.quaternion.copy(H.rest.get(b)).multiply(_q.setFromAxisAngle(H.thumbAxis.axis, tc * [0.35, 0.45, 0.4][i] * H.thumbAxis.sign)); });
@@ -794,6 +796,8 @@ export class ViewAnim {
       if (k) {
         const p = k.getWorldPosition(V()); const q = k.getWorldQuaternion(new THREE.Quaternion());
         if (wm.k?.handQ) q.multiply(wm.k.handQ);   // осмотр: кисть повёрнута относительно ножа
+        if (window.__hroll) q.multiply(_qHI2.setFromAxisAngle(handDir(wm.k), window.__hroll));   // отладка: крен кисти вокруг оси пальцев
+        if (window.__hyaw) q.multiply(_qHI2.setFromAxisAngle(V(0, 0.15, -1).normalize(), window.__hyaw));   // отладка: поворот кисти в плоскости ладони
         // покой: кулак довёрнут вокруг оси кисти — лежит ровно, тыльной стороной вверх, костяшки по горизонтали, как в CS2; в анимациях поворот уходит с весом handW
         // (только на экране: в VR кисть повторяет контроллер)
         const hqi = vr ? null : window.__hqi ? _qHI.setFromEuler(_eHI.set(...window.__hqi)) : wm.k?.hqIdle;
