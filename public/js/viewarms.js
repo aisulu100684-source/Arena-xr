@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612120904';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612120904';
-import { solveArm } from './avatar.js?v=202612120904';
+import { assets, loadGLTF } from './assets.js?v=202612121038';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612121038';
+import { solveArm } from './avatar.js?v=202612121038';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -135,6 +135,7 @@ function slimArms(mesh, k) {
   pos.needsUpdate = true; geo.computeBoundingSphere();
 }
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _qw = new THREE.Quaternion();
+const _qHI = new THREE.Quaternion(), _qHI2 = new THREE.Quaternion(), _eHI = new THREE.Euler();
 // направление пальцев относительно рукояти ножа: своя поза покоя (handF), в анимациях по ключам — обычная (вес handW)
 const handDir = (k) => { const d = V(0.55, -0.83, 0).normalize(); return k?.handF ? d.lerp(V(...k.handF).normalize(), k.handW ?? 1).normalize() : d; };
 const TWIST = 0.85;   // какая доля скрута кисти уходит в предплечье (запястье без скрута не «сужается»)
@@ -789,9 +790,14 @@ export class ViewAnim {
       if (k) {
         const p = k.getWorldPosition(V()); const q = k.getWorldQuaternion(new THREE.Quaternion());
         if (wm.k?.handQ) q.multiply(wm.k.handQ);   // осмотр: кисть повёрнута относительно ножа
+        // покой: кулак довёрнут вокруг оси кисти — тыльная сторона к камере, как в CS2; в анимациях поворот уходит с весом handW
+        const hqi = window.__hqi ? _qHI.setFromEuler(_eHI.set(...window.__hqi)) : wm.k?.hqIdle;
+        if (hqi && (wm.k?.handW ?? 1) > 0) q.multiply(_qHI2.identity().slerp(hqi, wm.k?.handW ?? 1));
         // осмотр: плечо правой руки вынесено вправо — предплечье идёт по диагонали из правого нижнего угла, как в CS2
-        const shR = A.R.shoulder, shW = window.__rsh ? 1 : (wm.k?.ringW ?? 0);
-        if (shR && shW > 0) A.R.shoulder = shR.clone().lerp(V(...(window.__rsh || INSP_SH)), shW);
+        // в покое плечо тоже правее (shIdle): предплечье идёт к кулаку справа, почти горизонтально
+        const shR = A.R.shoulder, shW = window.__rsh ? 1 : (wm.k?.ringW ?? 0), shI = window.__rsh ? null : wm.k?.shIdle, hw = wm.k?.handW ?? 1;
+        if (shR && shI && hw > 0) A.R.shoulder = shR.clone().lerp(V(...shI), hw);
+        if (shR && shW > 0) A.R.shoulder = A.R.shoulder.clone().lerp(V(...(window.__rsh || INSP_SH)), shW);
         // хват как у пистолетной рукояти: рукоять вдоль +X (к клинку), ладонь сбоку (справа), пальцы обхватывают снизу со стороны лезвия
         this.applyTarget(A.R, { p, f: handDir(wm.k).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: wm.k?.curl ?? 0.92, idx: window.__ridx ?? wm.k?.fIdx ?? (wm.k?.curl ?? 0.92) * (0.89 + ((wm.k?.idxIdle ?? 0.89) - 0.89) * (wm.k?.handW ?? 1)), inset: [0.068, 0.03], fa: window.__rfa || RIGHT_FA, spread: window.__rsp ?? wm.k?.fSpread, fc: window.__rfc ?? wm.k?.fCurls, fr: window.__rfr ?? wm.k?.fRoll,
           // большой палец под рукоятью: виден только его край (направление — в системе рукояти)
