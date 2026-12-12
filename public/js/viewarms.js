@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612121806';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612121806';
-import { solveArm } from './avatar.js?v=202612121806';
+import { assets, loadGLTF } from './assets.js?v=202612121835';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612121835';
+import { solveArm } from './avatar.js?v=202612121835';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -798,11 +798,13 @@ export class ViewAnim {
         if (wm.k?.handQ) q.multiply(wm.k.handQ);   // осмотр: кисть повёрнута относительно ножа
         if (window.__hroll) q.multiply(_qHI2.setFromAxisAngle(handDir(wm.k), window.__hroll));   // отладка: крен кисти вокруг оси пальцев
         if (window.__hyaw) q.multiply(_qHI2.setFromAxisAngle(V(0, 0.15, -1).normalize(), window.__hyaw));   // отладка: поворот кисти в плоскости ладони
+        if (window.__hpitch) q.multiply(_qHI2.setFromAxisAngle(V().crossVectors(handDir(wm.k), V(0, 0.15, -1).normalize()).normalize(), window.__hpitch));   // отладка: наклон пальцев к камере / от неё
         // покой: кулак довёрнут вокруг оси кисти — лежит ровно, тыльной стороной вверх, костяшки по горизонтали, как в CS2; в анимациях поворот уходит с весом handW
         // (только на экране: в VR кисть повторяет контроллер)
         const hqi = vr ? null : window.__hqi ? _qHI.setFromEuler(_eHI.set(...window.__hqi)) : wm.k?.hqIdle;
         if (hqi && (wm.k?.handW ?? 1) > 0) q.multiply(_qHI2.identity().slerp(hqi, wm.k?.handW ?? 1));
         const fR = handDir(wm.k).applyQuaternion(q), nR = V(0, 0.15, -1).normalize().applyQuaternion(q);
+        this._fR = fR; this._nR = nR;   // оси кисти — для сдвига кольца керамбита
         // осмотр: плечо правой руки вынесено вправо; в удержании рука согнута — плечо и локоть едут за запястьем
         // (запястье — как в placeHand: от точки хвата назад вдоль кисти и от ладони)
         const shR = A.R.shoulder, shW = window.__rsh ? 1 : (wm.k?.ringW ?? 0), shI = window.__rsh ? null : wm.k?.shIdle, hw = wm.k?.handW ?? 1;
@@ -821,7 +823,12 @@ export class ViewAnim {
       const kr = wm.k, f1 = A.R.fingers?.[0];
       if (kr?.ringW > 0 && kr.spin && f1?.[0] && f1[1]) {
         f1[1].updateWorldMatrix(true, false);
-        const rp = f1[0].getWorldPosition(V()).lerp(f1[1].getWorldPosition(V()), window.__ringAt ?? kr.ringAt ?? RING_AT);
+        // больше 1 — кольцо выше среднего сустава, на средней фаланге
+        const ra = window.__ringAt ?? kr.ringAt ?? RING_AT, j = ra > 1 && f1[2] ? 1 : 0;
+        const rp = f1[j].getWorldPosition(V()).lerp(f1[j + 1].getWorldPosition(V()), ra - j);
+        // сдвиг кольца от оси пальца [вдоль пальцев, вбок к большому пальцу, от ладони], м: палец проходит у края кольца, отверстие видно сбоку
+        const ro = window.__ro ?? kr.ringOfs;
+        if (ro && this._fR) rp.addScaledVector(this._fR, ro[0]).addScaledVector(V().crossVectors(this._nR, this._fR).normalize(), ro[1]).addScaledVector(this._nR, ro[2]);
         kr.spin.position.lerp(kr.spin.parent.worldToLocal(rp), kr.ringW);
       }
       // левая рука для вида, как в CS2: лежит внизу слева тыльной стороной вверх, пальцы вместе вперёд-вправо, чуть покачивается
