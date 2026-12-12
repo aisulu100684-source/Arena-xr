@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612121051';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612121051';
-import { solveArm } from './avatar.js?v=202612121051';
+import { assets, loadGLTF } from './assets.js?v=202612121059';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612121059';
+import { solveArm } from './avatar.js?v=202612121059';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -791,7 +791,8 @@ export class ViewAnim {
         const p = k.getWorldPosition(V()); const q = k.getWorldQuaternion(new THREE.Quaternion());
         if (wm.k?.handQ) q.multiply(wm.k.handQ);   // осмотр: кисть повёрнута относительно ножа
         // покой: кулак довёрнут вокруг оси кисти — тыльная сторона к камере, как в CS2; в анимациях поворот уходит с весом handW
-        const hqi = window.__hqi ? _qHI.setFromEuler(_eHI.set(...window.__hqi)) : wm.k?.hqIdle;
+        // (только на экране: в VR кисть повторяет контроллер)
+        const hqi = vr ? null : window.__hqi ? _qHI.setFromEuler(_eHI.set(...window.__hqi)) : wm.k?.hqIdle;
         if (hqi && (wm.k?.handW ?? 1) > 0) q.multiply(_qHI2.identity().slerp(hqi, wm.k?.handW ?? 1));
         // осмотр: плечо правой руки вынесено вправо — предплечье идёт по диагонали из правого нижнего угла, как в CS2
         // в покое плечо тоже правее (shIdle): предплечье идёт к кулаку справа, почти горизонтально
