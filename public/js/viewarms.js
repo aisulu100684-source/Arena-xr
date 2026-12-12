@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612120601';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612120601';
-import { solveArm } from './avatar.js?v=202612120601';
+import { assets, loadGLTF } from './assets.js?v=202612120618';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612120618';
+import { solveArm } from './avatar.js?v=202612120618';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -415,12 +415,14 @@ export class ViewArms {
     return best;
   }
 
-  setCurl(H, curl, idx, thumb, spread, fc, fa) {
+  setCurl(H, curl, idx, thumb, spread, fc, fa, fr) {
     for (let f = 0; f < 4; f++) {
       // fc — свой сгиб каждого пальца (число или [фаланга 1, 2, 3] в радианах), fa — добавка к сгибу
       const seg = Array.isArray(fc?.[f]) ? fc[f] : null, c = (seg ? 0 : (fc?.[f] ?? (f === 0 ? idx : curl))) + (fa?.[f] || 0);
       const amt = [1.05, 1.25, 0.85];
       H.fingers[f].forEach((b, i) => { if (b) b.quaternion.copy(H.rest.get(b)).multiply(_q.setFromAxisAngle(_x, (seg ? seg[i] : c * amt[i]) * H.curlSign)); });
+      // fr — поворот пальца вокруг своей оси (до сгиба): палец сгибается вбок, виден ребром (безымянный и мизинец в горсти)
+      if (fr?.[f] && H.fingers[f][0]) { const b = H.fingers[f][0]; b.quaternion.copy(H.rest.get(b)).multiply(_q.setFromAxisAngle(_v.set(0, 1, 0), fr[f] * H.curlSign)).multiply(_q2.setFromAxisAngle(_x, (seg ? seg[0] : c * amt[0]) * H.curlSign)); }
       // сведение пальцев вместе (spread > 0): указательный к среднему, безымянный и мизинец — тоже к нему
       const b1 = H.fingers[f][0];
       if (spread && b1 && f !== 1) b1.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), spread * H.spreadSign * [1, 0, -1, -1.6][f]));
@@ -788,7 +790,7 @@ export class ViewAnim {
         const p = k.getWorldPosition(V()); const q = k.getWorldQuaternion(new THREE.Quaternion());
         if (wm.k?.handQ) q.multiply(wm.k.handQ);   // осмотр: кисть повёрнута относительно ножа
         // хват как у пистолетной рукояти: рукоять вдоль +X (к клинку), ладонь сбоку (справа), пальцы обхватывают снизу со стороны лезвия
-        this.applyTarget(A.R, { p, f: handDir(wm.k).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: wm.k?.curl ?? 0.92, idx: window.__ridx ?? wm.k?.fIdx ?? (wm.k?.curl ?? 0.92) * (0.89 + ((wm.k?.idxIdle ?? 0.89) - 0.89) * (wm.k?.handW ?? 1)), inset: [0.068, 0.03], fa: window.__rfa || RIGHT_FA, spread: window.__rsp ?? wm.k?.fSpread, fc: wm.k?.fCurls,
+        this.applyTarget(A.R, { p, f: handDir(wm.k).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: wm.k?.curl ?? 0.92, idx: window.__ridx ?? wm.k?.fIdx ?? (wm.k?.curl ?? 0.92) * (0.89 + ((wm.k?.idxIdle ?? 0.89) - 0.89) * (wm.k?.handW ?? 1)), inset: [0.068, 0.03], fa: window.__rfa || RIGHT_FA, spread: window.__rsp ?? wm.k?.fSpread, fc: wm.k?.fCurls, fr: window.__rfr ?? wm.k?.fRoll,
           // большой палец под рукоятью: виден только его край (направление — в системе рукояти)
           ...(window.__rt || wm.k?.thumbDir ? { td: thumbAim(wm.k, window.__rt).applyQuaternion(q), tw: window.__rt ? 1 : Math.min(1, (wm.k.handW ?? 1) + (wm.k.thumbHW ?? 0)),
             thumb: window.__rt?.[1] ?? (wm.k.thumbCurl ?? 0.5) * (wm.k.handW ?? 1) + (wm.k.thumbK ?? Math.min(1, (wm.k?.curl ?? 0.92) * 0.9)) * (1 - (wm.k.handW ?? 1)) } : {}) }, vr ? poleR : cam.localToWorld(V(...(window.__rpole || inspPole(wm.k)))));
@@ -841,7 +843,7 @@ export class ViewAnim {
   }
 
   applyTarget(H, T, pole) {
-    this.arms.setCurl(H, T.curl, T.idx ?? T.curl, T.thumb, T.spread, T.fc, T.fa);
+    this.arms.setCurl(H, T.curl, T.idx ?? T.curl, T.thumb, T.spread, T.fc, T.fa, T.fr);
     this.arms.placeHand(H, T.p, T.f, T.n, T.inset || [0.075, 0.032], pole);
     if (T.td && (T.tw ?? 1) > 0.001) this.arms.aimThumb(H, T.td, T.tw ?? 1);
   }
