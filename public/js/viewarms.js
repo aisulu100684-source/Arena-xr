@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612121856';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612121856';
-import { solveArm } from './avatar.js?v=202612121856';
+import { assets, loadGLTF } from './assets.js?v=202612122153';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612122153';
+import { solveArm } from './avatar.js?v=202612122153';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -310,6 +310,34 @@ function drawClip(kind) {
 }
 
 const KIND = { pistol: 'pistol', smg: 'hk', ak: 'ak', m4: 'ar', shotgun: 'pump', sniper: 'bolt' };
+// постановка левой кисти на цевье: { p: сдвиг от метки, f, n, curl, idx, inset, thumb, td, spread, fc, fr } (система оружия)
+const GRIP_L = {
+  // АК: ладонь под передним краем нижнего цевья, пальцы обхватывают его справа (за цевьём их не видно), запястье ниже — как в видео
+  ak: { p: [0, -0.0123, -0.0275], f: [0.4976, 0, -0.8674], n: [0, 1, 0], curl: 0.9, idx: 0.85, inset: [0.07, 0.034] },
+};
+// правая кисть на пистолетной рукояти: { p, f, n, curl, idx, inset, thumb, td, fc }
+const GRIP_R = {
+  ak: { idx: 0.8 },   // указательный на спуске (на высоких экранах виден снизу — не торчит вдоль ствольной коробки)
+};
+// плечо (смещение от позы привязки) и точка, куда смотрит локоть (pole), в системе камеры
+const ARM = {
+  // АК: локоть внизу под цевьём — предплечье уходит из-под кисти почти вертикально вниз
+  ak: { L: { sh: [0.192, -0.191, -0.415], pole: [0.3, -1.5, -0.6] } },
+};
+// сведение пальцев числом (как в setCurl) → массивом по пальцам
+const sprA = (x) => typeof x === 'number' ? [x, 0, x, 1.6 * x] : x;
+// смешать «свои» параметры пальцев двух целей: массивы по пальцам (числа или [фаланги]); у цели без них — общий сгиб
+function mixF(a, b, u, ca, cb, ia, ib) {
+  if (!a && !b) return undefined;
+  const one = (x, f, c, i) => x?.[f] ?? (c === undefined ? 0 : f === 0 ? i ?? c : c);
+  const out = [];
+  for (let f = 0; f < 4; f++) {
+    const x = one(a, f, ca, ia), y = one(b, f, cb, ib);
+    if (Array.isArray(x) || Array.isArray(y)) { const amt = [1.05, 1.25, 0.85]; const X = Array.isArray(x) ? x : amt.map(k => x * k), Y = Array.isArray(y) ? y : amt.map(k => y * k); out.push(X.map((v, i) => v + (Y[i] - v) * u)); }
+    else out.push(x + (y - x) * u);
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 // Руки
@@ -858,8 +886,18 @@ export class ViewAnim {
       if (w > 0.001) rhT = this.blend(rhT, this.targetR('bolt'), w);
     }
     const lhT = vr && !vr.twoHand ? offT : this.blend(this.targetL(lhK.a), this.targetL(lhK.b), lhK.u);
-    this.applyTarget(A.R, rhT, poleR);
-    this.applyTarget(A.L, lhT, poleL);
+    // плечо и направление локтя у оружия (ARM: { L: { sh, pole }, R: {...} } в системе камеры), отладка — window.__garm
+    // действует, пока кисть на хвате (с магазином, у кармана и т. п. — обычные плечо и локоть)
+    const arm = vr ? null : window.__garm || ARM[I.kind], shL0 = A.L.shoulder, shR0 = A.R.shoulder;
+    const onGrip = (k) => (k.a === 'grip' ? 1 - k.u : 0) + (k.b === 'grip' ? k.u : 0);
+    const armSet = (H, a, k, sh0, pole0) => {
+      const w = a ? onGrip(k) : 0;
+      if (w > 0 && a.sh) H.shoulder = (sh0 || V()).clone().lerp(V(...a.sh), w);
+      return w > 0 && a.pole ? pole0.clone().lerp(cam.localToWorld(V(...a.pole)), w) : pole0;
+    };
+    this.applyTarget(A.R, rhT, armSet(A.R, arm?.R, rhK, shR0, poleR));
+    this.applyTarget(A.L, lhT, armSet(A.L, arm?.L, lhK, shL0, poleL));
+    A.L.shoulder = shL0; A.R.shoulder = shR0;
     this._dbg = { rhT, lhT };
     // гильза в левой руке
     const sh = c?.shell ? keyed(c.shell, t, [0])[0] > 0.5 : false;
@@ -885,6 +923,8 @@ export class ViewAnim {
       td: a.td && b.td ? a.td.clone().lerp(b.td, u).normalize() : (u < 0.5 ? a.td : b.td),
       curl: a.curl + (b.curl - a.curl) * u, idx: (a.idx ?? a.curl) + ((b.idx ?? b.curl) - (a.idx ?? a.curl)) * u,
       inset: [(a.inset?.[0] ?? 0.075) * (1 - u) + (b.inset?.[0] ?? 0.075) * u, (a.inset?.[1] ?? 0.032) * (1 - u) + (b.inset?.[1] ?? 0.032) * u],
+      // свой сгиб пальцев (сведение, сгиб по фалангам, поворот) — плавно к общему хвату другой цели
+      spread: mixF(sprA(a.spread), sprA(b.spread), u), fc: mixF(a.fc, b.fc, u, a.curl, b.curl, a.idx, b.idx), fr: mixF(a.fr, b.fr, u),
     };
   }
 
@@ -922,6 +962,8 @@ export class ViewAnim {
     }
     const p = this.markerPos('GripRight', [0, -0.12, 0.1]);
     if (I.kind === 'pistol') return this.gunTarget(p, PR.f, [-1, 0, 0], 0.9, PR.idx, [0.07, 0.03], PT[0], PR.td);
+    const g = window.__rg || GRIP_R[I.kind];   // своя постановка правой кисти (отладка — window.__rg)
+    if (g) { const T = this.gunTarget([p[0] + (g.p?.[0] || 0), p[1] + (g.p?.[1] || 0), p[2] + (g.p?.[2] || 0)], g.f || [0, 0.62, -0.78], g.n || [-1, 0, -0.05], g.curl ?? 0.88, g.idx ?? 0.42, g.inset || [0.072, 0.03], g.thumb, g.td); T.fc = g.fc; T.spread = g.spread; return T; }
     return this.gunTarget(p, [0, 0.62, -0.78], [-1, 0, -0.05], 0.88, 0.42, [0.072, 0.03]);
   }
 
@@ -975,6 +1017,9 @@ export class ViewAnim {
     const p = this.markerPos('GripLeft', [0, -0.07, -0.25]);
     p[2] += pump;
     if (kind === 'pistol') { const L = PL; return this.gunTarget([p[0] + L.p[0], p[1] + L.p[1], p[2] + L.p[2]], L.f, L.n, 0.88, 0.85, [0.07, 0.032], PT[1], L.td); }
+    // своя постановка кисти у оружия (GRIP_L), отладка — window.__lg
+    const g = window.__lg || GRIP_L[kind];
+    if (g) { const T = this.gunTarget([p[0] + g.p[0], p[1] + g.p[1], p[2] + g.p[2]], g.f, g.n, g.curl, g.idx, g.inset, g.thumb, g.td); T.spread = g.spread; T.fc = g.fc; T.fr = g.fr; return T; }
     return this.gunTarget(p, [0.72, 0.32, -0.62], [0.12, 1, 0.05], 0.78, 0.7, [0.07, 0.034]);
   }
 

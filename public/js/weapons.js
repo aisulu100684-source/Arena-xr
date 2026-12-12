@@ -1,10 +1,10 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612121856';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612121856';
-import { buildKnife, KNIVES } from './knife.js?v=202612121856';
-import { settings } from './settings.js?v=202612121856';
-import { GLOVE_IDS } from './charmat.js?v=202612121856';
+import { assets } from './assets.js?v=202612122153';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612122153';
+import { buildKnife, KNIVES } from './knife.js?v=202612122153';
+import { settings } from './settings.js?v=202612122153';
+import { GLOVE_IDS } from './charmat.js?v=202612122153';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -27,7 +27,10 @@ export const WEAPONS = {
     name: 'AK-47', cls: 'Штурмовая винтовка', model: 'real/ak', real: true, len: 0.88, att: 0.165,
     dmg: 31, head: 2.0, rpm: 600, auto: true, mag: 30, reload: 2.3, pellets: 1, spread: [0.045, 0.004], recoil: 1.55, range: 70, mobility: 0.9,
     mounts: { optic: 'marker', under: 'marker' }, relief: 0.2,
-    hand: [0.15, -0.15, -0.37], slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
+    // у камеры как в CS2-подобных шутерах: автомат крупнее реального (vmScale) и дальше — кисть на цевье выглядит меньше, ствол уходит вглубь экрана,
+    // справа снизу видна ствольная коробка, правая рука — за кадром (подобрано по кадрам видео)
+    hand: [0.1289, -0.2473, -0.3276], hipRot: [-0.0241, -0.0557, -0.1199], vmScale: 1.45,
+    slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
   },
   m4: {
     name: 'M4A1', cls: 'Карабин', model: 'real/m4', real: true, len: 0.84, att: 0.165,
@@ -442,7 +445,9 @@ export function buildWeapon(id, cfg, opts = {}) {
   // рукоять (правая рука) в системе группы — по ней ставим оружие в руку / у камеры
   inner.updateMatrix();
   out.gripR = M.GripRight ? M.GripRight.clone().applyMatrix4(inner.matrix) : new THREE.Vector3(0, -0.04, 0.05);
-  out.hip = new THREE.Vector3(...(w.hand || w.hip)).sub(M.GripRight ? out.gripR : new THREE.Vector3());
+  // vmScale — масштаб оружия у камеры на ПК (от бедра; при прицеливании и в VR — 1)
+  out.vmScale = w.vmScale || 1;
+  out.hip = new THREE.Vector3(...(w.hand || w.hip)).sub(M.GripRight ? out.gripR.clone().multiplyScalar(out.vmScale) : new THREE.Vector3());
   out.gripMarkerL = M.GripLeft ? mk(M.GripLeft.x, M.GripLeft.y, M.GripLeft.z) : out.fore;
   out.gripMarkerR = M.GripRight ? mk(M.GripRight.x, M.GripRight.y, M.GripRight.z) : null;
   out.hipRot = w.hipRot || null;
