@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612122228';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612122228';
-import { solveArm } from './avatar.js?v=202612122228';
+import { assets, loadGLTF } from './assets.js?v=202612122300';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612122300';
+import { solveArm } from './avatar.js?v=202612122300';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -312,17 +312,18 @@ function drawClip(kind) {
 const KIND = { pistol: 'pistol', smg: 'hk', ak: 'ak', m4: 'ar', shotgun: 'pump', sniper: 'bolt' };
 // постановка левой кисти на цевье: { p: сдвиг от метки, f, n, curl, idx, inset, thumb, td, spread, fc, fr } (система оружия)
 const GRIP_L = {
-  // АК: ладонь под передним краем нижнего цевья, пальцы обхватывают его справа (за цевьём их не видно), запястье ниже — как в видео
-  ak: { p: [0, -0.0123, -0.0275], f: [0.4976, 0, -0.8674], n: [0, 1, 0], curl: 0.9, idx: 0.85, inset: [0.07, 0.034] },
+  // АК: кисть обхватывает нижнее цевьё снизу-слева у переднего края, тыльной стороной к камере, большой палец вдоль цевья вверх-вперёд,
+  // запястье под цевьём — как в видео (подобрано по запястью, кончику большого пальца и наклону предплечья)
+  ak: { p: [0.0077, -0.0111, -0.0625], f: [0.2613, 0.0808, -0.9619], n: [-0.2955, 0.9553, 0], curl: 0.9, idx: 0.85, inset: [0.07, 0.034], thumb: 0.15, td: [0, 0.5, -1] },
 };
 // правая кисть на пистолетной рукояти: { p, f, n, curl, idx, inset, thumb, td, fc }
 const GRIP_R = {
-  ak: { idx: 0.8 },   // указательный на спуске (на высоких экранах виден снизу — не торчит вдоль ствольной коробки)
+  ak: { idx: 1.1 },   // указательный на спуске, согнут (кисть близко к камере — иначе палец торчит снизу вдоль ствольной коробки)
 };
 // плечо (смещение от позы привязки) и точка, куда смотрит локоть (pole), в системе камеры
 const ARM = {
-  // АК: локоть внизу под цевьём — предплечье уходит из-под кисти почти вертикально вниз
-  ak: { L: { sh: [0.192, -0.191, -0.415], pole: [0.3, -1.5, -0.6] } },
+  // АК: локоть внизу слева — предплечье уходит из-под кисти вниз-влево, как в видео
+  ak: { L: { sh: [0.04, -0.1013, -0.2525], pole: [-0.45, -1.309, -0.703] } },
 };
 // сведение пальцев числом (как в setCurl) → массивом по пальцам
 const sprA = (x) => typeof x === 'number' ? [x, 0, x, 1.6 * x] : x;
@@ -750,6 +751,8 @@ export class ViewAnim {
     } else if (name === 'inspect') c = inspectClip(kind);
     else if (name === 'draw') c = drawClip(kind);
     if (!c) return 0;
+    // АК теперь в настоящем размере ближе к камере: смещения старых клипов уменьшаем, чтобы на экране движение было прежним
+    if (kind === 'ak' && !c.real) for (const r of c.gun) { r[4] /= 1.45; r[5] /= 1.45; r[6] /= 1.45; }
     this.clip = c; this.name = name; this.t = 0; this.evI = 0; this.dropped = false;
     return c.dur;
   }
