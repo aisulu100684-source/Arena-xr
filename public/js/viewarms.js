@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612121440';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612121440';
-import { solveArm } from './avatar.js?v=202612121440';
+import { assets, loadGLTF } from './assets.js?v=202612121555';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612121555';
+import { solveArm } from './avatar.js?v=202612121555';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -141,9 +141,13 @@ const handDir = (k) => { const d = V(0.55, -0.83, 0).normalize(); return k?.hand
 const TWIST = 0.85;   // какая доля скрута кисти уходит в предплечье (запястье без скрута не «сужается»)
 const LEFT_POLE = [-1.5, -0.3, -0.2], LEFT_SH = [-0.12, 0.05, -0.1], RIGHT_POLE = [1.4, -0.5, 0.3];   // левая рука с ножом: куда тянется локоть и вынос плеча (камера)
 const RIGHT_FA = null;
-// осмотр керамбита: локоть опущен вниз (предплечье идёт к камере снизу), а не в сторону
-const INSP_POLE = [1.5, -0.4, 0.2], INSP_SH = [0.25, 0.0, -0.15];   // осмотр: локоть вправо-вниз, плечо вынесено вправо-вперёд
-const inspPole = (k) => { const w = k?.ringW ?? 0; return w > 0 ? RIGHT_POLE.map((v, i) => v + (INSP_POLE[i] - v) * w) : RIGHT_POLE; };
+// осмотр керамбита. Вход и выход: рука вытянута — локоть вправо-вниз, плечо вынесено вправо-вперёд, предплечье по диагонали из правого нижнего угла.
+// Удержание (вес k.armBend — по ключам): рука согнута, локоть внизу у самой камеры — видно только начало предплечья, круто уходящее
+// в правый нижний угол, как в CS2; плечо и локоть заданы для запястья в INSP_W и едут за ним — форма руки та же, где бы ни была кисть
+const INSP_POLE0 = [1.5, -0.4, 0.2], INSP_SH0 = [0.25, 0.0, -0.15];
+const INSP_POLE = [0.1, -0.7, -0.4], INSP_SH = [0.118, 0.121, -0.135], INSP_W = [0.144, -0.121, -0.636];
+const inspMix = (a0, a1, k, dW) => V(...a0).lerp(V(...a1).add(dW || V()), k?.armBend ?? 0);
+const inspPole = (k, dW) => { const w = k?.ringW ?? 0; return w > 0 ? V(...RIGHT_POLE).lerp(inspMix(INSP_POLE0, INSP_POLE, k, dW), w).toArray() : RIGHT_POLE; };
 // большой палец: в покое — под рукоятью (thumbDir), при осмотре — по ключам (thumbH, вверх вдоль кисти)
 const thumbAim = (k, rt) => {
   if (rt) return V(...rt[0]).normalize();
@@ -794,16 +798,19 @@ export class ViewAnim {
         // (только на экране: в VR кисть повторяет контроллер)
         const hqi = vr ? null : window.__hqi ? _qHI.setFromEuler(_eHI.set(...window.__hqi)) : wm.k?.hqIdle;
         if (hqi && (wm.k?.handW ?? 1) > 0) q.multiply(_qHI2.identity().slerp(hqi, wm.k?.handW ?? 1));
-        // осмотр: плечо правой руки вынесено вправо — предплечье идёт по диагонали из правого нижнего угла, как в CS2
-        // в покое плечо тоже правее (shIdle): предплечье идёт к кулаку справа, почти горизонтально
+        const fR = handDir(wm.k).applyQuaternion(q), nR = V(0, 0.15, -1).normalize().applyQuaternion(q);
+        // осмотр: плечо правой руки вынесено вправо; в удержании рука согнута — плечо и локоть едут за запястьем
+        // (запястье — как в placeHand: от точки хвата назад вдоль кисти и от ладони)
         const shR = A.R.shoulder, shW = window.__rsh ? 1 : (wm.k?.ringW ?? 0), shI = window.__rsh ? null : wm.k?.shIdle, hw = wm.k?.handW ?? 1;
+        const dW = !vr && shW > 0 && (wm.k?.armBend ?? 0) > 0 ? cam.worldToLocal(V().copy(p).addScaledVector(fR, -0.068).addScaledVector(V().copy(nR).addScaledVector(fR, -nR.dot(fR)).normalize(), -0.03)).sub(V(...INSP_W)) : null;
+        // в покое плечо правее (shIdle): предплечье идёт к кулаку справа, почти горизонтально
         if (shR && shI && hw > 0) A.R.shoulder = shR.clone().lerp(V(...shI), hw);
-        if (shR && shW > 0) A.R.shoulder = A.R.shoulder.clone().lerp(V(...(window.__rsh || INSP_SH)), shW);
+        if (shR && shW > 0) A.R.shoulder = A.R.shoulder.clone().lerp(window.__rsh ? V(...window.__rsh) : inspMix(INSP_SH0, INSP_SH, wm.k, dW), shW);
         // хват как у пистолетной рукояти: рукоять вдоль +X (к клинку), ладонь сбоку (справа), пальцы обхватывают снизу со стороны лезвия
-        this.applyTarget(A.R, { p, f: handDir(wm.k).applyQuaternion(q), n: V(0, 0.15, -1).normalize().applyQuaternion(q), curl: wm.k?.curl ?? 0.92, idx: window.__ridx ?? wm.k?.fIdx ?? (wm.k?.curl ?? 0.92) * (0.89 + ((wm.k?.idxIdle ?? 0.89) - 0.89) * (wm.k?.handW ?? 1)), inset: [0.068, 0.03], fa: window.__rfa || RIGHT_FA, spread: window.__rsp ?? wm.k?.fSpread, fc: window.__rfc ?? wm.k?.fCurls, fr: window.__rfr ?? wm.k?.fRoll,
+        this.applyTarget(A.R, { p, f: fR, n: nR, curl: wm.k?.curl ?? 0.92, idx: window.__ridx ?? wm.k?.fIdx ?? (wm.k?.curl ?? 0.92) * (0.89 + ((wm.k?.idxIdle ?? 0.89) - 0.89) * (wm.k?.handW ?? 1)), inset: [0.068, 0.03], fa: window.__rfa || RIGHT_FA, spread: window.__rsp ?? wm.k?.fSpread, fc: window.__rfc ?? wm.k?.fCurls, fr: window.__rfr ?? wm.k?.fRoll,
           // большой палец под рукоятью: виден только его край (направление — в системе рукояти)
           ...(window.__rt || wm.k?.thumbDir ? { td: thumbAim(wm.k, window.__rt).applyQuaternion(q), tw: window.__rt ? 1 : Math.min(1, (wm.k.handW ?? 1) + (wm.k.thumbHW ?? 0)),
-            thumb: window.__rt?.[1] ?? (wm.k.thumbCurl ?? 0.5) * (wm.k.handW ?? 1) + (wm.k.thumbK ?? Math.min(1, (wm.k?.curl ?? 0.92) * 0.9)) * (1 - (wm.k.handW ?? 1)) } : {}) }, vr ? poleR : cam.localToWorld(V(...(window.__rpole || inspPole(wm.k)))));
+            thumb: window.__rt?.[1] ?? (wm.k.thumbCurl ?? 0.5) * (wm.k.handW ?? 1) + (wm.k.thumbK ?? Math.min(1, (wm.k?.curl ?? 0.92) * 0.9)) * (1 - (wm.k.handW ?? 1)) } : {}) }, vr ? poleR : cam.localToWorld(V(...(window.__rpole || inspPole(wm.k, dW)))));
         A.R.shoulder = shR;
       }
       // осмотр керамбита: кольцо надето на указательный палец — центр кольца (начало узла вращения) ставим на основную фалангу
