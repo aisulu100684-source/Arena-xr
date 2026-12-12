@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612121059';
-import { TouchControls } from './touch.js?v=202612121059';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612121059';
-import { World, MAPS } from './world.js?v=202612121059';
-import { Player } from './player.js?v=202612121059';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612121059';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612121059';
-import { skinTime } from './skins.js?v=202612121059';
-import { ViewAnim } from './viewarms.js?v=202612121059';
-import { Avatar, viewer } from './avatar.js?v=202612121059';
-import { Bot } from './bots.js?v=202612121059';
-import { FX, Audio } from './fx.js?v=202612121059';
-import { HUD } from './hud.js?v=202612121059';
-import { Net } from './net.js?v=202612121059';
-import { initUI, toast } from './ui.js?v=202612121059';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612121111';
+import { TouchControls } from './touch.js?v=202612121111';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612121111';
+import { World, MAPS } from './world.js?v=202612121111';
+import { Player } from './player.js?v=202612121111';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612121111';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612121111';
+import { skinTime } from './skins.js?v=202612121111';
+import { ViewAnim } from './viewarms.js?v=202612121111';
+import { Avatar, viewer } from './avatar.js?v=202612121111';
+import { Bot } from './bots.js?v=202612121111';
+import { FX, Audio } from './fx.js?v=202612121111';
+import { HUD } from './hud.js?v=202612121111';
+import { Net } from './net.js?v=202612121111';
+import { initUI, toast } from './ui.js?v=202612121111';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -90,18 +90,42 @@ function vmToWorld(v) {
   v.x *= k; v.y *= k;
   return camera.localToWorld(v);
 }
+// Своё оружие и руки отражают яркое студийное окружение (envMap). В тени (солнце закрыто арками и стенами)
+// отражения приглушаем, иначе клинок и металл светятся белым на тёмной карте. Множитель плавно следует за тем,
+// видно ли солнце из глаз; материалы меняем только на время прохода оружия и сразу возвращаем.
+let vmEnvK = 1;
+const _sunD = new THREE.Vector3(), _eye = new THREE.Vector3(), _vmMats = new Set();
+function updateVmShade(dt) {
+  if (window.__vmEnvK != null) { vmEnvK = window.__vmEnvK; return; }   // отладка автотестов
+  if (!world.bvh || !world.sun) return;
+  _sunD.copy(world.sun.position).sub(world.sun.target.position).normalize();
+  const lit = !world.raycast(camera.getWorldPosition(_eye), _sunD, 150);
+  vmEnvK += ((lit ? 1 : 0.35) - vmEnvK) * Math.min(1, dt * 4);
+}
+function vmEnv(on) {
+  if (on) {
+    if (vmEnvK > 0.995) return;
+    const add = (o) => o.traverse((c) => { if (!c.isMesh || !c.visible) return; for (const m of Array.isArray(c.material) ? c.material : [c.material]) if (m && 'envMapIntensity' in m) _vmMats.add(m); });
+    for (const c of camera.children) add(c);
+    if (vanim?.arms) add(vanim.arms.group);
+    for (const m of _vmMats) { m.userData.envBase = m.envMapIntensity; m.envMapIntensity *= vmEnvK; }
+  } else {
+    for (const m of _vmMats) m.envMapIntensity = m.userData.envBase;
+    _vmMats.clear();
+  }
+}
 function renderVM() {
   const bg = scene.background, au = renderer.autoClear, su = renderer.shadowMap.autoUpdate;
   scene.background = null; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
   renderer.clearDepth();
-  renderer.render(scene, vmCam);
+  vmEnv(true); renderer.render(scene, vmCam); vmEnv(false);
   scene.background = bg; renderer.autoClear = au; renderer.shadowMap.autoUpdate = su;
 }
 class VMPass extends RenderPass {
   render(r, w, readBuffer, dt, mask) {
     const bg = scene.background, su = r.shadowMap.autoUpdate;
     scene.background = null; r.shadowMap.autoUpdate = false;
-    super.render(r, w, readBuffer, dt, mask);
+    vmEnv(true); super.render(r, w, readBuffer, dt, mask); vmEnv(false);
     scene.background = bg; r.shadowMap.autoUpdate = su;
   }
 }
@@ -1175,7 +1199,7 @@ renderer.setAnimationLoop(() => {
       camera.getWorldPosition(_v1);
       updateScope(wm, renderer, scene, _v1, [wm.group, laser, laserDot, ...(hud.vr ? [hud.vr.head.mesh, hud.vr.vign] : [])]);
     }
-    if (renderer.xr.isPresenting) camera.layers.enable(VM_LAYER); else { camera.layers.disable(VM_LAYER); syncVM(); }
+    if (renderer.xr.isPresenting) camera.layers.enable(VM_LAYER); else { camera.layers.disable(VM_LAYER); syncVM(); updateVmShade(dt); }
     if (dbg.cam) { renderer.render(scene, dbg.cam); if (dbg.vm) renderVM(); }  // отладочная камера автотестов
     else if (renderer.xr.isPresenting) renderer.render(scene, camera);   // в VR оружие в настоящих руках — обычный проход
     else if (settings.bloom) { ensureComposer(); bloomPass.enabled = true; composer.render(); }
@@ -1222,4 +1246,4 @@ state.arsenalWeapon = 'ak';
 })();
 
 // для отладки и автотестов
-window.__arena = { startReload, dbgVanim: () => vanim, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, equip, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };
+window.__arena = { startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, equip, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };
