@@ -1,6 +1,6 @@
 // Визуальные эффекты и процедурный звук (без внешних аудиофайлов).
 import * as THREE from 'three';
-import { settings } from './settings.js?v=202612132122';
+import { settings } from './settings.js?v=202612132146';
 
 function flashTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -36,7 +36,7 @@ export class FX {
     this.flashMat = new THREE.SpriteMaterial({ map: flashTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false });
     this.holeMat = new THREE.MeshBasicMaterial({ map: holeTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     this.holeGeo = new THREE.PlaneGeometry(0.07, 0.07);
-    this.flashLight = new THREE.PointLight(0xffb060, 0, 9, 2); scene.add(this.flashLight);
+    this.flashLight = new THREE.PointLight(0xffb060, 0, 6, 2); scene.add(this.flashLight);
     // частицы
     const N = 400;
     this.pGeo = new THREE.BufferGeometry();
@@ -64,7 +64,7 @@ export class FX {
     s.position.copy(pos).addScaledVector(dir, 0.04);
     const k = 0.14 + Math.random() * 0.08; s.scale.set(k, k, k); s.material.rotation = Math.random() * 6;
     s.userData.life = 0.05; this.scene.add(s); this.flashes.push(s);
-    if (settings.dynLights) { this.flashLight.position.copy(pos); this.flashLight.intensity = 6; this.flashLife = 0.05; }
+    if (settings.dynLights) { this.flashLight.position.copy(pos); this.flashLight.intensity = 1.6; this.flashLife = 0.05; }
   }
 
   impact(point, normal, kind = 'wall') {
@@ -101,7 +101,7 @@ export class FX {
       const f = this.flashes[i]; f.userData.life -= dt;
       if (f.userData.life <= 0) { this.scene.remove(f); this.flashes.splice(i, 1); }
     }
-    if (this.flashLife > 0) { this.flashLife -= dt; if (this.flashLife <= 0) this.flashLight.intensity = 0; }
+    if (this.flashLife > 0) { this.flashLife -= dt; this.flashLight.intensity = this.flashLife > 0 ? 1.6 * this.flashLife / 0.05 : 0; }
     let any = false;
     for (let j = 0; j < this.pN; j++) {
       if (this.pLife[j] <= 0) continue;
