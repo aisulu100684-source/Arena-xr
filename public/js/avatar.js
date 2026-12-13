@@ -2,11 +2,12 @@
 // руки держат оружие через IK, корпус наклоняется по направлению взгляда, хитбоксы, ник.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612131638';
-import { buildWeapon, disposeWeapon, WEAPONS } from './weapons.js?v=202612131638';
-import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr } from './charmat.js?v=202612131638';
+import { assets } from './assets.js?v=202612131952';
+import { buildWeapon, disposeWeapon, WEAPONS } from './weapons.js?v=202612131952';
+import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr } from './charmat.js?v=202612131952';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _seg = new THREE.Line3(), _cp = new THREE.Vector3(), _rp = new THREE.Vector3();
+const _sa = new THREE.Vector3(), _sb = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const HEIGHT = 1.8;
 const LOCO = {
@@ -265,14 +266,8 @@ export class Avatar {
     if (!this.alive) return null;
     const crouch = this.crouch ? 0.4 : 0;
     this.headPos(_v);
-    let best = null;
-    const tHead = raySphere(origin, dir, _v, 0.15);
-    if (tHead !== null && tHead < maxDist) best = { dist: tHead, head: true };
     const p = this.root.position;
-    _seg.start.set(p.x, p.y + 0.3, p.z); _seg.end.set(p.x, p.y + 1.42 - crouch, p.z);
-    const tBody = rayCapsule(origin, dir, _seg, 0.26, maxDist);
-    if (tBody !== null && (!best || tBody < best.dist - 0.02)) best = { dist: tBody, head: false };
-    return best;
+    return hitHeadBody(origin, dir, maxDist, _v, 0.15, _sa.set(p.x, p.y + 0.3, p.z), _sb.set(p.x, p.y + 1.42 - crouch, p.z), 0.26);
   }
 
   dispose() {
@@ -291,6 +286,27 @@ export function raySphere(o, d, c, r) {
   return t >= 0 ? t : null;
 }
 
+// Попадание: голова (сфера) или тело (вертикальная капсула от ног до плеч). Верхняя полусфера капсулы по высоте
+// заходит на голову, а выше шеи тела нет: раньше выстрел в центр головы засчитывался как в тело. Теперь вход в капсулу
+// выше шеи — не тело: это голова, если луч её задел, иначе промах; луч сверху вниз попадает в тело там,
+// где внутри капсулы опускается ниже шеи.
+export function hitHeadBody(o, d, maxDist, headC, headR, segA, segB, bodyR) {
+  let best = null;
+  const tHead = raySphere(o, d, headC, headR);
+  if (tHead !== null && tHead < maxDist) best = { dist: tHead, head: true };
+  _seg.start.copy(segA); _seg.end.copy(segB);
+  let tBody = rayCapsule(o, d, _seg, bodyR, maxDist);
+  const neckY = headC.y - headR * 0.8;
+  if (tBody !== null && o.y + d.y * tBody >= neckY) {
+    tBody = null;
+    if (d.y < -1e-4) {
+      const tn = (neckY - o.y) / d.y, x = o.x + d.x * tn - segA.x, z = o.z + d.z * tn - segA.z;
+      if (tn > 0 && tn < maxDist && x * x + z * z < bodyR * bodyR) tBody = tn;
+    }
+  }
+  if (tBody !== null && (!best || tBody < best.dist - 0.02)) best = { dist: tBody, head: false };
+  return best;
+}
 function rayCapsule(o, d, seg, r, maxDist) {
   const ray = new THREE.Ray(o, d);
   const distSq = ray.distanceSqToSegment(seg.start, seg.end, _rp, _cp);

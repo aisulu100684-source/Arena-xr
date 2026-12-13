@@ -25,7 +25,7 @@ const MIME = {
 const WEAPON_LIMITS = {
   pistol: { max: 53 * 2.0, rpm: 420, pellets: 1 },
   smg: { max: 19 * 1.8, rpm: 850, pellets: 1 },
-  ak: { max: 31 * 2.0, rpm: 600, pellets: 1 },
+  ak: { max: 31 * 4.0, rpm: 600, pellets: 1 },   // в голову — насмерть с одного выстрела
   m4: { max: 27 * 2.0, rpm: 760, pellets: 1 },
   shotgun: { max: 14 * 1.5, rpm: 75, pellets: 9 },
   sniper: { max: 115 * 2.5, rpm: 45, pellets: 1 },

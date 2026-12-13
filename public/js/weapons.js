@@ -1,10 +1,10 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612131638';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612131638';
-import { buildKnife, KNIVES } from './knife.js?v=202612131638';
-import { settings } from './settings.js?v=202612131638';
-import { GLOVE_IDS } from './charmat.js?v=202612131638';
+import { assets } from './assets.js?v=202612131952';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612131952';
+import { buildKnife, KNIVES } from './knife.js?v=202612131952';
+import { settings } from './settings.js?v=202612131952';
+import { GLOVE_IDS } from './charmat.js?v=202612131952';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -25,7 +25,9 @@ export const WEAPONS = {
   },
   ak: {
     name: 'AK-47', cls: 'Штурмовая винтовка', model: 'real/ak', real: true, len: 0.88, att: 0.165,
-    dmg: 31, head: 2.0, rpm: 600, auto: true, mag: 30, reload: 2.3, pellets: 1, spread: [0.045, 0.004], recoil: 1.55, range: 70, mobility: 0.9,
+    // 4 попадания в любую часть тела, кроме головы (3×31 = 93 < 100, с глушителем 4×29.5 > 100), в голову — сразу насмерть (×4);
+    // урон не падает с расстоянием
+    dmg: 31, head: 4.0, noFalloff: true, rpm: 600, auto: true, mag: 30, reload: 2.3, pellets: 1, spread: [0.045, 0.004], recoil: 1.55, range: 70, mobility: 0.9,
     mounts: { optic: 'marker', under: 'marker' }, relief: 0.2,
     // у камеры как в CounterFlame: настоящий размер, в покое ~0.54 м от глаза — ствольная коробка не закрывает пол-экрана,
     // правая рука за кадром (подобрано по точкам кадра: мушка, целик, защёлка и задний край крышки ствольной коробки; вниз — смещение в main.js)

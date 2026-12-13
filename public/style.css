@@ -100,6 +100,8 @@ kbd{display:inline-block;background:#1f2732;border:1px solid var(--line);border-
 #hitmarker.show{opacity:1;transition:none}
 #hitmarker.head{filter:drop-shadow(0 0 2px var(--red)) sepia(1) saturate(9) hue-rotate(-30deg)}
 #vignette{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,0,0,.65));transition:opacity .4s}
+#death-red{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(175,0,0,.42) 30%,rgba(110,0,0,.78));transition:opacity .3s}
+#death-red.on{opacity:1}
 #killfeed{position:absolute;right:18px;top:16px;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
 #killfeed div{background:rgba(0,0,0,.55);padding:4px 10px;border-radius:5px;font-size:14px}
 #killfeed .me{box-shadow:inset 0 0 0 1px var(--acc)}

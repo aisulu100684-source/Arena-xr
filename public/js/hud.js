@@ -1,7 +1,7 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS } from './weapons.js?v=202612131638';
-import { knifeName } from './knife.js?v=202612131638';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS } from './weapons.js?v=202612131952';
+import { knifeName } from './knife.js?v=202612131952';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,6 +57,8 @@ export class HUD {
     this.hitT = 0.15; this.hitHead = head;
   }
   damage(amount) { this.dmgT = Math.min(1, this.dmgT + amount / 40); }
+  // при смерти экран красный до возрождения
+  deathRed(on) { this.dead = !!on; $('death-red')?.classList.toggle('on', this.dead); }
   message(text, time = 2) { $('center-msg').textContent = text; this.msgT = time; this.msg = text; }
   kill(killer, victim, weapon, head, mine) {
     const wn = weapon === 'fall' ? 'упал' : (WEAPONS[weapon]?.melee ? 'нож' : WEAPONS[weapon]?.name || weapon);
@@ -134,7 +136,7 @@ export class HUD {
 
   updateVR() {
     const v = this.vr;
-    v.vign.material.opacity = this.dmgT * 0.5;
+    v.vign.material.opacity = Math.max(this.dmgT * 0.5, this.dead ? 0.6 : 0);
     if (this.hitT <= 0) v.hitX.visible = false;
     const feed = this.feed.slice(0, 3).map(f => f.text).join('|');
     const show = this.msg || feed;

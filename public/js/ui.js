@@ -1,11 +1,11 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612131638';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef } from './weapons.js?v=202612131638';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612131638';
-import { SKINS } from './skins.js?v=202612131638';
-import { GLOVES } from './charmat.js?v=202612131638';
-import { MAPS } from './world.js?v=202612131638';
-import { fetchRooms, isClaudeSite, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612131638';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612131952';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef } from './weapons.js?v=202612131952';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612131952';
+import { SKINS } from './skins.js?v=202612131952';
+import { GLOVES } from './charmat.js?v=202612131952';
+import { MAPS } from './world.js?v=202612131952';
+import { fetchRooms, isClaudeSite, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612131952';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -102,7 +102,8 @@ export function initUI(app) {
       ['Урон', st.dmg * st.pellets / 130, Math.round(st.dmg) + (st.pellets > 1 ? '×' + st.pellets : '')],
       ['Скорострельность', st.rpm / 900, st.rpm],
       ['Контроль отдачи', 1 - st.recoil / 5, Math.round((1 - st.recoil / 5) * 100)],
-      ['Точность', 1 - Math.min(1, st.spreadHip / 0.09), Math.round((1 - Math.min(1, st.spreadHip / 0.09)) * 100)],
+      // пули летят точно в прицел; у дробовика точность — по размеру узора дроби
+      ['Точность', st.pellets > 1 ? 1 - Math.min(1, st.spreadHip / 0.09) : 1, st.pellets > 1 ? Math.round((1 - Math.min(1, st.spreadHip / 0.09)) * 100) : 100],
       ['Мобильность', st.mobility, Math.round(st.mobility * 100)],
       ['Кратность', st.zoom / 8, st.zoom + 'x'],
     ];

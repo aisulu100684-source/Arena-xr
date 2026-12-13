@@ -1,6 +1,6 @@
 // Визуальные эффекты и процедурный звук (без внешних аудиофайлов).
 import * as THREE from 'three';
-import { settings } from './settings.js?v=202612131638';
+import { settings } from './settings.js?v=202612131952';
 
 function flashTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -125,8 +125,12 @@ const SOUND_PROFILES = {
   sniper: { f: 1100, len: 0.55, gain: 1.0, body: 60 },
 };
 
+// звуки из файлов (assets/sounds): попадание в голову и смерть. Шлем (hs_helmet) и урон от падения (fall_dmg)
+// лежат там же — подключим, когда в игре появятся шлем и урон от падения
+const SAMPLES = { hsHit: 'hs_hit', hsKill: 'hs_kill', deathHead: 'death_head', death: 'death' };
+
 export class Audio {
-  constructor() { this.ctx = null; this.listener = null; }
+  constructor() { this.ctx = null; this.listener = null; this.buf = {}; }
   ensure() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
@@ -134,8 +138,21 @@ export class Audio {
       this.master = this.ctx.createGain(); this.master.gain.value = settings.volume; this.master.connect(this.ctx.destination);
       const len = this.ctx.sampleRate * 0.6; this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    } catch { this.ctx = null; }
+    } catch { this.ctx = null; return; }
+    // файлы грузим сразу (они маленькие), чтобы звук смерти не опаздывал
+    for (const [k, f] of Object.entries(SAMPLES)) {
+      fetch(`assets/sounds/${f}.mp3`).then((r) => r.arrayBuffer()).then((a) => this.ctx.decodeAudioData(a)).then((b) => { this.buf[k] = b; }).catch(() => {});
+    }
   }
+  sample(name, vol = 1) {
+    const b = this.buf[name]; if (!this.ctx || !b) return;
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    s.buffer = b; g.gain.value = vol; s.connect(g).connect(this.master); s.start();
+  }
+  // в меня попали: в голову (не насмерть) — звук попадания в голову, в тело — прежний короткий удар
+  hurtBy(head) { if (head && this.buf.hsHit) this.sample('hsHit', 0.9); else this.hurt(); }
+  // моя смерть: в голову — death5 + «попадание в голову 2», иначе — обычный звук смерти
+  myDeath(head) { if (head) { this.sample('deathHead', 0.9); this.sample('hsKill', 0.9); } else this.sample('death', 0.9); }
   setVolume(v) { if (this.master) this.master.gain.value = v; }
 
   // pos — мировая позиция (null = свой выстрел), listener — {pos, quat}
