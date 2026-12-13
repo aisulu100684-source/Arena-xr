@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612130523';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612130523';
-import { solveArm } from './avatar.js?v=202612130523';
+import { assets, loadGLTF } from './assets.js?v=202612130528';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612130528';
+import { solveArm } from './avatar.js?v=202612130528';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -344,13 +344,37 @@ function inspectClip(kind) {
   return c;
 }
 
+// АК (как в видео): автомат поднимается снизу, левая рука через верх берётся за рукоятку затвора и передёргивает её
+// (автомат при этом повёрнут правым боком вверх, как при перезарядке), потом возвращается в покой; ready — с какой доли можно стрелять
+function akDraw() {
+  return {
+    real: true, spline: true, dur: 0.84, ready: 0.78,
+    gun: [[0, 0.45, 0.30, 0.10, -0.03, -0.30, -0.05],
+      [0.083, 0.383, 0.353, 0.288, -0.046, -0.152, -0.047],
+      [0.143, 0.383, 0.353, 0.288, -0.118, -0.073, -0.047],
+      [0.202, 0.383, 0.353, 0.40, -0.148, -0.004, -0.047],
+      [0.262, 0.307, 0.417, 1.536, -0.189, -0.040, -0.026],
+      [0.381, 0.313, 0.445, 1.617, -0.237, -0.063, -0.067],
+      [0.5, 0.307, 0.417, 1.45, -0.193, -0.027, -0.026],
+      [0.619, 0.312, 0.478, 1.0, -0.176, -0.012, -0.060],
+      [0.738, 0.325, 0.280, 0.45, -0.090, 0.009, -0.019],
+      [0.857, 0.12, 0.10, 0.10, -0.03, 0.01, 0],
+      [1, ...REST]],
+    lh: [[0, 'pocket'], [0.04, 'pocket'], [0.17, 'chOver'], [0.262, 'chTop'], [0.5, 'chTop'], [0.6, 'chOver'], [0.85, 'grip'], [1, 'grip']],
+    rh: [[0, 'low'], [0.62, 'low'], [0.78, 'grip'], [1, 'grip']],
+    ch: [[0, 0], [0.3, 0], [0.36, 0.1], [0.42, 0]],
+    ev: [[0.36, 'rack'], [0.42, 'forward']],
+  };
+}
+
 function drawClip(kind) {
+  if (kind === 'ak') return akDraw();
   const c = {
     dur: kind === 'pistol' ? 0.45 : 0.6,
     gun: [[0, -0.9, 0.35, 0.5, 0.05, -0.22, 0.06], [0.55, 0.06, -0.02, -0.04, 0, 0.004, 0], [0.8, -0.015, 0, 0.01, 0, -0.002, 0], [1, ...REST]],
     lh: [[0, 'grip'], [1, 'grip']], rh: [[0, 'grip'], [1, 'grip']], ev: [],
   };
-  if (kind === 'ar' || kind === 'hk' || kind === 'ak') { c.lh = [[0, 'pocket'], [0.5, 'grip'], [1, 'grip']]; }
+  if (kind === 'ar' || kind === 'hk') { c.lh = [[0, 'pocket'], [0.5, 'grip'], [1, 'grip']]; }
   return c;
 }
 

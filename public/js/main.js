@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612130523';
-import { TouchControls } from './touch.js?v=202612130523';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612130523';
-import { World, MAPS } from './world.js?v=202612130523';
-import { Player } from './player.js?v=202612130523';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612130523';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612130523';
-import { skinTime } from './skins.js?v=202612130523';
-import { ViewAnim } from './viewarms.js?v=202612130523';
-import { Avatar, viewer } from './avatar.js?v=202612130523';
-import { Bot } from './bots.js?v=202612130523';
-import { FX, Audio } from './fx.js?v=202612130523';
-import { HUD } from './hud.js?v=202612130523';
-import { Net } from './net.js?v=202612130523';
-import { initUI, toast } from './ui.js?v=202612130523';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612130528';
+import { TouchControls } from './touch.js?v=202612130528';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612130528';
+import { World, MAPS } from './world.js?v=202612130528';
+import { Player } from './player.js?v=202612130528';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612130528';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612130528';
+import { skinTime } from './skins.js?v=202612130528';
+import { ViewAnim } from './viewarms.js?v=202612130528';
+import { Avatar, viewer } from './avatar.js?v=202612130528';
+import { Bot } from './bots.js?v=202612130528';
+import { FX, Audio } from './fx.js?v=202612130528';
+import { HUD } from './hud.js?v=202612130528';
+import { Net } from './net.js?v=202612130528';
+import { initUI, toast } from './ui.js?v=202612130528';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -278,7 +278,11 @@ function equip(i, silent) {
   wm.group.position.copy(wm.hip);
   W.reloadT = 0; W.nextShot = performance.now() / 1000 + 0.35; W.kick = 0.12; W.inspectT = -1; W.melee = null;
   wm.anim.fire = 9; wm.anim.reload = 0;
-  if (vanim) { vanim.bind(wm); vanim.stop(); if (!state.vr) vanim.play('draw'); }
+  if (vanim) {
+    vanim.bind(wm); vanim.stop();
+    // у клипа доставания может быть своя готовность (АК передёргивает затвор — стрелять можно, когда автомат почти в покое)
+    if (!state.vr) { const d = vanim.play('draw'), r = vanim.clip?.ready; if (r) W.nextShot = Math.max(W.nextShot, performance.now() / 1000 + d * r); }
+  }
   if (wm.melee) { knifeDraw(wm); if (!silent) setTimeout(() => audio.flip(), 120); }
   hud.setWeapon(curId(), curCfg(), W.idx); hud.setAmmo(W.ammo[curId()], WEAPONS[curId()].mag, false);
   if (state.vr) hud.attachGunAmmo(wm);
