@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612130647';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612130647';
-import { solveArm } from './avatar.js?v=202612130647';
+import { assets, loadGLTF } from './assets.js?v=202612131245';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612131245';
+import { solveArm } from './avatar.js?v=202612131245';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -367,7 +367,8 @@ function akInspect() {
       [k(7.05), 0.027, 0.3336, 0, -0.0777, 0.0069, 0.0148],
       [k(7.2), 0.0187, 0.254, 0, -0.0291, 0.0137, -0.0452],
       [1, ...REST]],
-    lh: [[0, 'grip'], [k(5.72), 'grip'], [k(5.95), 'open'], [k(6.85), 'open'], [k(7.05), 'grip'], [1, 'grip']],
+    // левая кисть: в профиль цевьё лежит на раскрытой ладони (3.5–5.55 с), потом снова хват; после переворота — раскрыта и двигается (5.95–6.85 с)
+    lh: [[0, 'grip'], [k(3.4), 'grip'], [k(3.53), 'cradle'], [k(5.55), 'cradle'], [k(5.72), 'grip'], [k(5.95), 'open'], [k(6.3), 'open2'], [k(6.62), 'open3'], [k(6.85), 'open4'], [k(7.05), 'grip'], [1, 'grip']],
     rh: [[0, 'grip'], [1, 'grip']],
     ev: [[k(3.42), 'cloth'], [k(5.75), 'cloth'], [k(6.95), 'cloth']],
   };
@@ -410,9 +411,10 @@ function drawClip(kind) {
 const KIND = { pistol: 'pistol', smg: 'hk', ak: 'ak', m4: 'ar', shotgun: 'pump', sniper: 'bolt' };
 // постановка левой кисти на цевье: { p: сдвиг от метки, f, n, curl, idx, inset, thumb, td, spread, fc, fr } (система оружия)
 const GRIP_L = {
-  // АК: кисть обхватывает нижнее цевьё снизу-слева у переднего края, тыльной стороной к камере, большой палец вдоль цевья вверх-вперёд,
-  // запястье под цевьём — как в видео (подобрано по запястью, кончику большого пальца и наклону предплечья)
-  ak: { p: [0.0077, -0.0111, -0.0625], f: [0.2613, 0.0808, -0.9619], n: [-0.2955, 0.9553, 0], curl: 0.9, idx: 0.85, inset: [0.07, 0.034], thumb: 0.15, td: [0, 0.5, -1] },
+  // АК: кисть снизу-слева под нижним цевьём, пальцы обхватывают его справа (не лежат сверху и не торчат за ствольной коробкой),
+  // тыльная сторона кисти к камере и закрывает низ цевья, запястье ниже-левее, предплечье уходит вниз-влево — как в видео 1 (2.9 с);
+  // подобрано по контуру перчатки и предплечья в кадре видео (совпадение 0.62 против 0.54 у прежнего хвата)
+  ak: { p: [0.0077, -0.0171, -0.0505], f: [0.5325, 0.1647, -0.8303], n: [-0.549, 0.8138, -0.1906], curl: 0.9, idx: 0.85, inset: [0.07, 0.034], thumb: 0.15, td: [0.2579, 0.527, -0.8098] },
 };
 // правая кисть на пистолетной рукояти: { p, f, n, curl, idx, inset, thumb, td, fc }
 const GRIP_R = {
@@ -438,6 +440,25 @@ const CH_POSE = {
 // p, f, n — в системе камеры (ладонь вполоборота к камере, пальцы веером); arm — плечо и локоть (отладка — window.__open)
 const OPEN_L = { p: [-0.08, -0.125, -0.83], f: [-0.15, 0.6, -0.8], n: [-0.5, 0, 0.85], curl: 0.3, idx: 0.25, spread: 0.55, thumb: 0.35, td: [-0.3, 0.9, -0.2],
   arm: { sh: [0.04, -0.1013, -0.2525], pole: [0, -1, -0.8] } };   // локоть вниз и за автомат — предплечье скрыто за ним, как в видео
+// раскрытая кисть не замирает (как в видео): поднимается, указательный выпрямляется, остальные подгибаются веером (5.95–6.3 с),
+// потом кисть чуть оседает и снова опускается к цевью, пальцы подгибаются (до 6.85 с). dp — сдвиг ладонной точки и rot — поворот кисти [x, y, z] (рад),
+// f, n, td — направления (заменяют OPEN_L), всё в системе камеры; fc — сгиб каждого пальца [указательный, средний, безымянный, мизинец]
+// (число или [фаланга 1, 2, 3] в радианах) (отладка — window.__openK).
+// Ладонь к автомату и чуть к камере, пальцы вверх: согнутые пальцы уходят влево веером (указательный вверх, средний наискось,
+// безымянный влево, мизинец поджат), а не перекрещиваются перед камерой; большой палец к камере — за указательным
+const OPEN_F = { f: [0, 0.954, -0.301], n: [-0.9, 0.126, 0.4], td: [0.2, 0.5, 0.85], thumb: 0.3, spread: 0.22 };
+const OPEN_K = {
+  open: { ...OPEN_F, dp: [0, -0.02, 0], fc: [[0.05, 0.1, 0.05], [0.3, 0.15, 0.1], [0.5, 0.25, 0.15], [0.7, 0.4, 0.25]] },
+  open2: { ...OPEN_F, dp: [0.006, 0.004, 0.004], fc: [[0, 0, 0], [0.55, 0.1, 0.05], [1.0, 0.2, 0.1], [1.25, 0.9, 0.6]] },
+  open3: { ...OPEN_F, dp: [0.004, -0.003, 0.008], rot: [0, 0, 0.05], fc: [[0.05, 0.05, 0.05], [0.47, 0.12, 0.06], [0.9, 0.25, 0.12], [1.2, 0.95, 0.6]] },
+  // 6.85 с: кисть оседает вправо-вниз и сжимается в кулак, но ещё видна справа от цевья (не прячется за автомат)
+  open4: { ...OPEN_F, dp: [0.02, -0.022, 0], fc: [[0.6, 0.7, 0.4], [0.8, 0.9, 0.5], [0.95, 0.95, 0.55], [1.05, 0.95, 0.55]] },
+};
+// осмотр АК (видео 1, 3.5–5.55 с): цевьё лежит на полураскрытой кисти у его заднего края — ладонь вверх и к камере, пальцы уходят под цевьё,
+// большой палец вверх-вперёд к стволу; p, f, n, td — в системе оружия (сняты с кадров 4.4 и 5.0 с); arm — плечо и локоть в системе камеры:
+// локоть левее — предплечье уходит из-под кисти вниз-влево, а не столбом вниз (отладка — window.__cradle)
+const CRADLE_L = { ak: { p: [-0.02, -0.1, -0.1], f: [0.5834, 0.1614, -0.796], n: [-0.244, 0.9697, 0.0122], curl: 0.5, idx: 0.42, spread: 0.2, thumb: 0.1, td: [-0.25, 0.75, -0.6], inset: [0.07, 0.034],
+  arm: { sh: [0.04, -0.1013, -0.2525], pole: [-1.2, -1.0, -0.2] } } };
 // сведение пальцев числом (как в setCurl) → массивом по пальцам
 const sprA = (x) => typeof x === 'number' ? [x, 0, x, 1.6 * x] : x;
 // смешать «свои» параметры пальцев двух целей: массивы по пальцам (числа или [фаланги]); у цели без них — общий сгиб
@@ -1006,7 +1027,8 @@ export class ViewAnim {
     // действует, пока кисть на хвате (с магазином, у кармана и т. п. — обычные плечо и локоть)
     // у некоторых целей своё плечо и локоть (левая кисть у рукоятки затвора — CH_POSE[…].arm)
     const arm = vr ? null : window.__garm || ARM[I.kind], shL0 = A.L.shoulder, shR0 = A.R.shoulder;
-    const armOf = (side, name) => name === 'grip' ? arm?.[side] : vr || side !== 'L' ? null : name === 'open' ? (window.__open || OPEN_L).arm : CH_POSE[name] ? (window['__' + name] || CH_POSE[name][I.kind])?.arm : null;
+    const armOf = (side, name) => name === 'grip' ? arm?.[side] : vr || side !== 'L' ? null : OPEN_K[name] ? (window.__open || OPEN_L).arm
+      : name === 'cradle' ? (window.__cradle || CRADLE_L[I.kind] || CRADLE_L.ak).arm : CH_POSE[name] ? (window['__' + name] || CH_POSE[name][I.kind])?.arm : null;
     const armSet = (H, side, k, sh0, pole0) => {
       const a = armOf(side, k.a), b = armOf(side, k.b), wa = a ? 1 - k.u : 0, wb = b ? k.u : 0;
       if (wa + wb <= 0) return pole0;
@@ -1101,10 +1123,18 @@ export class ViewAnim {
     const pump = I.P.Pump ? I.P.Pump.o.position.z - I.P.Pump.p.z : 0;
     switch (name) {
       case 'pocket': return this.camTarget([-0.22, -0.62, -0.12], [0.1, 1, -0.4], [1, 0, 0], 0.7);
-      case 'open': {
-        const o = window.__open || OPEN_L, T = this.camTarget(o.p, o.f, o.n, o.curl);
-        T.idx = o.idx ?? o.curl; T.spread = o.spread; T.fc = o.fc; T.inset = o.inset;
-        if (o.td) { T.td = V(...o.td).normalize().applyQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())); T.thumb = o.thumb ?? 0.35; }
+      case 'open': case 'open2': case 'open3': case 'open4': {
+        const o = window.__open || OPEN_L, d = (window.__openK || OPEN_K)[name] || {};
+        const q = this.camera.getWorldQuaternion(new THREE.Quaternion()), r = d.rot ? new THREE.Quaternion().setFromEuler(new THREE.Euler(...d.rot)) : null;
+        const dir = (v) => { const x = V(...v).normalize(); if (r) x.applyQuaternion(r); return x.applyQuaternion(q); };
+        const p = d.dp ? o.p.map((x, i) => x + d.dp[i]) : o.p;
+        const T = { p: this.camera.localToWorld(V(...p)), f: dir(d.f || o.f), n: dir(d.n || o.n), curl: d.curl ?? o.curl, idx: d.idx ?? o.idx ?? o.curl, spread: d.spread ?? o.spread, fc: d.fc ?? o.fc, inset: o.inset };
+        if (o.td) { T.td = dir(d.td || o.td); T.thumb = d.thumb ?? o.thumb ?? 0.35; }
+        return T;
+      }
+      case 'cradle': {
+        const c = window.__cradle || CRADLE_L[kind] || CRADLE_L.ak;
+        const T = this.gunTarget(c.p, c.f, c.n, c.curl, c.idx, c.inset, c.thumb, c.td); T.spread = c.spread; T.fc = c.fc;
         return T;
       }
       case 'mag': case 'tap': {
