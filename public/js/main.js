@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612130528';
-import { TouchControls } from './touch.js?v=202612130528';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612130528';
-import { World, MAPS } from './world.js?v=202612130528';
-import { Player } from './player.js?v=202612130528';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612130528';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612130528';
-import { skinTime } from './skins.js?v=202612130528';
-import { ViewAnim } from './viewarms.js?v=202612130528';
-import { Avatar, viewer } from './avatar.js?v=202612130528';
-import { Bot } from './bots.js?v=202612130528';
-import { FX, Audio } from './fx.js?v=202612130528';
-import { HUD } from './hud.js?v=202612130528';
-import { Net } from './net.js?v=202612130528';
-import { initUI, toast } from './ui.js?v=202612130528';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612130553';
+import { TouchControls } from './touch.js?v=202612130553';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612130553';
+import { World, MAPS } from './world.js?v=202612130553';
+import { Player } from './player.js?v=202612130553';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612130553';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612130553';
+import { skinTime } from './skins.js?v=202612130553';
+import { ViewAnim } from './viewarms.js?v=202612130553';
+import { Avatar, viewer } from './avatar.js?v=202612130553';
+import { Bot } from './bots.js?v=202612130553';
+import { FX, Audio } from './fx.js?v=202612130553';
+import { HUD } from './hud.js?v=202612130553';
+import { Net } from './net.js?v=202612130553';
+import { initUI, toast } from './ui.js?v=202612130553';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -168,7 +168,7 @@ const remotes = new Map();
 
 // ================= Оружие игрока =================
 let vanim = null;   // руки от первого лица и анимации оружия (создаётся после загрузки моделей)
-const W = { reloadDur: 1, idx: 2, prevIdx: 0, inspectT: -1, melee: null, tipPrev: null, models: {}, ammo: {}, reloadT: 0, nextShot: 0, ads: 0, kick: 0, kickRot: 0, kickYaw: 0, jx: 0, jy: 0, jvx: 0, jvy: 0, light: true, shootT: 0, twoHand: false, bob: 0, mvS: 0, airS: 0, swY: 0, swP: 0, lookY: null, lookP: null, triggerHeld: false, lastTrigger: false };
+const W = { reloadDur: 1, idx: 2, prevIdx: 0, inspectT: -1, melee: null, tipPrev: null, models: {}, ammo: {}, reloadT: 0, nextShot: 0, ads: 0, kick: 0, kickRot: 0, kickYaw: 0, jx: 0, jy: 0, jvx: 0, jvy: 0, light: true, shootT: 0, twoHand: false, bob: 0, step: 0, mvS: 0, airS: 0, air1: 0, airT: 0, swY: 0, swP: 0, lookY: null, lookP: null, triggerHeld: false, lastTrigger: false };
 for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
 const curId = () => WEAPON_ORDER[W.idx];
 const curCfg = () => loadout[curId()];
@@ -228,10 +228,18 @@ function updBrass(dt) {
 }
 
 const _qM = new THREE.Quaternion(), _eM = new THREE.Euler();
+// обычный бег с АК (4.4 м/с × мобильность 0.9) в долях player.moving: в видео это и есть «ходьба» со смещением и покачиванием во всю силу
+const RUN_AK = 4.4 * 0.9 / 6.5;
 function vmMotion(g, dt) {
-  const k = (r) => 1 - Math.exp(-dt * r), ground = player.onGround ? 1 : 0;
-  W.mvS += (Math.min(1, player.moving) * ground - W.mvS) * k(7);
-  W.airS += (1 - ground - W.airS) * k(7);
+  const k = (r) => 1 - Math.exp(-dt * r);
+  // в воздухе — после прыжка сразу, при сходе с края через 0.08 с (на ступеньках не дёргается)
+  W.airT = player.onGround ? 0 : W.airT + dt;
+  const air0 = !player.onGround && (player.vel.y > 0.5 || W.airT > 0.08);
+  // ходьба: в видео смещение набирается за ~0.25 с (разгон игрока + сглаживание) и уходит за ~0.3 с после остановки
+  W.mvS += (Math.min(1, player.moving / RUN_AK) * (air0 ? 0 : 1) - W.mvS) * k(14);
+  // прыжок: в видео оружие уходит вверх-вправо за ~0.07 с после отрыва, а после приземления плавно (два звена по 0.17 с) возвращается за ~0.6 с
+  if (air0) { W.air1 += (1 - W.air1) * k(15); W.airS += (1 - W.airS) * k(15); }
+  else { W.air1 -= W.air1 * k(6); W.airS += (W.air1 - W.airS) * k(6); }
   // скорость поворота камеры → отставание; скачок больше 0.6 рад за кадр (возрождение, телепорт) не раскачивает
   let dy = player.yaw - (W.lookY ?? player.yaw);
   const dp = player.pitch - (W.lookP ?? player.pitch);
@@ -242,12 +250,14 @@ function vmMotion(g, dt) {
   const ok = dt > 1e-4 && Math.abs(dy) < 0.6 && Math.abs(dp) < 0.6;
   const tY = ok ? THREE.MathUtils.clamp(-dy / dt * ks, -0.075, 0.075) : 0, tP = ok ? THREE.MathUtils.clamp(-dp / dt * ks, -0.05, 0.05) : 0;
   W.swY += (tY - W.swY) * k(12); W.swP += (tP - W.swP) * k(12);
-  let mv = W.mvS, air = W.airS, th = W.bob, sy = W.swY, sp = W.swP;
+  let mv = W.mvS, air = W.airS, th = W.step, sy = W.swY, sp = W.swP;
   const ov = window.__vmOv;   // отладка автотестов: {bob, mv, air, sy, sp}
   if (ov) { mv = ov.mv ?? mv; air = ov.air ?? air; th = ov.bob ?? th; sy = ov.sy ?? 0; sp = ov.sp ?? 0; }
   const a = 1 - W.ads * 0.85;
-  const yaw = (sy - 0.0277 * mv - 0.0097 * air - 0.00483 * Math.sin(th) * mv) * a;
-  const pit = (sp - 0.0148 * mv + 0.0103 * air + 0.00245 * Math.sin(2 * th) * mv) * a;
+  // шаг (видео 3, 3.8–6.7 с): «восьмёрка» — вбок 8 px с периодом двух шагов + по диагонали вправо-вниз 3×3.8 px на каждый шаг
+  const c1 = Math.cos(th), c2 = Math.cos(2 * th - 1.31);
+  const yaw = (sy - 0.0277 * mv - 0.0097 * air - (0.00515 * c1 + 0.00193 * c2) * mv) * a;
+  const pit = (sp - 0.0148 * mv + 0.0103 * air - (0.00064 * Math.cos(th - 0.35) + 0.00245 * c2) * mv) * a;
   _qM.setFromEuler(_eM.set(pit, yaw, 0, 'YXZ'));
   g.position.applyQuaternion(_qM); g.quaternion.premultiply(_qM);
 }
@@ -969,7 +979,9 @@ function updateGame(dt, now) {
     const fov = fitFov(settings.fov) / zoom;
     if (Math.abs(camera.fov - fov) > 0.01 || camera.far !== settings.drawDist) { camera.fov = fov; camera.far = settings.drawDist; camera.updateProjectionMatrix(); }
     // положение оружия: от бедра -> к прицелу
-    W.bob += dt * (player.onGround ? player.moving * 9.5 : 0);   // фаза шага: в видео «восьмёрка» 0.66 с (два шага) на полном ходу
+    W.bob += dt * (player.onGround ? player.moving * 9.5 : 0);   // фаза шага ножа
+    // фаза шага огнестрела: в видео «восьмёрка» 0.645 с (два шага) на обычном беге с АК; быстрее бег — чаще шаги
+    W.step += dt * (player.onGround ? Math.min(1.25, player.moving / RUN_AK) * 9.74 : 0);
     const hip = _v1.copy(wm.hip);
     wm.inner.updateMatrix();
     const sight = _v2.copy(wm.sight.position).applyMatrix4(wm.inner.matrix);
