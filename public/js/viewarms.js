@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612130553';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612130553';
-import { solveArm } from './avatar.js?v=202612130553';
+import { assets, loadGLTF } from './assets.js?v=202612130647';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612130647';
+import { solveArm } from './avatar.js?v=202612130647';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -344,6 +344,35 @@ function inspectClip(kind) {
   return c;
 }
 
+// АК (как в видео 1, 3.36–7.46 с): быстрый поворот левым боком к камере, автомат отводится влево и медленно поднимается
+// (левая рука держит цевьё снизу), потом перекат на правый бок — ствол вверх-влево, магазин вправо, левая кисть отпускает цевьё
+// и раскрыта рядом, пальцы вверх; затем автомат подтягивается к себе и возвращается в покой.
+// Позы подобраны по кадрам видео (прицельные точки и силуэт), смещения — от позы покоя при взгляде вниз.
+function akInspect() {
+  const T0 = 3.36, D = 4.1, k = (t) => +((t - T0) / D).toFixed(4);
+  return {
+    real: true, spline: true, dur: D,
+    gun: [[0, ...REST],
+      [k(3.5), -0.1746, 0.4654, 0.0134, -0.0982, -0.0451, -0.2052],
+      [k(3.6), -0.2131, 0.6802, 0.1562, -0.1425, -0.0358, -0.1951],
+      [k(3.8), -0.0254, 1.0214, -0.2204, -0.1733, -0.0106, -0.2255],
+      [k(4.4), 0.208, 0.9592, -0.1521, -0.1609, 0.0016, -0.1948],
+      [k(5.0), 0.2122, 0.9261, -0.2446, -0.1572, 0.0016, -0.1727],
+      [k(5.5), 0.1753, 0.9064, -0.1368, -0.159, 0.0025, -0.1521],
+      [k(5.7), 0.0688, 0.7645, 0.3074, -0.1416, 0.0055, -0.1043],
+      [k(5.9), 0.2034, 0.5292, 0.75, -0.1887, -0.0571, -0.1752],
+      [k(6.1), 0.2898, 0.483, 1.3933, -0.1598, -0.1047, -0.1116],
+      [k(6.5), 0.291, 0.4594, 1.3579, -0.1647, -0.0947, -0.1452],
+      [k(6.9), 0.2529, 0.418, 1.3265, -0.1426, -0.0939, -0.1218],
+      [k(7.05), 0.027, 0.3336, 0, -0.0777, 0.0069, 0.0148],
+      [k(7.2), 0.0187, 0.254, 0, -0.0291, 0.0137, -0.0452],
+      [1, ...REST]],
+    lh: [[0, 'grip'], [k(5.72), 'grip'], [k(5.95), 'open'], [k(6.85), 'open'], [k(7.05), 'grip'], [1, 'grip']],
+    rh: [[0, 'grip'], [1, 'grip']],
+    ev: [[k(3.42), 'cloth'], [k(5.75), 'cloth'], [k(6.95), 'cloth']],
+  };
+}
+
 // АК (как в видео): автомат поднимается снизу, левая рука через верх берётся за рукоятку затвора и передёргивает её
 // (автомат при этом повёрнут правым боком вверх, как при перезарядке), потом возвращается в покой; ready — с какой доли можно стрелять
 function akDraw() {
@@ -405,6 +434,10 @@ const CH_POSE = {
   chOver: { ak: { p: [-0.097, -0.028, -0.156], f: [0.5835, 0.343, -0.7361], n: [0.3133, -0.9313, -0.1857], curl: 0.55, idx: 0.5, inset: [0.065, 0.025],
     arm: { sh: [-0.001, 0.0105, -0.347], pole: [-0.644, -1, -0.75] } } },
 };
+// осмотр АК: левая кисть отпустила цевьё и раскрыта справа от него — пальцы вверх и от камеры, ладонью к автомату (как в видео, 6.1–6.9 с);
+// p, f, n — в системе камеры (ладонь вполоборота к камере, пальцы веером); arm — плечо и локоть (отладка — window.__open)
+const OPEN_L = { p: [-0.08, -0.125, -0.83], f: [-0.15, 0.6, -0.8], n: [-0.5, 0, 0.85], curl: 0.3, idx: 0.25, spread: 0.55, thumb: 0.35, td: [-0.3, 0.9, -0.2],
+  arm: { sh: [0.04, -0.1013, -0.2525], pole: [0, -1, -0.8] } };   // локоть вниз и за автомат — предплечье скрыто за ним, как в видео
 // сведение пальцев числом (как в setCurl) → массивом по пальцам
 const sprA = (x) => typeof x === 'number' ? [x, 0, x, 1.6 * x] : x;
 // смешать «свои» параметры пальцев двух целей: массивы по пальцам (числа или [фаланги]); у цели без них — общий сгиб
@@ -828,7 +861,7 @@ export class ViewAnim {
       else if (kind === 'pump') c = shotgunReload(Math.max(1, opts.n || 1), opts.empty);
       else c = kind === 'ak' ? akReload() : rifleReload(kind, opts.empty);
       c.dur = c.dur || opts.dur;
-    } else if (name === 'inspect') c = inspectClip(kind);
+    } else if (name === 'inspect') c = kind === 'ak' ? akInspect() : inspectClip(kind);
     else if (name === 'draw') c = drawClip(kind);
     if (!c) return 0;
     // АК теперь в настоящем размере ближе к камере: смещения старых клипов уменьшаем, чтобы на экране движение было прежним
@@ -973,7 +1006,7 @@ export class ViewAnim {
     // действует, пока кисть на хвате (с магазином, у кармана и т. п. — обычные плечо и локоть)
     // у некоторых целей своё плечо и локоть (левая кисть у рукоятки затвора — CH_POSE[…].arm)
     const arm = vr ? null : window.__garm || ARM[I.kind], shL0 = A.L.shoulder, shR0 = A.R.shoulder;
-    const armOf = (side, name) => name === 'grip' ? arm?.[side] : !vr && side === 'L' && CH_POSE[name] ? (window['__' + name] || CH_POSE[name][I.kind])?.arm : null;
+    const armOf = (side, name) => name === 'grip' ? arm?.[side] : vr || side !== 'L' ? null : name === 'open' ? (window.__open || OPEN_L).arm : CH_POSE[name] ? (window['__' + name] || CH_POSE[name][I.kind])?.arm : null;
     const armSet = (H, side, k, sh0, pole0) => {
       const a = armOf(side, k.a), b = armOf(side, k.b), wa = a ? 1 - k.u : 0, wb = b ? k.u : 0;
       if (wa + wb <= 0) return pole0;
@@ -1068,6 +1101,12 @@ export class ViewAnim {
     const pump = I.P.Pump ? I.P.Pump.o.position.z - I.P.Pump.p.z : 0;
     switch (name) {
       case 'pocket': return this.camTarget([-0.22, -0.62, -0.12], [0.1, 1, -0.4], [1, 0, 0], 0.7);
+      case 'open': {
+        const o = window.__open || OPEN_L, T = this.camTarget(o.p, o.f, o.n, o.curl);
+        T.idx = o.idx ?? o.curl; T.spread = o.spread; T.fc = o.fc; T.inset = o.inset;
+        if (o.td) { T.td = V(...o.td).normalize().applyQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())); T.thumb = o.thumb ?? 0.35; }
+        return T;
+      }
       case 'mag': case 'tap': {
         const m = I.P.Magazine, b = I.magBox;
         if (!m || !b) break;
