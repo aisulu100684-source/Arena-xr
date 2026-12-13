@@ -1,10 +1,10 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612131315';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612131315';
-import { buildKnife, KNIVES } from './knife.js?v=202612131315';
-import { settings } from './settings.js?v=202612131315';
-import { GLOVE_IDS } from './charmat.js?v=202612131315';
+import { assets } from './assets.js?v=202612131345';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612131345';
+import { buildKnife, KNIVES } from './knife.js?v=202612131345';
+import { settings } from './settings.js?v=202612131345';
+import { GLOVE_IDS } from './charmat.js?v=202612131345';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -27,9 +27,11 @@ export const WEAPONS = {
     name: 'AK-47', cls: 'Штурмовая винтовка', model: 'real/ak', real: true, len: 0.88, att: 0.165,
     dmg: 31, head: 2.0, rpm: 600, auto: true, mag: 30, reload: 2.3, pellets: 1, spread: [0.045, 0.004], recoil: 1.55, range: 70, mobility: 0.9,
     mounts: { optic: 'marker', under: 'marker' }, relief: 0.2,
-    // у камеры как в видео: настоящий размер и близко к лицу — кисти на автомате крупные, ствол уходит вглубь экрана,
-    // справа снизу видна ствольная коробка, правая рука — за кадром (подобрано по кадрам видео при взгляде прямо; вниз — смещение в main.js)
-    hand: [0.0952, -0.1626, -0.2286], hipRot: [-0.0244, -0.0639, -0.12],
+    // у камеры как в CounterFlame: настоящий размер, в покое ~0.54 м от глаза — ствольная коробка не закрывает пол-экрана,
+    // правая рука за кадром (подобрано по точкам кадра: мушка, целик, защёлка и задний край крышки ствольной коробки; вниз — смещение в main.js)
+    hand: [0.1206, -0.1798, -0.3649], hipRot: [-0.0064, 0.0067, 0.1291],
+    // прежняя база ближе к лицу: от неё идут перезарядка и осмотр (подобраны по видео), main.js плавно переводит к ней и обратно
+    clipHand: [0.0952, -0.1626, -0.2286], clipRot: [-0.0244, -0.0639, -0.12],
     slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
   },
   m4: {
@@ -451,6 +453,8 @@ export function buildWeapon(id, cfg, opts = {}) {
   out.gripMarkerL = M.GripLeft ? mk(M.GripLeft.x, M.GripLeft.y, M.GripLeft.z) : out.fore;
   out.gripMarkerR = M.GripRight ? mk(M.GripRight.x, M.GripRight.y, M.GripRight.z) : null;
   out.hipRot = w.hipRot || null;
+  out.hipClip = w.clipHand ? new THREE.Vector3(...w.clipHand).sub(M.GripRight ? out.gripR.clone().multiplyScalar(out.vmScale) : new THREE.Vector3()) : null;
+  out.hipRotClip = w.clipRot || w.hipRot || null;
 
   group.traverse((o) => { if (o.isMesh) { o.castShadow = !opts.lite || true; } });
   if (!env) noEnvFix(group);

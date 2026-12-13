@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612131315';
-import { TouchControls } from './touch.js?v=202612131315';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612131315';
-import { World, MAPS } from './world.js?v=202612131315';
-import { Player } from './player.js?v=202612131315';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612131315';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612131315';
-import { skinTime } from './skins.js?v=202612131315';
-import { ViewAnim } from './viewarms.js?v=202612131315';
-import { Avatar, viewer } from './avatar.js?v=202612131315';
-import { Bot } from './bots.js?v=202612131315';
-import { FX, Audio } from './fx.js?v=202612131315';
-import { HUD } from './hud.js?v=202612131315';
-import { Net } from './net.js?v=202612131315';
-import { initUI, toast } from './ui.js?v=202612131315';
+import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612131345';
+import { TouchControls } from './touch.js?v=202612131345';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612131345';
+import { World, MAPS } from './world.js?v=202612131345';
+import { Player } from './player.js?v=202612131345';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612131345';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612131345';
+import { skinTime } from './skins.js?v=202612131345';
+import { ViewAnim } from './viewarms.js?v=202612131345';
+import { Avatar, viewer } from './avatar.js?v=202612131345';
+import { Bot } from './bots.js?v=202612131345';
+import { FX, Audio } from './fx.js?v=202612131345';
+import { HUD } from './hud.js?v=202612131345';
+import { Net } from './net.js?v=202612131345';
+import { initUI, toast } from './ui.js?v=202612131345';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -168,11 +168,11 @@ const remotes = new Map();
 
 // ================= Оружие игрока =================
 let vanim = null;   // руки от первого лица и анимации оружия (создаётся после загрузки моделей)
-const W = { reloadDur: 1, idx: 2, prevIdx: 0, inspectT: -1, melee: null, tipPrev: null, models: {}, ammo: {}, reloadT: 0, nextShot: 0, ads: 0, kick: 0, kickRot: 0, kickYaw: 0, jx: 0, jy: 0, jvx: 0, jvy: 0, light: true, shootT: 0, twoHand: false, bob: 0, step: 0, mvS: 0, airS: 0, air1: 0, airT: 0, swY: 0, swP: 0, lookY: null, lookP: null, triggerHeld: false, lastTrigger: false };
+const W = { reloadDur: 1, idx: 2, prevIdx: 0, inspectT: -1, melee: null, tipPrev: null, models: {}, ammo: {}, reloadT: 0, nextShot: 0, ads: 0, kick: 0, kickRot: 0, kickYaw: 0, jx: 0, jy: 0, jvx: 0, jvy: 0, light: true, shootT: 0, twoHand: false, bob: 0, step: 0, mvS: 0, hb: 0, airS: 0, air1: 0, airT: 0, swY: 0, swP: 0, lookY: null, lookP: null, triggerHeld: false, lastTrigger: false };
 for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
 const curId = () => WEAPON_ORDER[W.idx];
 const curCfg = () => loadout[curId()];
-const NO_ROT = [0, 0, 0];
+const NO_ROT = [0, 0, 0], HR_B = [0, 0, 0];
 // Поле зрения задано для экрана 16:9. На вытянутых экранах (телефон 20:9) сохраняем ширину обзора,
 // а не высоту — иначе по горизонтали выходит 120°+ и оружие по краям растягивается и выглядит кривым.
 function fitFov(v) {
@@ -982,7 +982,14 @@ function updateGame(dt, now) {
     W.bob += dt * (player.onGround ? player.moving * 9.5 : 0);   // фаза шага ножа
     // фаза шага огнестрела: в видео «восьмёрка» 0.645 с (два шага) на обычном беге с АК; быстрее бег — чаще шаги
     W.step += dt * (player.onGround ? Math.min(1.25, player.moving / RUN_AK) * 9.74 : 0);
+    // АК: в покое дальше от лица (как в CounterFlame), перезарядка и осмотр — от прежней ближней базы; clipW плавно переводит между ними
+    W.hb += ((wm.hipClip && vanim ? vanim.clipW : 0) - W.hb) * (1 - Math.exp(-dt * 14));
+    const hb = wm.hipClip ? W.hb : 0;
     const hip = _v1.copy(wm.hip);
+    if (hb > 0) hip.lerp(wm.hipClip, hb);
+    const js = wm.hipClip ? hip.z / wm.hipClip.z : 1;   // сдвиги ниже подобраны в пикселях от ближней базы: дальше — во столько же раз больше
+    // руки едут вместе с базой: плечи сдвигаются на столько же (в прицеле — как раньше)
+    if (wm.hipClip) wm.vmShift = (wm.vmShift || V()).subVectors(hip, wm.hipClip).multiplyScalar(1 - W.ads);
     wm.inner.updateMatrix();
     const sight = _v2.copy(wm.sight.position).applyMatrix4(wm.inner.matrix);
     const si = wm.sightInfo;
@@ -997,12 +1004,12 @@ function updateGame(dt, now) {
     g.position.x += wm.bobX; g.position.y += wm.bobY;
     // взгляд вниз: оружие у бедра опускается и уходит чуть влево (в видео, где смотрят в пол, оно ниже и левее, чем при взгляде прямо)
     const dn = wm.melee ? 0 : THREE.MathUtils.clamp(-player.pitch / 0.6, 0, 1) * (1 - W.ads);
-    g.position.x -= 0.0070 * dn; g.position.y -= 0.0074 * dn; g.position.z += 0.0054 * dn;
-    g.position.z += W.kick; g.position.x += W.jx; g.position.y += W.jy;
+    g.position.x -= 0.0070 * dn * js; g.position.y -= 0.0074 * dn * js; g.position.z += 0.0054 * dn * js;
+    g.position.z += W.kick; g.position.x += W.jx * js; g.position.y += W.jy * js;
     // клип (доставание, перезарядка, осмотр): смещение и поворот оружия; руки ставятся ниже по IK
     const o = vanim ? vanim.step(dbg.freeze ? 0 : dt) : NO_POSE;
     // от бедра ствол чуть смотрит к прицелу — видно бок оружия (как во вьюмоделях шутеров)
-    const hr = wm.hipRot || NO_ROT, ha = 1 - W.ads;   // наклон оружия у бедра (у пистолета — чтобы затвор не прятался за руками)
+    const hr0 = wm.hipRot || NO_ROT, hr = hb > 0 ? HR_B.map((_, i) => hr0[i] + (wm.hipRotClip[i] - hr0[i]) * hb) : hr0, ha = 1 - W.ads;   // наклон оружия у бедра (у пистолета — чтобы затвор не прятался за руками)
     g.rotation.set(W.kickRot + o[0] + hr[0] * ha, o[1] + ((vanim?.arms ? 0.035 : 0.075) + hr[1]) * ha + 0.0068 * dn, o[2] + (hr[2] - 0.03) * ha);
     g.position.x += o[3]; g.position.y += o[4]; g.position.z += o[5];
     if (W.inspectT >= 0 && !vanim) {   // осмотр: повернуть боком, показать скин, вернуть

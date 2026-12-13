@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612131315';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612131315';
-import { solveArm } from './avatar.js?v=202612131315';
+import { assets, loadGLTF } from './assets.js?v=202612131345';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612131345';
+import { solveArm } from './avatar.js?v=202612131345';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -895,6 +895,13 @@ export class ViewAnim {
   mount(obj, vr) { if (!this.arms) return; obj.add(this.arms.group); this.arms.vr = !!vr; this.arms.group.position.set(0, vr ? -0.08 : 0, vr ? 0.06 : 0); }
   setGloves(id) { this.arms?.setGloves(id); }
   get playing() { return this.clip ? this.name : ''; }
+  // вес прежней (ближней) базы оружия в main.js: перезарядка и осмотр подобраны от неё — плавно 0→1 в начале клипа и 1→0 в конце;
+  // доставание — сразу к базе покоя
+  get clipW() {
+    const c = this.clip; if (!c || this.name === 'draw') return 0;
+    const t = Math.min(1, this.t), x = Math.min(1, t * c.dur / 0.25, (1 - t) * c.dur / 0.3);
+    return x * x * (3 - 2 * x);
+  }
 
   // dt — шаг; возвращает смещение позы оружия (для main.js) — до расстановки рук
   step(dt) {
@@ -1040,8 +1047,12 @@ export class ViewAnim {
       H.shoulder = sh;
       return pl;
     };
-    this.applyTarget(A.R, rhT, armSet(A.R, 'R', rhK, shR0, poleR));
-    this.applyTarget(A.L, lhT, armSet(A.L, 'L', lhK, shL0, poleL));
+    const pR = armSet(A.R, 'R', rhK, shR0, poleR), pL = armSet(A.L, 'L', lhK, shL0, poleL);
+    // оружие в покое дальше от лица, чем база, под которую подобраны плечи (wm.vmShift, main.js): плечи едут вместе с ним
+    const vs = !vr && wm.vmShift;
+    if (vs) for (const H of [A.R, A.L]) H.shoulder = (H.shoulder || V()).clone().add(vs);
+    this.applyTarget(A.R, rhT, pR);
+    this.applyTarget(A.L, lhT, pL);
     A.L.shoulder = shL0; A.R.shoulder = shR0;
     this._dbg = { rhT, lhT };
     // гильза в левой руке
