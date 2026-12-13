@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612131345';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612131345';
-import { solveArm } from './avatar.js?v=202612131345';
+import { assets, loadGLTF } from './assets.js?v=202612131354';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612131354';
+import { solveArm } from './avatar.js?v=202612131354';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -418,7 +418,8 @@ const GRIP_L = {
 };
 // правая кисть на пистолетной рукояти: { p, f, n, curl, idx, inset, thumb, td, fc }
 const GRIP_R = {
-  ak: { idx: 1.1 },   // указательный на спуске, согнут (кисть близко к камере — иначе палец торчит снизу вдоль ствольной коробки)
+  // pFar — в покое (база дальше от лица) кисть ниже по рукояти: костяшки не торчат из-под ствольной коробки, как в CounterFlame
+  ak: { idx: 1.1, pFar: [0, -0.025, 0.009] },   // указательный на спуске, согнут (кисть близко к камере — иначе палец торчит снизу вдоль ствольной коробки)
 };
 // плечо (смещение от позы привязки) и точка, куда смотрит локоть (pole), в системе камеры
 const ARM = {
@@ -1125,7 +1126,8 @@ export class ViewAnim {
     const p = this.markerPos('GripRight', [0, -0.12, 0.1]);
     if (I.kind === 'pistol') return this.gunTarget(p, PR.f, [-1, 0, 0], 0.9, PR.idx, [0.07, 0.03], PT[0], PR.td);
     const g = window.__rg || GRIP_R[I.kind];   // своя постановка правой кисти (отладка — window.__rg)
-    if (g) { const T = this.gunTarget([p[0] + (g.p?.[0] || 0), p[1] + (g.p?.[1] || 0), p[2] + (g.p?.[2] || 0)], g.f || [0, 0.62, -0.78], g.n || [-1, 0, -0.05], g.curl ?? 0.88, g.idx ?? 0.42, g.inset || [0.072, 0.03], g.thumb, g.td); T.fc = g.fc; T.spread = g.spread; return T; }
+    const fw = g?.pFar && !this.arms?.vr ? this.wm?.vmFar || 0 : 0, pf = (i) => (g.p?.[i] || 0) + (fw ? g.pFar[i] * fw : 0);
+    if (g) { const T = this.gunTarget([p[0] + pf(0), p[1] + pf(1), p[2] + pf(2)], g.f || [0, 0.62, -0.78], g.n || [-1, 0, -0.05], g.curl ?? 0.88, g.idx ?? 0.42, g.inset || [0.072, 0.03], g.thumb, g.td); T.fc = g.fc; T.spread = g.spread; return T; }
     return this.gunTarget(p, [0, 0.62, -0.78], [-1, 0, -0.05], 0.88, 0.42, [0.072, 0.03]);
   }
 
