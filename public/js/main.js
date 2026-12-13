@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612132146';
-import { TouchControls } from './touch.js?v=202612132146';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612132146';
-import { World, MAPS } from './world.js?v=202612132146';
-import { Player } from './player.js?v=202612132146';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612132146';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612132146';
-import { skinTime } from './skins.js?v=202612132146';
-import { ViewAnim } from './viewarms.js?v=202612132146';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612132146';
-import { Bot } from './bots.js?v=202612132146';
-import { FX, Audio } from './fx.js?v=202612132146';
-import { HUD } from './hud.js?v=202612132146';
-import { Net } from './net.js?v=202612132146';
-import { initUI, toast } from './ui.js?v=202612132146';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612132246';
+import { TouchControls } from './touch.js?v=202612132246';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612132246';
+import { World, MAPS } from './world.js?v=202612132246';
+import { Player } from './player.js?v=202612132246';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612132246';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612132246';
+import { skinTime } from './skins.js?v=202612132246';
+import { ViewAnim } from './viewarms.js?v=202612132246';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612132246';
+import { Bot } from './bots.js?v=202612132246';
+import { FX, Audio } from './fx.js?v=202612132246';
+import { HUD } from './hud.js?v=202612132246';
+import { Net } from './net.js?v=202612132246';
+import { initUI, toast } from './ui.js?v=202612132246';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -256,7 +256,9 @@ function fitFov(v) {
   return THREE.MathUtils.radToDeg(2 * Math.atan(h / a));
 }
 const NO_POSE = [0, 0, 0, 0, 0, 0];
-// ---------- отдача автоматов (снято с видео CounterFlame, кадр 2400x1080, 1 рад ≈ 1552 px) ----------
+// ---------- отдача автоматов (снято с видео CounterFlame, кадр 2400x1080) ----------
+// Масштабы кадра: оружие рисует vmCam — 1 рад ≈ 1552 px; мир — камера игрока (обзор 78°, как в CF: облака у верхнего
+// края при подъёме прицела уезжают на 153 px против 134 px в центре — так и выходит при f ≈ 834 px).
 // Клип выстрела у бедра (видео с одиночными, 8.39–8.93 с; подогнано по мушке, целику, газовой трубке и левой кисти):
 // сдвиг оружия в системе камеры (мм) и поворот вокруг его собственных осей (градусы, XYZ), шаг 1/60 с.
 // В кадре выстрела оружие подаётся чуть вперёд-вверх, за 0.13 с отъезжает к камере (~6.5 см) и вправо (~1 см),
@@ -279,15 +281,16 @@ function fireClip(g, t, a) {
   g.quaternion.multiply(_qF.setFromEuler(_eF.set(c('rx') * D2R, c('ry') * D2R, c('rz') * D2R, 'XYZ')));
 }
 // Узор отдачи камеры в очереди (видео 1, 30 выстрелов за 2.93 с): куда ушёл прицел вверх и влево после N-го выстрела
-// (замер перед следующим), px кадра (÷1552 → рад). Первые ~8 выстрелов он поднимается (~5.3°), дальше ходит
-// влево-вправо (~±1.2°); одиночный выстрел — рывок 0.2° вверх.
+// (замер перед следующим), px кадра в центре экрана (угол = atan(px / 834)). Первые ~8 выстрелов он поднимается
+// (~9.7°), дальше ходит влево-вправо (~±2.3°); одиночный выстрел — рывок 0.4° вверх.
+const CAM_F = 540 / (Math.tan(39 * D2R) * 16 / 9 / (2400 / 1080));   // ≈ 833.6 px: мировая камера на 2400x1080 при обзоре 78°
 const REC_P = [5.8, 18.5, 38.6, 58.8, 81.0, 99.3, 111.9, 120.6, 122.0, 123.5, 126.1, 128.6, 129.8, 130.3, 131.0, 134.0, 138.5, 140.6, 141.5, 141.7, 141.9, 142.3, 143.0, 143.4, 143.8, 143.9];
 const REC_Y = [0, 0, 1, 3.6, 10, 16.2, 21.1, 11.6, -1.2, -14.6, -18, -27.7, -32.2, -33.8, -22.9, -8.2, 6.4, 20.2, 29.4, 32.8, 32, 30, 31.8, 32.3, 33.1, 23, 5.4, -14.7, -25.6, -26.3];
 function recPat(n) {
   if (n <= 0) return [0, 0];
   const p = REC_P[Math.min(n, REC_P.length) - 1];
   while (n > REC_Y.length) n -= 16;   // дальше 30 патронов — то же покачивание (стык без скачка)
-  return [p / 1552, REC_Y[n - 1] / 1552];
+  return [Math.atan(p / CAM_F), Math.atan(REC_Y[n - 1] / CAM_F)];
 }
 const FOREARM = new THREE.Vector3(-0.45, 0.4, -0.8).normalize(), _xK = new THREE.Vector3(1, 0, 0), _zK = new THREE.Vector3(0, 0, 1), _qK = new THREE.Quaternion();
 // Движение оружия от первого лица (замерено по видео): на ходу оно уходит вправо-вниз и качается «восьмёркой»
@@ -651,7 +654,7 @@ const game = {
         const dmg = (WEAPONS[bot.weaponId]?.noFalloff ? bot.stats.dmg : falloff(bot.stats.dmg, res.dist, bot.stats.range)) * (res.head ? bot.stats.head : 1);
         if (res.entity.isMe) { me.takeDamage(dmg, bot, res.head); fx.impact(res.point, d.clone().negate(), 'blood'); }
         else if (res.entity.isBot) { const killed = res.entity.takeDamage(dmg, bot, res.head); fx.impact(res.point, d.clone().negate(), 'blood'); if (killed) onKill(bot, res.entity, bot.weaponId, res.head); }
-      } else if (res.normal) fx.impact(res.point, res.normal, 'wall');
+      } else if (res.normal) { fx.impact(res.point, res.normal, 'wall'); fx.dust(res.point, res.normal); }
     }
     for (const e of ends) fx.tracer(mz, e);
     fx.muzzleFlash(mz, dir, bot.stats.silenced);
@@ -742,7 +745,7 @@ function fire(now, heavy = false) {
       const h = hits.get(res.entity) || { dmg: 0, head: false, point: res.point }; h.dmg += dmg; h.head ||= res.head; hits.set(res.entity, h);
       fx.impact(res.point, d.clone().negate(), 'blood');
       hitAny = true; headAny ||= res.head;
-    } else if (res.normal) fx.impact(res.point, res.normal, 'wall');
+    } else if (res.normal) { fx.impact(res.point, res.normal, 'wall'); fx.dust(res.point, res.normal); }
   }
   for (const [e, h] of hits) {
     if (state.mode === 'online') {
@@ -926,7 +929,14 @@ function setupNet() {
   net.on('shot', (m) => {
     const r = remotes.get(m.id); if (!r) return;
     const o = V().fromArray(m.o);
-    for (let i = 0; i + 2 < m.e.length; i += 3) { const e = V().fromArray(m.e, i); fx.tracer(o, e); fx.impact(e, o.clone().sub(e).normalize(), 'wall'); }
+    // след и, если пуля легла в стену/пол, — дырка, искры и пыль по настоящей нормали поверхности
+    // (конец пули в игроке или в небе — без дырки и пыли: раньше они висели на телах и в воздухе)
+    for (let i = 0; i + 2 < m.e.length; i += 3) {
+      const e = V().fromArray(m.e, i); fx.tracer(o, e);
+      const dd = e.clone().sub(o), L = dd.length(); if (L < 0.05) continue; dd.divideScalar(L);
+      const h = world.bvh ? world.raycast(o, dd, L + 0.1) : null;
+      if (h && h.distance > L - 0.15) { const nn = h.face.normal.clone(); if (nn.dot(dd) > 0) nn.negate(); fx.impact(e, nn, 'wall'); fx.dust(e, nn); }
+    }
     fx.muzzleFlash(o, V().fromArray(m.e, 0).sub(o).normalize(), m.s);
     audio.shot(m.w, m.s, o, listenerPose());
     r.flags |= 4;
@@ -1098,11 +1108,11 @@ function updateGame(dt, now) {
   W.kick *= Math.exp(-dt * 14); W.kickRot *= Math.exp(-dt * 12);
   updBrass(dt);
   // отдача камеры (видео 1): к цели узора камера подтягивается за ~0.035 с; когда стрельба кончилась (следующий выстрел
-  // очереди уже не пришёл в срок), цель возвращается к нулю — не быстрее 0.14 рад/с, у нуля плавно
+  // очереди уже не пришёл в срок), цель возвращается к нулю — не быстрее 0.26 рад/с (~217 px/с на экране, как в CF), у нуля плавно
   // (одиночный рывок уходит за ~0.35 с, после очереди прицел приходит обратно за ~1 с)
   if (now - W.lastShotT > W.recDelay) {
     const m = Math.hypot(W.recTP, W.recTY);
-    if (m > 1e-7) { const nm = Math.max(0, m - Math.min(m / 0.14 + 0.002, 0.14) * dt); W.recTP *= nm / m; W.recTY *= nm / m; }
+    if (m > 1e-7) { const nm = Math.max(0, m - Math.min(m / 0.14 + 0.0037, 0.26) * dt); W.recTP *= nm / m; W.recTY *= nm / m; }
   }
   const kr = 1 - Math.exp(-dt / 0.035);
   W.recP += (W.recTP - W.recP) * kr; W.recY += (W.recTY - W.recY) * kr;
@@ -1445,7 +1455,7 @@ renderer.setAnimationLoop(() => {
   if (state.running) {
     camera.getWorldPosition(viewer.pos); viewer.lodDist = settings.shader >= 2 ? 18 : 9;
     if (!state.paused || state.mode === 'online') updateGame(state.paused ? 0 : dt, now);
-    fx.update(dt); hud.update(dt);
+    fx.update(dt, viewer.pos); hud.update(dt);
     world.sky.position.copy(rig.position);
     const wm = curModel();
     setScoped(player.alive && isFullScope(wm) && W.ads > 0.85);

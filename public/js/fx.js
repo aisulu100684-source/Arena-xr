@@ -1,15 +1,16 @@
 // Визуальные эффекты и процедурный звук (без внешних аудиофайлов).
 import * as THREE from 'three';
-import { settings } from './settings.js?v=202612132146';
+import { settings } from './settings.js?v=202612132246';
 
 function flashTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
   const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grd.addColorStop(0, 'rgba(255,255,230,1)'); grd.addColorStop(0.25, 'rgba(255,200,90,0.9)'); grd.addColorStop(1, 'rgba(255,120,20,0)');
+  // как в CF: маленькое бело-горячее ядро и бледный тёплый ореол (не оранжевая «звезда»)
+  grd.addColorStop(0, 'rgba(255,255,250,1)'); grd.addColorStop(0.22, 'rgba(255,250,225,0.95)'); grd.addColorStop(0.5, 'rgba(255,225,170,0.35)'); grd.addColorStop(1, 'rgba(255,200,130,0)');
   g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
-  g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,220,140,0.8)'; g.lineWidth = 6;
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.cos(a) * 62, 64 + Math.sin(a) * 62); g.stroke(); }
+  g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,245,215,0.35)'; g.lineWidth = 4;
+  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.cos(a) * 44, 64 + Math.sin(a) * 44); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function dotTexture() {
@@ -26,6 +27,108 @@ function holeTexture() {
   g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+
+// клуб дыма/пыли: мягкое облако из нескольких пятен с мелким «зерном» (в CF дымок у дула зернистый), к краю — в ноль
+function smokeTexture() {
+  const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  let seed = 9871; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 30; i++) {
+    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * 32, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, r = 11 + rnd() * 15;
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, 'rgba(255,255,255,0.3)'); grd.addColorStop(0.7, 'rgba(255,255,255,0.16)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, S, S);
+  }
+  const im = g.getImageData(0, 0, S, S), px = im.data;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = (y * S + x) * 4, r = Math.hypot(x - 63.5, y - 63.5) / 64, e = Math.max(0, 1 - Math.max(0, r - 0.5) / 0.45);
+    px[i] = px[i + 1] = px[i + 2] = 255;
+    px[i + 3] = Math.min(255, px[i + 3] * 1.5 * e * e * (0.82 + rnd() * 0.36));
+  }
+  g.putImageData(im, 0, 0);
+  return new THREE.CanvasTexture(c);
+}
+
+// Дым и пыль — один вызов отрисовки на все клубы (инстансы-плашки, всегда лицом к камере), без света: цвет задан
+// прямо (в CF дым и пыль тоже не освещаются). Каждый клуб: летит со скоростью v, тормозится (drag), всплывает (rise),
+// растёт от s0 к s1 (за ts), появляется через dl, проявляется за fi, держит прозрачность до доли hold жизни и тает к концу.
+class Smoke {
+  constructor(scene, N = 160) {
+    this.N = N; this.list = [];
+    const g = this.geo = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.aPos = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.aPar = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('iPos', this.aPos); g.setAttribute('iPar', this.aPar);
+    g.instanceCount = 0;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, tint: { value: new THREE.Color(1, 0.97, 0.93) } }]),
+      vertexShader: `attribute vec3 iPos; attribute vec4 iPar; varying vec2 vUv; varying vec2 vA;
+        #include <fog_pars_vertex>
+        void main() {
+          vUv = uv; vA = iPar.zw;
+          vec4 mvPosition = modelViewMatrix * vec4(iPos, 1.0);
+          // ближе к камере по лучу на полразмера (на экране то же место и размер): плашка не уходит под землю/в стену
+          float d0 = max(-mvPosition.z, 1e-3), k = (d0 - min(iPar.x * 0.5, d0 * 0.5)) / d0;
+          mvPosition.xyz *= k;
+          float c = cos(iPar.y), s = sin(iPar.y); vec2 q = position.xy * iPar.x * k;
+          mvPosition.xy += vec2(c * q.x - s * q.y, s * q.x + c * q.y);
+          gl_Position = projectionMatrix * mvPosition;
+          #include <fog_vertex>
+        }`,
+      fragmentShader: `uniform sampler2D map; uniform vec3 tint; varying vec2 vUv; varying vec2 vA;
+        #include <fog_pars_fragment>
+        void main() {
+          float a = texture2D(map, vUv).a * vA.x;
+          if (a < 0.003) discard;
+          gl_FragColor = vec4(tint * vA.y, a);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          #include <fog_fragment>
+        }`,
+      transparent: true, depthWrite: false, fog: true,
+    });
+    mat.uniforms.map.value = smokeTexture();
+    this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; this.mesh.visible = false;
+    scene.add(this.mesh);
+  }
+  add(x, y, z, vx, vy, vz, o) {
+    if (this.list.length >= this.N) this.list.shift();
+    this.list.push({ x, y, z, vx, vy, vz, t: -(o.dl || 0), rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * (o.vr ?? 1.5),
+      s0: o.s0, s1: o.s1, ts: o.ts, a: o.a, fi: o.fi, life: o.life, hold: o.hold, drag: o.drag, rise: o.rise ?? 0, c: o.c ?? 0.8, d: 0,
+      lx: o.lift ? o.lift[0] : 0, ly: o.lift ? o.lift[1] : 0, lz: o.lift ? o.lift[2] : 0 });
+  }
+  clear() { this.list.length = 0; }
+  update(dt, eye) {
+    const L = this.list;
+    for (let i = L.length - 1; i >= 0; i--) {
+      const q = L[i]; q.t += dt;
+      if (q.t >= q.life) { L.splice(i, 1); continue; }
+      if (q.t < 0) continue;   // ещё не появился (задержка dl)
+      const k = Math.exp(-q.drag * dt);
+      q.vx *= k; q.vz *= k; q.vy = q.vy * k + q.rise * dt;
+      q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.rot += q.vr * dt;
+    }
+    // полупрозрачное рисуем от дальнего к ближнему
+    if (eye && L.length > 1) { for (const q of L) q.d = (q.x - eye.x) ** 2 + (q.y - eye.y) ** 2 + (q.z - eye.z) ** 2; L.sort((a, b) => b.d - a.d); }
+    const P = this.aPos.array, Q = this.aPar.array; let n = 0;
+    for (const q of L) {
+      if (q.t < 0) continue;
+      const u = q.t / q.life, fi = Math.min(1, q.t / q.fi), w = u <= q.hold ? 0 : (u - q.hold) / (1 - q.hold);
+      const a = q.a * fi * fi * (3 - 2 * fi) * (1 - w * w * (3 - 2 * w));
+      const sz = q.s1 - (q.s1 - q.s0) * Math.exp(-q.t / q.ts);   // клуб растёт; lift — сдвиг от поверхности на долю размера
+      P[n * 3] = q.x + q.lx * sz; P[n * 3 + 1] = q.y + q.ly * sz; P[n * 3 + 2] = q.z + q.lz * sz;
+      Q[n * 4] = sz; Q[n * 4 + 1] = q.rot; Q[n * 4 + 2] = a; Q[n * 4 + 3] = q.c; n++;
+    }
+    this.geo.instanceCount = n; this.mesh.visible = n > 0;
+    if (n) { this.aPos.needsUpdate = true; this.aPar.needsUpdate = true; }
+  }
+}
+
+const _sn = new THREE.Vector3(), _st = new THREE.Vector3(), _sb = new THREE.Vector3();
+const rr = (a) => (Math.random() * 2 - 1) * a;
 
 export class FX {
   constructor(scene) {
@@ -47,6 +150,7 @@ export class FX {
     this.points = new THREE.Points(this.pGeo, new THREE.PointsMaterial({ size: 0.03, map: dotTexture(), alphaTest: 0.05, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     this.points.frustumCulled = false; scene.add(this.points);
     this.pPos.fill(-9999);
+    this.smoke = new Smoke(scene); this._dustN = 0;
   }
 
   tracer(from, to, color) {
@@ -62,9 +166,52 @@ export class FX {
     if (silenced) return;
     const s = new THREE.Sprite(this.flashMat);
     s.position.copy(pos).addScaledVector(dir, 0.04);
-    const k = 0.14 + Math.random() * 0.08; s.scale.set(k, k, k); s.material.rotation = Math.random() * 6;
+    const k = 0.08 + Math.random() * 0.06; s.scale.set(k, k, k); s.material.rotation = Math.random() * 6;
     s.userData.life = 0.05; this.scene.add(s); this.flashes.push(s);
     if (settings.dynLights) { this.flashLight.position.copy(pos); this.flashLight.intensity = 1.6; this.flashLife = 0.05; }
+    this.muzzleSmoke(pos, dir);
+  }
+
+  // дымок у дула (видео CF): в кадре выстрела и 2–3 кадра после у мушки белый клуб, уходит вперёд по стволу и вверх
+  // и тает за ~0.07–0.1 с; вокруг — слабая зернистая дымка ещё ~0.1 с
+  muzzleSmoke(pos, dir) {
+    const S = this.smoke, lo = settings.particles === 0, x = pos.x + dir.x * 0.05, y = pos.y + dir.y * 0.05, z = pos.z + dir.z * 0.05;
+    const dense = Math.random() < 0.5;   // в CF плотный белый клуб — не на каждом выстреле
+    S.add(x, y, z, dir.x * 1.6 + rr(0.15), dir.y * 1.6 + 0.2 + rr(0.1), dir.z * 1.6 + rr(0.15),
+      { s0: 0.05, s1: 0.14, ts: 0.03, a: dense ? 0.35 + Math.random() * 0.2 : 0.14, fi: 0.008, life: 0.07, hold: 0.25, drag: 9, rise: 0.6, c: 0.95, vr: 4 });
+    for (let i = lo ? 1 : 0; i < 2; i++) {
+      const v = 0.7 + i * 0.6;
+      S.add(x + rr(0.015), y + rr(0.015), z + rr(0.015), dir.x * v + rr(0.15), dir.y * v + 0.35 + rr(0.1), dir.z * v + rr(0.15),
+        { s0: 0.12, s1: 0.4, ts: 0.05, a: 0.085, fi: 0.012, life: 0.13, hold: 0.2, drag: 5, rise: 0.8, c: 0.82, vr: 2 });
+    }
+  }
+
+  // пыль от пули (видео CF: камера вниз ~45°, пуля в землю за ~2.3 м; подогнано по кадрам — высота, ширина, яркость):
+  // к 0.02–0.05 с — бледное пятнышко, с ~0.05 с растёт столб — к 0.12 с ~0.35 м шириной и ~0.8 м вверх, к 0.22 с
+  // его верх ещё всплывает, и к 0.25 с столб тает; остаётся низкая дымка, её сносит вбок, к ~0.5–0.6 с пропадает.
+  // В стену — тот же клуб по нормали, но короче. Дробь — меньше клубов (не больше ~6 за кадр).
+  dust(point, normal, k = 1) {
+    if (++this._dustN > 6) return;
+    if (this._dustN > 2) k *= 0.6;
+    const S = this.smoke, lo = settings.particles === 0;
+    const n = _sn.copy(normal).normalize(), sp = 0.55 + 0.45 * Math.max(0, n.y);
+    const t = _st.set(1, 0, 0); if (Math.abs(n.x) > 0.9) t.set(0, 0, 1); t.cross(n).normalize(); const b = _sb.crossVectors(n, t);
+    const at = (h, j) => [point.x + n.x * h + t.x * rr(j) + b.x * rr(j), point.y + n.y * h + t.y * rr(j) + b.y * rr(j), point.z + n.z * h + t.z * rr(j) + b.z * rr(j)];
+    const L3 = (f) => [n.x * f, n.y * f, n.z * f];
+    let p = at(0.01, 0.01);
+    S.add(p[0], p[1], p[2], n.x * 0.4, n.y * 0.4, n.z * 0.4, { lift: L3(0.3), s0: 0.08 * k, s1: 0.2 * k, ts: 0.05, a: 0.24, fi: 0.03, life: 0.1, hold: 0.3, drag: 6, c: 0.9 });
+    // [скорость по нормали, размер от, до, прозрачность, жизнь, доля удержания, торможение, всплытие]
+    const col = lo ? [[3.5, 0.2, 1.3, 0.17, 0.26, 0.25, 10, 2]] :
+      [[1.2, 0.2, 0.75, 0.1, 0.22, 0.2, 8, 0.5], [3.5, 0.2, 1.2, 0.13, 0.25, 0.25, 10, 2], [6.5, 0.18, 1.2, 0.13, 0.27, 0.3, 13, 4]];
+    for (const [v0, s0, s1, a, life, hold, drag, rise] of col) {
+      p = at(0.01, 0.03); const v = v0 * sp * k;
+      S.add(p[0], p[1], p[2], n.x * v + rr(0.3) * k, n.y * v + v0 * 0.08 * k, n.z * v + rr(0.3) * k,
+        { lift: L3(0.3), s0: s0 * k, s1: s1 * k, ts: 0.25, a, dl: 0.05, fi: 0.05, life, hold, drag, rise: rise * k, c: 0.78 + rr(0.06) });
+    }
+    // остаток облака: широкая бледная дымка, её сносит вбок
+    p = at(0.02, 0.04); const wa = Math.random() * 6.28, wv = 0.35 + Math.random() * 0.25, wc = Math.cos(wa) * wv, ws = Math.sin(wa) * wv;
+    S.add(p[0], p[1], p[2], n.x * 0.15 * k + t.x * wc + b.x * ws, n.y * 0.15 * k + t.y * wc + b.y * ws, n.z * 0.15 * k + t.z * wc + b.z * ws,
+      { lift: L3(0.12), s0: 0.5 * k, s1: 1.25 * k, ts: 0.4, a: 0.12, dl: 0.09, fi: 0.1, life: 0.6, hold: 0.25, drag: 1.2, c: 0.76 });
   }
 
   impact(point, normal, kind = 'wall') {
@@ -89,9 +236,10 @@ export class FX {
     }
   }
 
-  clearDecals() { for (const d of this.decals) this.scene.remove(d); this.decals = []; }
+  clearDecals() { for (const d of this.decals) this.scene.remove(d); this.decals = []; this.smoke.clear(); }
 
-  update(dt) {
+  update(dt, eye) {
+    this._dustN = 0; this.smoke.update(dt, eye);
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       const t = this.tracers[i]; t.userData.life -= dt;
       t.material.opacity = Math.max(0, t.userData.life / 0.07) * 0.85;
