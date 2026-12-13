@@ -13,12 +13,13 @@ const BTNS = [
   ['next', '⇄', 'next', 'tap'],
   ['inspect', '👁', 'inspect', 'tap'],
   ['light', '🔦', 'light', 'tap'],
+  ['hands', '🤚', 'hands', 'tap'],   // сменить руку (как H в CS2)
   ['pause', 'II', 'pause', 'tap'],
 ];
 const STICK_R = 56;
 
 export class TouchControls {
-  // cb: { look(dx, dy), reload(), next(), inspect(), light(), pause(), equip(i) }
+  // cb: { look(dx, dy), reload(), next(), inspect(), light(), hands(), pause(), equip(i) }
   constructor(cb) {
     this.cb = cb;
     this.mx = 0; this.my = 0; this.sprint = false;

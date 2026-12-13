@@ -1,11 +1,11 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS } from './settings.js?v=202612131354';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef } from './weapons.js?v=202612131354';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612131354';
-import { SKINS } from './skins.js?v=202612131354';
-import { GLOVES } from './charmat.js?v=202612131354';
-import { MAPS } from './world.js?v=202612131354';
-import { fetchRooms, isClaudeSite, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612131354';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612131636';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef } from './weapons.js?v=202612131636';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612131636';
+import { SKINS } from './skins.js?v=202612131636';
+import { GLOVES } from './charmat.js?v=202612131636';
+import { MAPS } from './world.js?v=202612131636';
+import { fetchRooms, isClaudeSite, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612131636';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -145,6 +145,7 @@ export function initUI(app) {
     if (f.type === 'cs2') ctl = `<input type="number" class="num" id="set-cs2" min="0.01" max="30" step="0.01" value="${(settings.sens / CS2_FACTOR).toFixed(2)}">`;
     else if (f.type === 'range') ctl = `<span class="rng"><input type="range" id="set-${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}">${f.num ? `<input type="number" class="num" id="num-${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}">` : ''}</span>`;
     else if (f.type === 'check') ctl = `<input type="checkbox" class="chk" id="set-${f.key}" ${v ? 'checked' : ''}>`;
+    else if (f.type === 'key') ctl = `<button type="button" class="keycap" id="set-${f.key}">${esc(keyName(v))}</button>`;
     else {
       const vals = f.values || f.options.map((_, i) => i);
       ctl = `<select id="set-${f.key}">${f.options.map((o, i) => `<option value="${i}" ${vals[i] === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
@@ -179,6 +180,7 @@ export function initUI(app) {
         $('set-cs2')?.addEventListener('input', (e) => { const c = +e.target.value; if (c > 0) { settings.sens = Math.min(5, Math.max(0.05, Math.round(c * CS2_FACTOR * 1000) / 1000)); saveSettings('sens'); syncSens(); } });
         continue;
       }
+      if (f.type === 'key') { bindKey(f); continue; }
       const num = $('num-' + f.key);
       if (num) num.addEventListener('input', () => {
         const v = +num.value; if (!(v >= f.min && v <= f.max)) return;
@@ -198,6 +200,27 @@ export function initUI(app) {
         if (f.key === 'textures') toast('Качество текстур применится при следующей загрузке карты');
       });
     }
+  }
+  // назначение клавиши: нажать на кнопку, затем на клавишу (Esc или щелчок мимо — отмена)
+  let keyWait = null;
+  function bindKey(f) {
+    const el = $('set-' + f.key); if (!el) return;
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (keyWait) keyWait.cancel();
+      el.textContent = 'Нажмите клавишу…'; el.classList.add('wait');
+      const done = () => { removeEventListener('keydown', onKey, true); removeEventListener('mousedown', onOut, true); el.classList.remove('wait'); el.textContent = keyName(settings[f.key]); keyWait = null; };
+      const onKey = (k) => {
+        k.preventDefault(); k.stopImmediatePropagation();
+        if (k.code === 'Escape') return done();
+        if (RESERVED_KEYS.has(k.code)) { toast(`Клавиша ${keyName(k.code)} уже занята в игре — выберите другую`); return; }
+        settings[f.key] = k.code; saveSettings(f.key); done();
+        toast(`«${f.name.replace(/^Клавиша\s*/, '').replace(/[«»]/g, '')}» — ${keyName(k.code)}`);
+      };
+      const onOut = (m) => { if (m.target !== el) done(); };
+      addEventListener('keydown', onKey, true); addEventListener('mousedown', onOut, true);
+      keyWait = { cancel: done };
+    });
   }
   function rebindAll() { renderSettings(); bindFields(GRAPHICS_FIELDS); bindFields(SENS_FIELDS); bindFields(GAME_FIELDS); syncSens(); }
   // быстрый слайдер чувствительности в меню паузы

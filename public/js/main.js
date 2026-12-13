@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612131354';
-import { TouchControls } from './touch.js?v=202612131354';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612131354';
-import { World, MAPS } from './world.js?v=202612131354';
-import { Player } from './player.js?v=202612131354';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612131354';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612131354';
-import { skinTime } from './skins.js?v=202612131354';
-import { ViewAnim } from './viewarms.js?v=202612131354';
-import { Avatar, viewer } from './avatar.js?v=202612131354';
-import { Bot } from './bots.js?v=202612131354';
-import { FX, Audio } from './fx.js?v=202612131354';
-import { HUD } from './hud.js?v=202612131354';
-import { Net } from './net.js?v=202612131354';
-import { initUI, toast } from './ui.js?v=202612131354';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612131636';
+import { TouchControls } from './touch.js?v=202612131636';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612131636';
+import { World, MAPS } from './world.js?v=202612131636';
+import { Player } from './player.js?v=202612131636';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612131636';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612131636';
+import { skinTime } from './skins.js?v=202612131636';
+import { ViewAnim } from './viewarms.js?v=202612131636';
+import { Avatar, viewer } from './avatar.js?v=202612131636';
+import { Bot } from './bots.js?v=202612131636';
+import { FX, Audio } from './fx.js?v=202612131636';
+import { HUD } from './hud.js?v=202612131636';
+import { Net } from './net.js?v=202612131636';
+import { initUI, toast } from './ui.js?v=202612131636';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -68,12 +68,14 @@ const VM_LAYER = 5, VM_FOV = 47;   // как viewmodel_fov 60 в CS (по гор
 const vmCam = new THREE.PerspectiveCamera(VM_FOV, innerWidth / innerHeight, 0.01, 20);
 vmCam.layers.set(VM_LAYER);
 function tagVM(o) { o.traverse((c) => { if (c.isLight) c.layers.enable(VM_LAYER); else if (!c.isCamera) c.layers.set(VM_LAYER); }); }
-let vmLightsN = -1;
+let vmLightsN = -1, vmLights = [];
 function syncVM() {
   for (const c of camera.children) tagVM(c);
   if (vanim?.arms && vanim.arms.group.parent !== camera) tagVM(vanim.arms.group);
+  if (vanim?.arms?.shell) tagVM(vanim.arms.shell);   // гильза дробовика в руке — тоже слой оружия (не проваливается в стены, отражается с руками)
+  if (vanim) vanim.mirror = HANDS.mir && !state.vr;
   // свет мира должен освещать и оружие
-  if (vmLightsN !== scene.children.length) { vmLightsN = scene.children.length; scene.traverse((c) => { if (c.isLight) c.layers.enable(VM_LAYER); }); }
+  if (vmLightsN !== scene.children.length) { vmLightsN = scene.children.length; vmLights = []; scene.traverse((c) => { if (c.isLight) { c.layers.enable(VM_LAYER); vmLights.push(c); } }); }
   camera.updateMatrixWorld();
   camera.matrixWorld.decompose(vmCam.position, vmCam.quaternion, vmCam.scale);
   vmCam.aspect = camera.aspect;
@@ -86,10 +88,81 @@ function syncVM() {
 function vmToWorld(v) {
   if (state.vr) return v;
   camera.worldToLocal(v);
-  const k = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.tan(THREE.MathUtils.degToRad(vmCam.fov) / 2);
-  v.x *= k; v.y *= k;
+  const tc = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), k = tc / Math.tan(THREE.MathUtils.degToRad(vmCam.fov) / 2);
+  v.x *= HANDS.mir ? -k : k;   // в левой руке оружие нарисовано зеркально — и точка с той же стороны
+  v.y = v.y * k - HANDS.dy * v.z * tc;   // при смене руки слой оружия сдвинут вниз — точка вместе с ним
   return camera.localToWorld(v);
 }
+// ---------- смена руки (как «Сменить руку» в CS2, по умолчанию H) ----------
+// В левой руке слой оружия и рук рисуется зеркально по вертикальной оси экрана: все анимации ножей и оружия,
+// хват и движения правой руки повторяет левая. Логика, IK и клипы остаются «правыми» — отражается только картинка
+// этого прохода (проекция vmCam по X и обход граней). То, что от оружия рисуется в мире (трассеры, вспышка, лазер,
+// фонарь, выпавший магазин), отражаем отдельно. При смене оружие с руками уходит вниз за кадр и поднимается в другой руке.
+const HANDS = { mir: false, to: false, t: -1, dy: 0 }, HAND_T = 0.36;
+function setHands(left, instant) {
+  if (instant) { HANDS.mir = HANDS.to = left; HANDS.t = -1; HANDS.dy = 0; return; }
+  if (left === HANDS.to) return;
+  HANDS.to = left;
+  if (HANDS.t < 0) HANDS.t = 0;
+  else if (HANDS.t > HAND_T / 2) HANDS.t = HAND_T - HANDS.t;   // уже поднималось — снова вниз с той же высоты
+}
+setHands(settings.vmHand === 'left', true);
+onSettingsChange((key) => { if (key === 'vmHand' || key === '*') setHands(settings.vmHand === 'left', true); });   // из настроек — сразу
+function switchHands() {
+  if (state.vr) return;
+  settings.vmHand = settings.vmHand === 'left' ? 'right' : 'left';
+  storeSettings(); setHands(settings.vmHand === 'left', false);
+  const el = document.getElementById('set-vmHand'); if (el) el.value = settings.vmHand === 'left' ? '1' : '0';
+  audio.foley('cloth');
+}
+function stepHands(dt) {
+  const ov = window.__handsT;   // отладка автотестов: фаза перехода
+  if (ov != null) HANDS.t = ov; else if (HANDS.t >= 0) HANDS.t += dt;
+  if (HANDS.t < 0) return;
+  const h = HAND_T / 2;
+  if (HANDS.t >= h) HANDS.mir = HANDS.to;   // внизу, за кадром, — уже в другой руке
+  if (HANDS.t >= HAND_T) { HANDS.t = -1; HANDS.dy = 0; return; }
+  const u = HANDS.t < h ? HANDS.t / h : 1 - (HANDS.t - h) / h;
+  HANDS.dy = -1.25 * u * u * (3 - 2 * u);   // сдвиг всего слоя вниз (доли полуэкрана)
+}
+const _rs = renderer.state, _rsSetMat = _rs.setMaterial;
+let vmFlipped = 0;   // 1 — проекция сдвинута, 2 — ещё и отражена (со светом)
+function vmFlip(on) {
+  if (on) {
+    if (!HANDS.mir && !HANDS.dy) return;
+    const e = vmCam.projectionMatrix.elements;
+    // зеркало: x в клипе с обратным знаком; грани при этом обходятся в другую сторону — меняем и лицевую сторону
+    if (HANDS.mir) { e[0] = -e[0]; e[4] = -e[4]; e[8] = -e[8]; e[12] = -e[12]; _rs.setMaterial = (m, cw) => _rsSetMat.call(_rs, m, !cw); flipLights(true); }
+    if (HANDS.dy) { e[1] += HANDS.dy * e[3]; e[5] += HANDS.dy * e[7]; e[9] += HANDS.dy * e[11]; e[13] += HANDS.dy * e[15]; }
+    vmCam.projectionMatrixInverse.copy(vmCam.projectionMatrix).invert();
+    vmFlipped = HANDS.mir ? 2 : 1;
+  } else if (vmFlipped) {
+    if (vmFlipped === 2) flipLights(false);
+    _rs.setMaterial = _rsSetMat; vmCam.updateProjectionMatrix(); vmFlipped = 0;
+  }
+}
+// Оружие рисуется «правым» и отражается картинкой — значит и свет для него ставим зеркально (солнце, вспышка
+// выстрела, фонарь): после отражения кадра оружие освещено с той же стороны, что и мир вокруг.
+const _lv = new THREE.Vector3();
+function flipLights(on) {
+  for (const L of vmLights) {
+    if (L.isHemisphereLight || L.isAmbientLight || !L.parent) continue;
+    const u = L.userData, T = L.target;
+    if (on) {
+      (u._mp ||= new THREE.Vector3()).copy(L.position);
+      L.position.copy(L.parent.worldToLocal(mirrorPt(L.getWorldPosition(_lv))));
+      if (T) { (u._mt ||= new THREE.Vector3()).copy(T.position); T.getWorldPosition(_lv); mirrorPt(_lv); T.position.copy(T.parent ? T.parent.worldToLocal(_lv) : _lv); }
+    } else {
+      L.position.copy(u._mp); if (T) T.position.copy(u._mt);
+    }
+    L.updateMatrixWorld(); T?.updateMatrixWorld();
+  }
+}
+// точка, направление и поворот в мире → отражённые относительно вертикальной плоскости взгляда
+const _qMr = new THREE.Quaternion(), _qMrI = new THREE.Quaternion();
+function mirrorPt(v) { camera.worldToLocal(v); v.x = -v.x; return camera.localToWorld(v); }
+function mirrorDir(d) { camera.getWorldQuaternion(_qMr); _qMrI.copy(_qMr).invert(); d.applyQuaternion(_qMrI); d.x = -d.x; return d.applyQuaternion(_qMr); }
+function mirrorQuat(q) { camera.getWorldQuaternion(_qMr); _qMrI.copy(_qMr).invert(); q.premultiply(_qMrI); q.set(q.x, -q.y, -q.z, q.w); return q.premultiply(_qMr); }
 // Своё оружие и руки отражают яркое студийное окружение (envMap). В тени (солнце закрыто арками и стенами)
 // отражения приглушаем, иначе клинок и металл светятся белым на тёмной карте. Множитель плавно следует за тем,
 // видно ли солнце из глаз; материалы меняем только на время прохода оружия и сразу возвращаем.
@@ -118,14 +191,14 @@ function renderVM() {
   const bg = scene.background, au = renderer.autoClear, su = renderer.shadowMap.autoUpdate;
   scene.background = null; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
   renderer.clearDepth();
-  vmEnv(true); renderer.render(scene, vmCam); vmEnv(false);
+  vmEnv(true); vmFlip(true); renderer.render(scene, vmCam); vmFlip(false); vmEnv(false);
   scene.background = bg; renderer.autoClear = au; renderer.shadowMap.autoUpdate = su;
 }
 class VMPass extends RenderPass {
   render(r, w, readBuffer, dt, mask) {
     const bg = scene.background, su = r.shadowMap.autoUpdate;
     scene.background = null; r.shadowMap.autoUpdate = false;
-    vmEnv(true); super.render(r, w, readBuffer, dt, mask); vmEnv(false);
+    vmEnv(true); vmFlip(true); super.render(r, w, readBuffer, dt, mask); vmFlip(false); vmEnv(false);
     scene.background = bg; r.shadowMap.autoUpdate = su;
   }
 }
@@ -248,7 +321,8 @@ function vmMotion(g, dt) {
   // в видео сдвиг оружия на экране ≈ 0.0144 с × скорость, с которой мир едет по экрану
   const ks = 0.0144 * Math.tan(vmCam.fov * Math.PI / 360) / Math.tan(camera.fov * Math.PI / 360);
   const ok = dt > 1e-4 && Math.abs(dy) < 0.6 && Math.abs(dp) < 0.6;
-  const tY = ok ? THREE.MathUtils.clamp(-dy / dt * ks, -0.075, 0.075) : 0, tP = ok ? THREE.MathUtils.clamp(-dp / dt * ks, -0.05, 0.05) : 0;
+  // в левой руке картинка зеркальная — отставание по рыску считаем с обратным знаком, чтобы на экране оно было как прежде
+  const tY = ok ? THREE.MathUtils.clamp(-dy / dt * ks * (HANDS.mir ? -1 : 1), -0.075, 0.075) : 0, tP = ok ? THREE.MathUtils.clamp(-dp / dt * ks, -0.05, 0.05) : 0;
   W.swY += (tY - W.swY) * k(12); W.swP += (tP - W.swP) * k(12);
   let mv = W.mvS, air = W.airS, th = W.step, sy = W.swY, sp = W.swP;
   const ov = window.__vmOv;   // отладка автотестов: {bob, mv, air, sy, sp}
@@ -414,6 +488,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyF') inspect();
   if (e.code === 'KeyL') toggleLight();
+  if (e.code === settings.keyHands && !e.repeat) switchHands();   // смена руки (клавиша — в настройках, по умолчанию H)
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 canvas.addEventListener('mousedown', (e) => {
@@ -442,6 +517,7 @@ const touch = IS_MOBILE || /[?&]touch/.test(location.search) ? new TouchControls
   next: () => equip(W.idx + 1),
   inspect: () => inspect(),
   light: () => toggleLight(),
+  hands: () => { if (state.running && !state.paused && player.alive) switchHands(); },
   pause: () => pause(false),
   equip: (i) => equip(i),
 }) : null;
@@ -641,6 +717,7 @@ function fire(now, heavy = false) {
   if (hitAny) { hud.hit(headAny); audio.hit(headAny); }
   for (const e of ends) fx.tracer(_v2, e);
   wm.group.getWorldQuaternion(_q1); _v3.set(0, 0, -1).applyQuaternion(_q1);
+  if (HANDS.mir && !state.vr) mirrorDir(_v3);
   fx.muzzleFlash(_v2, _v3, st.silenced);
   queueBrass(wm, id);
   audio.shot(id, st.silenced, null, null);
@@ -1046,10 +1123,11 @@ function updateGame(dt, now) {
   const cfg = curCfg();
   if (cfg.side === 'flashlight' && W.light && wm.lightAnchor && player.alive) {
     wm.lightAnchor.getWorldPosition(flashlight.position); wm.lightTarget.getWorldPosition(flashlight.target.position);
+    if (HANDS.mir && !state.vr) { mirrorPt(flashlight.position); mirrorPt(flashlight.target.position); }
     flashlight.intensity = 45;
   } else flashlight.intensity = 0;
   if (cfg.side === 'laser' && W.light && wm.laserOrigin && player.alive) {
-    vmToWorld(wm.laserOrigin.getWorldPosition(_v1)); wm.group.getWorldQuaternion(_q1); _v2.set(0, 0, -1).applyQuaternion(_q1);
+    vmToWorld(wm.laserOrigin.getWorldPosition(_v1)); wm.group.getWorldQuaternion(_q1); if (HANDS.mir && !state.vr) mirrorQuat(_q1); _v2.set(0, 0, -1).applyQuaternion(_q1);
     const res = resolveShot(_v1, _v2, 120, me);
     laser.position.copy(_v1); laser.quaternion.copy(_q1); laser.scale.set(1, 1, res.dist);
     laserDot.position.copy(res.point).addScaledVector(_v2, -0.01); laserDot.scale.setScalar(0.012 + res.dist * 0.004);
@@ -1305,9 +1383,9 @@ renderer.setAnimationLoop(() => {
     setScoped(player.alive && isFullScope(wm) && W.ads > 0.85);
     if (wm.scope && player.alive && !isFullScope(wm) && (state.vr || W.ads > 0.3)) {
       camera.getWorldPosition(_v1);
-      updateScope(wm, renderer, scene, _v1, [wm.group, laser, laserDot, ...(hud.vr ? [hud.vr.head.mesh, hud.vr.vign] : [])]);
+      updateScope(wm, renderer, scene, _v1, [wm.group, laser, laserDot, ...(hud.vr ? [hud.vr.head.mesh, hud.vr.vign] : [])], HANDS.mir && !state.vr);
     }
-    if (renderer.xr.isPresenting) camera.layers.enable(VM_LAYER); else { camera.layers.disable(VM_LAYER); syncVM(); updateVmShade(dt); }
+    if (renderer.xr.isPresenting) camera.layers.enable(VM_LAYER); else { camera.layers.disable(VM_LAYER); stepHands(dt); syncVM(); updateVmShade(dt); }
     if (dbg.cam) { renderer.render(scene, dbg.cam); if (dbg.vm) renderVM(); }  // отладочная камера автотестов
     else if (renderer.xr.isPresenting) renderer.render(scene, camera);   // в VR оружие в настоящих руках — обычный проход
     else if (settings.bloom) { ensureComposer(); bloomPass.enabled = true; composer.render(); }
@@ -1354,4 +1432,4 @@ state.arsenalWeapon = 'ak';
 })();
 
 // для отладки и автотестов
-window.__arena = { startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, equip, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };
+window.__arena = { setHands, switchHands, get hands() { return HANDS; }, startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, equip, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };

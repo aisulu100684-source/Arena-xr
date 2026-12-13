@@ -1,10 +1,10 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612131354';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612131354';
-import { buildKnife, KNIVES } from './knife.js?v=202612131354';
-import { settings } from './settings.js?v=202612131354';
-import { GLOVE_IDS } from './charmat.js?v=202612131354';
+import { assets } from './assets.js?v=202612131636';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612131636';
+import { buildKnife, KNIVES } from './knife.js?v=202612131636';
+import { settings } from './settings.js?v=202612131636';
+import { GLOVE_IDS } from './charmat.js?v=202612131636';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -482,7 +482,8 @@ export function disposeWeapon(wm) {
 
 // Рендер картинки в линзу прицела. eye — мировая позиция глаза.
 const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _ax = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3();
-export function updateScope(wm, renderer, scene, eye, hideList) {
+// mirror — оружие в левой руке (слой оружия рисуется зеркально): картинку в линзе тоже рисуем зеркально, чтобы на экране мир был прямым
+export function updateScope(wm, renderer, scene, eye, hideList, mirror = false) {
   const sc = wm.scope; if (!sc) return;
   sc.lens.getWorldPosition(_p);
   wm.group.getWorldQuaternion(_q);
@@ -504,10 +505,17 @@ export function updateScope(wm, renderer, scene, eye, hideList) {
   const xr = renderer.xr.enabled, prevRT = renderer.getRenderTarget(), shadowAuto = renderer.shadowMap.autoUpdate;
   renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
   for (const o of hideList) o.visible = false;
+  const st = renderer.state, setMat = st.setMaterial;
+  if (mirror) {
+    const e = sc.cam.projectionMatrix.elements; e[0] = -e[0]; e[4] = -e[4]; e[8] = -e[8]; e[12] = -e[12];
+    sc.cam.projectionMatrixInverse.copy(sc.cam.projectionMatrix).invert();
+    st.setMaterial = (m, cw) => setMat.call(st, m, !cw);   // при отражении грани обходятся в другую сторону
+  }
   renderer.setRenderTarget(sc.rt);
   renderer.clear();
   renderer.render(scene, sc.cam);
   renderer.setRenderTarget(prevRT);
+  if (mirror) st.setMaterial = setMat;
   for (const o of hideList) o.visible = true;
   renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = shadowAuto;
 }

@@ -80,6 +80,9 @@ h3{font-size:15px;margin:18px 0 8px;color:var(--acc2);font-weight:600}
 .set .d{font-size:12px;color:var(--muted)}
 .set select,.set input{margin:0}
 .set .chk{justify-self:end}
+/* кнопка назначения клавиши — как клавиша клавиатуры; пока ждёт нажатия — подсвечена */
+.set .keycap{justify-self:end;min-width:64px;min-height:38px;padding:6px 14px;font:600 15px/1.2 inherit;color:var(--ink);background:#1f2732;border:1px solid var(--line);border-bottom-width:3px;border-radius:8px;cursor:pointer}
+.set .keycap.wait{background:#2b3a1c;border-color:#9bd35a;color:#d8ffb0}
 .help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
 .keys{list-style:none;padding:0;margin:0;display:grid;gap:7px}
 kbd{display:inline-block;background:#1f2732;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 7px;font:12px/1.6 inherit;color:var(--ink)}
@@ -190,6 +193,7 @@ html.touch #panel,html.touch #side,html.touch .rooms{touch-action:pan-y}
 .t-next{right:calc(198px + env(safe-area-inset-right));bottom:116px;font-size:20px}
 .t-inspect{right:calc(18px + env(safe-area-inset-right));top:62px;width:44px;height:44px;font-size:17px}
 .t-light{right:calc(70px + env(safe-area-inset-right));top:62px;width:44px;height:44px;font-size:17px}
+.t-hands{right:calc(122px + env(safe-area-inset-right));top:62px;width:44px;height:44px;font-size:17px}
 .t-pause{left:calc(12px + env(safe-area-inset-left));top:8px;width:44px;height:44px;font-size:15px;border-radius:12px}
 /* HUD над слоем касаний, но пропускает касания — кроме полоски оружия */
 html.touch-play #hud{z-index:7}

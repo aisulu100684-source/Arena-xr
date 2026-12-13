@@ -43,6 +43,9 @@ export const SENS_FIELDS = [
 ];
 export const GAME_FIELDS = [
   { key: 'fov', name: 'Поле зрения (ПК)', type: 'range', min: 60, max: 110, step: 1, fmt: v => v + '°' },
+  // как в CS2: «Предпочитаемая рука» и клавиша «Сменить руку» (по умолчанию H)
+  { key: 'vmHand', name: 'Рука оружия', desc: 'Как в CS2: в левой руке все движения и анимации оружия и ножей зеркальные', type: 'select', values: ['right', 'left'], options: ['Правая', 'Левая'] },
+  { key: 'keyHands', name: 'Клавиша «Сменить руку»', desc: 'Нажмите на кнопку, затем на нужную клавишу (Esc — отмена). В CS2 по умолчанию H', type: 'key' },
   { key: 'volume', name: 'Громкость', type: 'range', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
   { key: 'xrRate', name: 'Частота кадров VR', type: 'select', values: [72, 90, 120], options: ['72 Гц', '90 Гц', '120 Гц'] },
   { key: 'turn', name: 'Поворот в VR', type: 'select', values: ['snap', 'smooth'], options: ['Рывками (snap)', 'Плавный'] },
@@ -52,7 +55,7 @@ export const GAME_FIELDS = [
   { key: 'showFps', name: 'Показывать FPS', type: 'check' },
 ];
 
-const DEFAULT_GAME = { fov: 78, sens: 1, touchSens: 1, adsSens: 0.7, invertY: false, turnSpeed: 140, volume: 0.7, xrRate: 90, turn: 'snap', snapAngle: 30, gunAngle: -12, leftHanded: false, showFps: false, name: '' };
+const DEFAULT_GAME = { fov: 78, sens: 1, touchSens: 1, adsSens: 0.7, invertY: false, turnSpeed: 140, volume: 0.7, xrRate: 90, turn: 'snap', snapAngle: 30, gunAngle: -12, leftHanded: false, vmHand: 'right', keyHands: 'KeyH', showFps: false, name: '' };
 
 function load() {
   try { return JSON.parse(localStorage.getItem('arenaxr.settings') || 'null'); } catch { return null; }
@@ -66,6 +69,27 @@ export const settings = (() => {
 
 const listeners = new Set();
 export function onSettingsChange(fn) { listeners.add(fn); }
+
+// подпись клавиши по KeyboardEvent.code: KeyH → H, Digit8 → 8, Numpad5 → Num 5
+const KEY_NAMES = { Space: 'Пробел', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', IntlBackslash: '\\',
+  ShiftLeft: 'Shift', ShiftRight: 'Правый Shift', ControlLeft: 'Ctrl', ControlRight: 'Правый Ctrl', AltLeft: 'Alt', AltRight: 'Правый Alt', MetaLeft: 'Cmd', MetaRight: 'Cmd', CapsLock: 'Caps Lock',
+  Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Insert: 'Insert', Delete: 'Delete', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn' };
+export function keyName(code) {
+  if (!code) return '—';
+  if (KEY_NAMES[code]) return KEY_NAMES[code];
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit\d$/.test(code)) return code.slice(5);
+  if (/^Numpad/.test(code)) return 'Num ' + code.slice(6);
+  return code;
+}
+// клавиши, которые уже заняты в игре (переназначать на них смену руки нельзя)
+export const RESERVED_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyF', 'KeyL', 'KeyQ', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'Tab', 'Escape',
+  'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7']);
+
+// только сохранить, без оповещения слушателей (быстрая смена руки клавишей посреди боя)
+export function storeSettings() {
+  try { localStorage.setItem('arenaxr.settings', JSON.stringify(settings)); } catch { /* приватный режим */ }
+}
 
 export function saveSettings(changedKey) {
   try { localStorage.setItem('arenaxr.settings', JSON.stringify(settings)); } catch { /* приватный режим */ }
