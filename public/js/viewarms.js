@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612122306';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612122306';
-import { solveArm } from './avatar.js?v=202612122306';
+import { assets, loadGLTF } from './assets.js?v=202612130523';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612130523';
+import { solveArm } from './avatar.js?v=202612130523';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -169,6 +169,18 @@ function keyed(rows, t, out) {
   for (let i = 0; i < n; i++) out[i] = a[i + 1] + (b[i + 1] - a[i + 1]) * u;
   return out;
 }
+// то же, но плавно сквозь промежуточные ключи (кубический Эрмит, касательные по соседям; на крайних ключах — остановка)
+function keyedCR(rows, t, out) {
+  const n = rows[0].length - 1, L = rows.length;
+  if (t <= rows[0][0] || L < 2) { for (let i = 0; i < n; i++) out[i] = rows[0][i + 1]; return out; }
+  if (t >= rows[L - 1][0]) { for (let i = 0; i < n; i++) out[i] = rows[L - 1][i + 1]; return out; }
+  let r = 1; while (r < L - 1 && t > rows[r][0]) r++;
+  const a = rows[r - 1], b = rows[r], h = Math.max(1e-4, b[0] - a[0]), u = (t - a[0]) / h;
+  const u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+  const tan = (k, i) => (k <= 0 || k >= L - 1) ? 0 : (rows[k + 1][i + 1] - rows[k - 1][i + 1]) / Math.max(1e-4, rows[k + 1][0] - rows[k - 1][0]);
+  for (let i = 0; i < n; i++) out[i] = h00 * a[i + 1] + h10 * h * tan(r - 1, i) + h01 * b[i + 1] + h11 * h * tan(r, i);
+  return out;
+}
 // Цели руки [[t, 'имя'], ...] → { a, b, u }
 function keyedTarget(rows, t) {
   if (t <= rows[0][0]) return { a: rows[0][1], b: rows[0][1], u: 0 };
@@ -231,6 +243,39 @@ function rifleReload(kind, empty) {
     c.ev.push([0.15, 'rack'], [0.82, 'forward']);
   }
   return c;
+}
+
+// АК — как в видео (полная и пустая одинаковы): ствол задирается вверх, левая рука выкачивает магазин и уносит вниз-влево,
+// приносит новый и вставляет; затем рука идёт поверх ствольной коробки к рукоятке затвора — автомат переворачивается
+// правым боком вверх (крен ~90°) и уходит влево-вниз, рука дёргает рукоятку, автомат возвращается.
+// Позы — подбор по кадрам видео (ствол вверх, смена магазина), переворот — по виду кадров; смещения — для АК в настоящем размере
+function akReload() {
+  return {
+    real: true, spline: true,
+    gun: [[0, ...REST],
+      [0.08, 0.370, 0.156, -0.194, -0.040, 0.0645, 0],
+      [0.14, 0.392, 0.205, -0.285, -0.044, 0.060, 0],
+      [0.21, 0.405, 0.245, -0.340, -0.047, 0.054, 0],
+      [0.29, 0.418, 0.272, -0.369, -0.048, 0.0506, 0],
+      [0.39, 0.425, 0.255, -0.430, -0.040, 0.053, 0],
+      [0.46, 0.441, 0.236, -0.494, -0.032, 0.0556, 0],
+      [0.53, 0.470, 0.240, -0.500, -0.030, 0.062, 0],
+      [0.57, 0.440, 0.290, -0.200, -0.060, 0.062, -0.025],
+      [0.623, 0.383, 0.353, 0.288, -0.099, 0.058, -0.047],
+      [0.67, 0.307, 0.417, 1.536, -0.184, -0.0235, -0.026],
+      [0.717, 0.313, 0.445, 1.617, -0.231, -0.056, -0.067],
+      [0.764, 0.310, 0.460, 1.200, -0.200, -0.040, -0.070],
+      [0.811, 0.312, 0.478, 0.667, -0.149, -0.012, -0.060],
+      [0.882, 0.325, 0.280, 0.450, -0.094, 0.028, -0.019],
+      [0.953, 0.060, 0.040, 0.030, -0.006, 0.006, 0],
+      [1, ...REST]],
+    mag: [[0, 0, 0, 0, 0, 1], [0.1, 0, 0, 0, 0, 1], [0.14, 0, -0.012, 0.004, -0.32, 1], [0.2, 0, -0.1, 0.03, -0.42, 1],
+      [0.28, ...POCKET_MAG, -0.3, 1], [0.39, ...POCKET_MAG, -0.3, 1], [0.46, 0, -0.11, -0.01, -0.42, 1], [0.505, 0, -0.022, -0.004, -0.34, 1], [0.53, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 1]],
+    lh: [[0, 'grip'], [0.07, 'mag'], [0.21, 'mag'], [0.28, 'pocket'], [0.39, 'pocket'], [0.45, 'mag'], [0.552, 'mag'], [0.62, 'chOver'], [0.665, 'chTop'], [0.76, 'chTop'], [0.815, 'mag'], [0.88, 'grip'], [1, 'grip']],
+    rh: [[0, 'grip'], [0.6, 'grip'], [0.65, 'low'], [0.8, 'low'], [0.88, 'grip'], [1, 'grip']],
+    ch: [[0, 0], [0.69, 0], [0.72, 0.1], [0.745, 0]],
+    ev: [[0.13, 'magout'], [0.26, 'cloth'], [0.53, 'magin'], [0.72, 'rack'], [0.745, 'forward']],
+  };
 }
 
 function pistolReload(empty) {
@@ -324,6 +369,17 @@ const GRIP_R = {
 const ARM = {
   // АК: локоть внизу слева — предплечье уходит из-под кисти вниз-влево, как в видео
   ak: { L: { sh: [0.04, -0.1013, -0.2525], pole: [-0.45, -1.309, -0.703] } },
+};
+// левая кисть у рукоятки затвора (перезарядка АК, как в видео): ладонная точка p — смещение от рукоятки, f, n — в системе оружия;
+// arm — плечо и локоть (в системе камеры), пока кисть там: предплечье уходит влево-вниз почти в плоскости экрана
+// (подобрано по запястью, костяшкам и наклону предплечья; отладка — window.__chTop / window.__chOver)
+const CH_POSE = {
+  // кулак на рукоятке, тянет её (кадры 4.7 и 4.8 с)
+  chTop: { ak: { p: [-0.029, 0.001, -0.08], f: [0.2037, -0.7931, -0.574], n: [-0.9781, -0.1393, -0.1546], curl: 0.95, idx: 0.95, inset: [0.065, 0.025],
+    arm: { sh: [0.01, 0.018, -0.317], pole: [-0.844, -0.6, -0.45] } } },
+  // по пути от магазина: раскрытая кисть слева от ствольной коробки, пальцы через верх, большой — к рукоятке (кадр 4.6 с)
+  chOver: { ak: { p: [-0.097, -0.028, -0.156], f: [0.5835, 0.343, -0.7361], n: [0.3133, -0.9313, -0.1857], curl: 0.55, idx: 0.5, inset: [0.065, 0.025],
+    arm: { sh: [-0.001, 0.0105, -0.347], pole: [-0.644, -1, -0.75] } } },
 };
 // сведение пальцев числом (как в setCurl) → массивом по пальцам
 const sprA = (x) => typeof x === 'number' ? [x, 0, x, 1.6 * x] : x;
@@ -746,7 +802,7 @@ export class ViewAnim {
     if (name === 'reload') {
       if (kind === 'pistol') c = pistolReload(opts.empty);
       else if (kind === 'pump') c = shotgunReload(Math.max(1, opts.n || 1), opts.empty);
-      else c = rifleReload(kind, opts.empty);
+      else c = kind === 'ak' ? akReload() : rifleReload(kind, opts.empty);
       c.dur = c.dur || opts.dur;
     } else if (name === 'inspect') c = inspectClip(kind);
     else if (name === 'draw') c = drawClip(kind);
@@ -768,7 +824,7 @@ export class ViewAnim {
     const c = this.clip; if (!c) return o;
     this.t += dt / c.dur;
     const t = Math.min(1, this.t);
-    keyed(c.gun, t, o);
+    (c.spline ? keyedCR : keyed)(c.gun, t, o);
     while (c.ev && this.evI < c.ev.length && c.ev[this.evI][0] <= t) { this.fire(c.ev[this.evI][1]); this.evI++; }
     if (this.t >= 1) { this.clip = null; this.name = ''; }
     return o;
@@ -891,15 +947,22 @@ export class ViewAnim {
     const lhT = vr && !vr.twoHand ? offT : this.blend(this.targetL(lhK.a), this.targetL(lhK.b), lhK.u);
     // плечо и направление локтя у оружия (ARM: { L: { sh, pole }, R: {...} } в системе камеры), отладка — window.__garm
     // действует, пока кисть на хвате (с магазином, у кармана и т. п. — обычные плечо и локоть)
+    // у некоторых целей своё плечо и локоть (левая кисть у рукоятки затвора — CH_POSE[…].arm)
     const arm = vr ? null : window.__garm || ARM[I.kind], shL0 = A.L.shoulder, shR0 = A.R.shoulder;
-    const onGrip = (k) => (k.a === 'grip' ? 1 - k.u : 0) + (k.b === 'grip' ? k.u : 0);
-    const armSet = (H, a, k, sh0, pole0) => {
-      const w = a ? onGrip(k) : 0;
-      if (w > 0 && a.sh) H.shoulder = (sh0 || V()).clone().lerp(V(...a.sh), w);
-      return w > 0 && a.pole ? pole0.clone().lerp(cam.localToWorld(V(...a.pole)), w) : pole0;
+    const armOf = (side, name) => name === 'grip' ? arm?.[side] : !vr && side === 'L' && CH_POSE[name] ? (window['__' + name] || CH_POSE[name][I.kind])?.arm : null;
+    const armSet = (H, side, k, sh0, pole0) => {
+      const a = armOf(side, k.a), b = armOf(side, k.b), wa = a ? 1 - k.u : 0, wb = b ? k.u : 0;
+      if (wa + wb <= 0) return pole0;
+      const s0 = sh0 || V(), sh = s0.clone().multiplyScalar(1 - wa - wb), pl = pole0.clone().multiplyScalar(1 - wa - wb);
+      for (const [x, w] of [[a, wa], [b, wb]]) if (w > 0) {
+        sh.addScaledVector(x.sh ? V(...x.sh) : s0, w);
+        pl.addScaledVector(x.pole ? cam.localToWorld(V(...x.pole)) : pole0, w);
+      }
+      H.shoulder = sh;
+      return pl;
     };
-    this.applyTarget(A.R, rhT, armSet(A.R, arm?.R, rhK, shR0, poleR));
-    this.applyTarget(A.L, lhT, armSet(A.L, arm?.L, lhK, shL0, poleL));
+    this.applyTarget(A.R, rhT, armSet(A.R, 'R', rhK, shR0, poleR));
+    this.applyTarget(A.L, lhT, armSet(A.L, 'L', lhK, shL0, poleL));
     A.L.shoulder = shL0; A.R.shoulder = shR0;
     this._dbg = { rhT, lhT };
     // гильза в левой руке
@@ -958,6 +1021,12 @@ export class ViewAnim {
 
   targetR(name) {
     const I = this.info;
+    if (name === 'low') {
+      // кисть ниже рукояти (за нижним краем экрана), пока автомат перевёрнут при перезарядке — в видео правой руки почти не видно
+      const T = this.targetR('grip');
+      T.p.add(V(0, -0.075, 0.02).applyQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())));
+      return T;
+    }
     if (name === 'bolt' && I.P.Bolt && I.boltBox) {
       const b = I.boltBox;
       const p = this.info.gun.worldToLocal(I.P.Bolt.o.localToWorld(V(b.max.x - 0.006, b.getCenter(_v).y, b.max.z - 0.01)));
@@ -999,6 +1068,15 @@ export class ViewAnim {
         const d = I.P.ChargingHandle ? I.P.ChargingHandle.o.position.z - I.P.ChargingHandle.p.z : 0;
         // рука заходит снизу под ствольную коробку и пальцами цепляет рукоятку справа (тянет назад)
         return this.gunTarget([p[0] + 0.01, p[1] - 0.012, p[2] + d - 0.012], [0.75, 0.6, -0.1], [0.05, 0.15, 1], 0.7, 0.65, [0.065, 0.02]);
+      }
+      case 'chTop': case 'chOver': {
+        // АК (как в видео): рука через верх ствольной коробки, кулак на рукоятке затвора (автомат при этом повёрнут правым боком вверх)
+        const c = window['__' + name] || CH_POSE[name][kind] || CH_POSE[name].ak;
+        const p = this.markerPos('ChargingHandle', [0.04, -0.035, 0]);
+        const d = I.P.ChargingHandle ? I.P.ChargingHandle.o.position.z - I.P.ChargingHandle.p.z : 0;
+        const T = this.gunTarget([p[0] + c.p[0], p[1] + c.p[1], p[2] + d + c.p[2]], c.f, c.n, c.curl, c.idx, c.inset, c.thumb, c.td);
+        if (c.fc) T.fc = c.fc;
+        return T;
       }
       case 'chL': {
         const p = this.markerPos('ChargingHandle', [-0.03, -0.05, -0.16]);
