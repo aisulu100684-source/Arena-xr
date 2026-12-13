@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612131636';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612131636';
-import { solveArm } from './avatar.js?v=202612131636';
+import { assets, loadGLTF } from './assets.js?v=202612131638';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612131638';
+import { solveArm } from './avatar.js?v=202612131638';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -1219,13 +1219,9 @@ export class ViewAnim {
     o.matrixWorld.decompose(c.position, c.quaternion, c.scale);
     this.scene.add(c);
     const g = this.info.gun.getWorldQuaternion(new THREE.Quaternion()), v = V(-0.25, -1.2, 0.1).applyQuaternion(g);
-    // оружие в левой руке (main.js рисует слой оружия зеркально): магазин выпадает с той же стороны
-    if (this.mirror && !this.arms?.vr) {
-      const cq = this.camera.getWorldQuaternion(new THREE.Quaternion()), ci = cq.clone().invert();
-      this.camera.worldToLocal(c.position); c.position.x = -c.position.x; this.camera.localToWorld(c.position);
-      c.quaternion.premultiply(ci); c.quaternion.set(c.quaternion.x, -c.quaternion.y, -c.quaternion.z, c.quaternion.w); c.quaternion.premultiply(cq);
-      v.applyQuaternion(ci); v.x = -v.x; v.applyQuaternion(cq);
-    }
+    // оружие рисуется отдельным проходом (свой угол обзора, в левой руке — зеркально): main.js переносит магазин
+    // в мир так, чтобы на экране он остался там же и того же размера
+    this.toWorld?.(c, v);
     this.arms?.drops.push({ o: c, v, w: V(Math.random() - 0.5, 0, 2.5), life: 1.4 });
   }
   updateDrops(dt) {

@@ -6,21 +6,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612131636';
-import { TouchControls } from './touch.js?v=202612131636';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612131636';
-import { World, MAPS } from './world.js?v=202612131636';
-import { Player } from './player.js?v=202612131636';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612131636';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612131636';
-import { skinTime } from './skins.js?v=202612131636';
-import { ViewAnim } from './viewarms.js?v=202612131636';
-import { Avatar, viewer } from './avatar.js?v=202612131636';
-import { Bot } from './bots.js?v=202612131636';
-import { FX, Audio } from './fx.js?v=202612131636';
-import { HUD } from './hud.js?v=202612131636';
-import { Net } from './net.js?v=202612131636';
-import { initUI, toast } from './ui.js?v=202612131636';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612131638';
+import { TouchControls } from './touch.js?v=202612131638';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612131638';
+import { World, MAPS } from './world.js?v=202612131638';
+import { Player } from './player.js?v=202612131638';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612131638';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612131638';
+import { skinTime } from './skins.js?v=202612131638';
+import { ViewAnim } from './viewarms.js?v=202612131638';
+import { Avatar, viewer } from './avatar.js?v=202612131638';
+import { Bot } from './bots.js?v=202612131638';
+import { FX, Audio } from './fx.js?v=202612131638';
+import { HUD } from './hud.js?v=202612131638';
+import { Net } from './net.js?v=202612131638';
+import { initUI, toast } from './ui.js?v=202612131638';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -73,7 +73,6 @@ function syncVM() {
   for (const c of camera.children) tagVM(c);
   if (vanim?.arms && vanim.arms.group.parent !== camera) tagVM(vanim.arms.group);
   if (vanim?.arms?.shell) tagVM(vanim.arms.shell);   // гильза дробовика в руке — тоже слой оружия (не проваливается в стены, отражается с руками)
-  if (vanim) vanim.mirror = HANDS.mir && !state.vr;
   // свет мира должен освещать и оружие
   if (vmLightsN !== scene.children.length) { vmLightsN = scene.children.length; vmLights = []; scene.traverse((c) => { if (c.isLight) { c.layers.enable(VM_LAYER); vmLights.push(c); } }); }
   camera.updateMatrixWorld();
@@ -163,6 +162,18 @@ const _qMr = new THREE.Quaternion(), _qMrI = new THREE.Quaternion();
 function mirrorPt(v) { camera.worldToLocal(v); v.x = -v.x; return camera.localToWorld(v); }
 function mirrorDir(d) { camera.getWorldQuaternion(_qMr); _qMrI.copy(_qMr).invert(); d.applyQuaternion(_qMrI); d.x = -d.x; return d.applyQuaternion(_qMr); }
 function mirrorQuat(q) { camera.getWorldQuaternion(_qMr); _qMrI.copy(_qMr).invert(); q.premultiply(_qMrI); q.set(q.x, -q.y, -q.z, q.w); return q.premultiply(_qMr); }
+// предмет со слоя оружия (выпавший магазин) → в мир. Оружие нарисовано с более узким углом обзора, чем мир:
+// в системе камеры (x, y, z) → (x, y, z·tv/tc) — на экране то же место и тот же размер; плюс зеркало и сдвиг смены руки
+function vmObjToWorld(o, vel) {
+  if (state.vr) return;
+  const tc = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), tv = Math.tan(THREE.MathUtils.degToRad(vmCam.fov) / 2);
+  camera.worldToLocal(o.position);
+  o.position.z *= tv / tc;
+  o.position.y -= HANDS.dy * o.position.z * tc;
+  if (HANDS.mir) o.position.x = -o.position.x;
+  camera.localToWorld(o.position);
+  if (HANDS.mir) { mirrorQuat(o.quaternion); mirrorDir(vel); }
+}
 // Своё оружие и руки отражают яркое студийное окружение (envMap). В тени (солнце закрыто арками и стенами)
 // отражения приглушаем, иначе клинок и металл светятся белым на тёмной карте. Множитель плавно следует за тем,
 // видно ли солнце из глаз; материалы меняем только на время прохода оружия и сразу возвращаем.
@@ -1414,6 +1425,7 @@ state.arsenalWeapon = 'ak';
     await loadCoreAssets();
     state.assetsReady = true; state.assetsError = '';
     vanim = new ViewAnim(scene, camera, audio);
+    vanim.toWorld = vmObjToWorld;
     vanim.setGloves(loadout.gloves);
     vanim.onEvent = (ev) => {
       // дробовик: патрон за патроном
