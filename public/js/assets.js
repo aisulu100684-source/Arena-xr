@@ -4,26 +4,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const manager = new THREE.LoadingManager();
-// На claude.ai страница не может запрашивать data:-ссылки (политика безопасности),
-// а blob:-ссылки — может. Поэтому встроенные в glTF данные отдаём загрузчику как blob:.
-const blobUrls = [];
 // Версия сборки (подставляется при публикации): новые файлы моделей не смешиваются со старыми из кэша браузера.
 const VER = document.querySelector('meta[name=arena-ver]')?.content || 'dev';
-manager.setURLModifier((url) => {
-  if (!url.startsWith('data:')) return (VER !== 'dev' && /^assets\/.*\.glb$/.test(url)) ? url + '?v=' + VER : url;
-  const comma = url.indexOf(',');
-  const meta = url.slice(5, comma), body = url.slice(comma + 1);
-  let bytes;
-  if (/;base64$/i.test(meta)) {
-    const bin = atob(body); bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  } else bytes = new TextEncoder().encode(decodeURIComponent(body));
-  const blobUrl = URL.createObjectURL(new Blob([bytes], { type: meta.split(';')[0] || 'application/octet-stream' }));
-  blobUrls.push(blobUrl);
-  return blobUrl;
-});
-let pending = 0;
-function loadDone() { if (--pending === 0) { for (const u of blobUrls) URL.revokeObjectURL(u); blobUrls.length = 0; } }
+manager.setURLModifier((url) => ((VER !== 'dev' && /^assets\/.*\.glb$/.test(url)) ? url + '?v=' + VER : url));
 const loader = new GLTFLoader(manager);
 loader.setMeshoptDecoder(MeshoptDecoder);
 
@@ -42,13 +25,12 @@ function report() {
 export function loadGLTF(url, sizeHint = 1e6) {
   if (cache.has(url)) return cache.get(url);
   progress.set(url, [0, sizeHint]);
-  pending++;
   const p = new Promise((resolve, reject) => {
-    const attempt = (n) => loader.load(url, (g) => { const e = progress.get(url); progress.set(url, [e[1], e[1]]); report(); loadDone(); resolve(g); },
+    const attempt = (n) => loader.load(url, (g) => { const e = progress.get(url); progress.set(url, [e[1], e[1]]); report(); resolve(g); },
       (ev) => { progress.set(url, [ev.loaded, ev.total || sizeHint]); report(); },
       (err) => {
         if (n < 2) { setTimeout(() => attempt(n + 1), 700 * (n + 1)); return; }
-        cache.delete(url); progress.delete(url); report(); loadDone();
+        cache.delete(url); progress.delete(url); report();
         const e = new Error(url.split('/').pop() + ': ' + ((err && (err.message || err.type)) || 'ошибка сети'));
         reject(e);
       });

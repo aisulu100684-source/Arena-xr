@@ -1,11 +1,11 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612132246';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef } from './weapons.js?v=202612132246';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612132246';
-import { SKINS } from './skins.js?v=202612132246';
-import { GLOVES } from './charmat.js?v=202612132246';
-import { MAPS } from './world.js?v=202612132246';
-import { fetchRooms, isClaudeSite, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612132246';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612140550';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef } from './weapons.js?v=202612140550';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612140550';
+import { SKINS } from './skins.js?v=202612140550';
+import { GLOVES } from './charmat.js?v=202612140550';
+import { MAPS } from './world.js?v=202612140550';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612140550';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -55,7 +55,6 @@ export function initUI(app) {
   document.querySelectorAll('.go').forEach(b => b.addEventListener('click', () => app.startGame(b.dataset.mode, b.dataset.vr === '1')));
 
   // ---------- онлайн ----------
-  if (isClaudeSite()) { $('online-note').classList.remove('hidden'); $('server-row').classList.add('hidden'); }
   $('server').value = serverSetting();
   $('server').addEventListener('change', () => { setServerSetting($('server').value); resetNetMode(); refreshRooms(); });
   $('nick').value = settings.name || '';
@@ -67,7 +66,7 @@ export function initUI(app) {
     if (ns) $('p2p-status').textContent = ns.total === 0 ? 'Общий сервер: подключение…'
       : ns.open === 0 ? 'Общий сервер: нет связи с сетью поиска игроков. Проверьте интернет или попробуйте другую сеть (например, раздачу с телефона).'
       : `Общий сервер: связь есть (${ns.open} из ${ns.total} узлов). Сейчас на сайте ещё игроков: ${Math.max(0, ns.peers)}.`;
-    if (list === null) { el.innerHTML = isClaudeSite() ? '<p class="muted">Онлайн-комнаты недоступны в этом просмотре — см. подсказку ниже.</p>' : '<p class="muted">Сервер не найден. Укажите адрес игрового сервера в поле «Сервер» (или запустите игру через npm start).</p>'; return; }
+    if (list === null) { el.innerHTML = '<p class="muted">Сервер не найден. Укажите адрес игрового сервера в поле «Сервер» (или запустите игру через npm start).</p>'; return; }
     if (!list.length) { el.innerHTML = '<p class="muted">Нет открытых комнат — создайте свою.</p>'; return; }
     el.innerHTML = list.map(r => `<div class="room" data-room="${esc(r.name)}" data-map="${r.map === 'arena' ? 'arena' : 'sponza'}"><span>${esc(r.name)}</span><span class="muted">${esc(MAPS[r.map]?.name || r.map)} · ${r.players}/16</span></div>`).join('');
   }

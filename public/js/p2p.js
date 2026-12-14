@@ -1,7 +1,6 @@
 // «Общий сервер» без сервера: игроки соединяются напрямую по WebRTC,
 // а находят друг друга через публичные Nostr-ретрансляторы (библиотека Trystero).
-// Модуль даёт тот же интерфейс, что и комнаты claude.ai (presence/peers/join),
-// поэтому вся логика онлайна в net.js общая.
+// Модуль даёт интерфейс комнат (presence/peers/join), а вся логика онлайна — в net.js.
 import { joinRoom, getRelaySockets } from '../vendor/trystero/trystero.mjs';
 
 const APP_ID = 'arena-xr-webxr-shooter-v1';
@@ -88,7 +87,7 @@ export function p2pStatus() {
 }
 
 let lobby = null;
-/** Лобби (для списка комнат) и вход в игровую комнату — интерфейс как у комнат claude.ai. */
+/** Лобби (для списка комнат) и вход в игровую комнату. */
 export function getP2PApi() {
   if (!lobby) {
     const l = new P2PRoom('lobby');

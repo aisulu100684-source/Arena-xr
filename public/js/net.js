@@ -1,6 +1,6 @@
 // Сеть для онлайн-режима. Два транспорта с одинаковым интерфейсом:
 //  • WebSocket к server.js (когда игра запущена через npm start или на хостинге);
-//  • «комнаты» claude.ai (когда игра открыта как сайт на claude.ai): сервера там нет,
+//  • P2P-комнаты (p2p.js, например на GitHub Pages): сервера там нет,
 //    поэтому игроки обмениваются состоянием через presence, а каждый игрок сам
 //    проверяет и засчитывает попадания по себе (те же лимиты, что и на сервере).
 
@@ -50,25 +50,17 @@ export function serverBase() {
   return s.replace(/^ws/i, 'http');
 }
 
-/** Есть ли платформа claude.ai (страница открыта как артефакт). */
-export function isClaudeSite() { return typeof window.claude?.use === 'function'; }
-let roomApi;
-function getRoomApi() {
-  if (!roomApi) roomApi = isClaudeSite() ? window.claude.use('room').catch(() => null) : Promise.resolve(null);
-  return roomApi;
-}
 let p2pApi, p2pMod = null;
 /** Для индикатора в меню: null, если режим не P2P или модуль ещё не загружен. */
 export function netStatus() { return p2pMod ? p2pMod.p2pStatus() : null; }
 function getP2P() {
-  if (!p2pApi) p2pApi = import('./p2p.js?v=202612132246').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
+  if (!p2pApi) p2pApi = import('./p2p.js?v=202612140550').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
   return p2pApi;
 }
 // Какой онлайн использовать: свой сервер (server.js) или общий P2P-сервер.
 let modeCache = null;
 export function resetNetMode() { modeCache = null; }
 export function netMode() {
-  if (isClaudeSite()) return Promise.resolve('claude');
   if (serverSetting()) return Promise.resolve('ws');
   if (/(^|\.)github\.io$/.test(location.hostname)) return Promise.resolve('p2p');
   if (!modeCache) modeCache = fetch('api/rooms', { cache: 'no-store' })
@@ -76,7 +68,7 @@ export function netMode() {
     .catch(() => 'p2p');
   return modeCache;
 }
-// Имя комнаты платформы: латиница, цифры, точка, дефис.
+// Имя P2P-комнаты: латиница, цифры, точка, дефис.
 function roomKey(name) {
   const ascii = name.toLowerCase().replace(/[^a-z0-9_-]+/g, '');
   let h = 2166136261; for (const ch of name) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; }
@@ -91,7 +83,7 @@ export class Net {
   async connect(opts) {
     const mode = await netMode();
     if (mode === 'ws') return this.connectWS(opts);
-    return this.connectRoom(opts, mode);
+    return this.connectRoom(opts);
   }
 
   connectWS({ name, room, map, loadout }) {
@@ -117,10 +109,10 @@ export class Net {
     });
   }
 
-  async connectRoom({ name, room, map, loadout }, mode) {
-    const api = mode === 'p2p' ? await getP2P() : await getRoomApi();
-    if (!api) throw new Error(mode === 'p2p' ? 'Не удалось запустить онлайн: обновите страницу и попробуйте ещё раз.' : 'Не удалось подключиться: онлайн-комнаты недоступны в этом просмотре.');
-    const t = new RoomTransport(this, api, mode === 'p2p' ? 5000 : 1500);
+  async connectRoom({ name, room, map, loadout }) {
+    const api = await getP2P();
+    if (!api) throw new Error('Не удалось запустить онлайн: обновите страницу и попробуйте ещё раз.');
+    const t = new RoomTransport(this, api);
     this.room = t;
     try { return await t.join({ name, room, map, loadout }); }
     catch (e) { t.close(); this.room = null; throw e; }
@@ -138,14 +130,14 @@ export class Net {
   }
 }
 
-// ---------------- Транспорт «комнаты claude.ai» ----------------
+// ---------------- Транспорт «P2P-комнаты» (p2p.js) ----------------
 // Каждый игрок публикует в presence своё состояние целиком:
 //   n имя, since время входа, mp карта, lo обвесы, st [x,y,z,yaw,pitch,оружие,флаги],
 //   hp, al (жив), k/d (счёт), sp (время возрождения),
 //   sh последние выстрелы [{q,o,e,w,s}], hi попадания [[q, цель, урон, голова, оружие]],
 //   kb последняя смерть {q, by, w, h}.
 class RoomTransport {
-  constructor(net, api, waitMs = 1500) {
+  constructor(net, api, waitMs = 5000) {
     this.net = net; this.api = api; this.waitMs = waitMs; this.g = null; this.unsubs = [];
     this.known = new Map(); // peer -> {p: последний presence, shotQ, hitQ, kbQ}
     this.me = null; this.dirty = new Set(); this.q = 1; this.dmgIn = new Map();
@@ -155,9 +147,9 @@ class RoomTransport {
     const display = clean(room, 24) || 'main';
     let g;
     try { g = await this.api.join(roomKey(display + '|' + (map === 'arena' ? 'arena' : 'sponza'))); }
-    catch (e) { throw new Error(e?.code === 'not_permitted' ? 'Нет доступа к онлайн-комнатам на этой странице.' : 'Не удалось войти в комнату. Попробуйте ещё раз.'); }
+    catch { throw new Error('Не удалось войти в комнату. Попробуйте ещё раз.'); }
     this.g = g;
-    // ждём, пока платформа сообщит, кто уже в комнате
+    // ждём, пока станет известно, кто уже в комнате
     await new Promise((res) => {
       const start = Date.now();
       let t = setTimeout(res, this.waitMs);
@@ -346,11 +338,11 @@ class RoomTransport {
   }
 }
 
-/** Список открытых комнат: с сервера или из общего лобби claude.ai. null — онлайн недоступен. */
+/** Список открытых комнат: с сервера или из общего P2P-лобби. null — онлайн недоступен. */
 export async function fetchRooms() {
   const mode = await netMode();
   if (mode !== 'ws') {
-    const api = mode === 'p2p' ? await getP2P() : await getRoomApi();
+    const api = await getP2P();
     if (!api) return null;
     const rooms = new Map();
     for (const p of api.peers()) {
