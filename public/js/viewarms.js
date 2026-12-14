@@ -5,9 +5,9 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612140643';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612140643';
-import { solveArm } from './avatar.js?v=202612140643';
+import { assets, loadGLTF } from './assets.js?v=202612140753';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612140753';
+import { solveArm } from './avatar.js?v=202612140753';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -839,6 +839,11 @@ export class ViewArms {
 // ---------------------------------------------------------------------------
 // большой палец (сгиб к ладони): у пистолета оба пальца ложатся вдоль рамки, как в CS
 const thumbOf = (t) => t.thumb ?? Math.min(1, t.curl * 0.9);
+// бомба: [точка ладони, к пальцам, нормаль ладони, сгиб, указательный, вынос запястья] — в системе модели бомбы
+export const C4_HANDS = {
+  R: [[0.112, -0.012, 0.045], [-0.3, -0.45, -0.85], [-1, 0, 0], 0.75, 0.7, [0.07, 0.028]],
+  L: [[-0.112, -0.012, 0.045], [0.3, -0.45, -0.85], [1, 0, 0], 0.75, 0.7, [0.07, 0.028]],
+};
 export const PL = { p: [-0.012, 0, 0.005], f: [0.5, 0.55, -0.68], n: [1, 0.05, 0], td: [-0.1, 0, -1] };   // левая рука на пистолете
 export const PR = { f: [0, 0.55, -0.83], idx: 1.1, td: [-0.3, 0.1, -1] };   // правая рука: указательный в спусковой скобе, большой вдоль рамки
 export const PT = [0, 0];   // сгиб больших пальцев на пистолете (направление задаёт td)
@@ -859,6 +864,7 @@ export class ViewAnim {
     if (this.wm === wm) return;
     this.wm = wm; this.info = null;
     if (!wm || wm.melee) { this.info = wm ? { melee: true } : null; return; }
+    if (wm.c4) { this.info = { c4: true }; return; }   // бомба: руки держат брикет с боков (поза — в pose)
     const body = wm.inner.children[0];
     const gun = body.getObjectByName('Gun') || body;
     const M = {}; body.traverse((o) => { if (o.name.startsWith('M_')) M[o.name.slice(2)] = o; });
@@ -875,7 +881,7 @@ export class ViewAnim {
   }
 
   play(name, opts = {}) {
-    const wm = this.wm; if (!wm || !this.info || this.info.melee) { this.clip = null; return 0; }
+    const wm = this.wm; if (!wm || !this.info || this.info.melee || this.info.c4) { this.clip = null; return 0; }
     const kind = this.info.kind;
     let c;
     if (name === 'reload') {
@@ -931,7 +937,7 @@ export class ViewAnim {
     if (!wm || !I) return;
     const c = this.clip, t = c ? Math.min(1, this.t) : 0;
     // --- детали ---
-    if (!I.melee) {
+    if (!I.melee && !I.c4) {
       const P = I.P, tmp = [0, 0, 0, 0, 0];
       if (P.Magazine && c?.mag) {
         keyed(c.mag, t, tmp);
@@ -964,6 +970,7 @@ export class ViewAnim {
     const poleR = cam.localToWorld(V(0.75, -0.9, 0.25)), poleL = cam.localToWorld(V(-0.75, -0.9, 0.1));
     // VR: свободная левая рука сжимает контроллер
     const offT = vr ? this.ctrlTarget(vr.off) : null;
+    if (I.c4) { this.poseC4(wm, poleR, poleL, offT); A.shell.visible = false; return; }
     if (I.melee) {
       const k = wm.gripMarkerR;
       if (k) {
@@ -1064,6 +1071,23 @@ export class ViewAnim {
       A.shell.quaternion.copy(gq).multiply(_q.setFromAxisAngle(_x, -Math.PI / 2 - 0.2));
       A.shell.position.copy(lhT.p).add(V(0.0, 0.012, -0.01).applyQuaternion(gq));
     }
+  }
+
+  // бомба в руках: ладони на боковых гранях брикета, пальцы уходят под него; при закладке правая кисть над клавиатурой
+  // (wm.plant 0…1 — из bomb.js, wm.press — номер нажимаемой клавиши или -1)
+  poseC4(wm, poleR, poleL, offT) {
+    const g = wm.model, q = g.getWorldQuaternion(new THREE.Quaternion());
+    const T = (p, f, n, curl, idx, inset) => ({ p: g.localToWorld(V(...p)), f: V(...f).normalize().applyQuaternion(q), n: V(...n).normalize().applyQuaternion(q), curl, idx: idx ?? curl, inset });
+    const C = window.__c4h || C4_HANDS, pl = wm.plant || 0;
+    let rT = T(...C.R), lT = offT || T(...C.L);   // в VR левая кисть — на своём контроллере
+    if (pl > 0) {
+      const key = wm.press >= 0 ? g.userData.keys[wm.press] : null;
+      const kp = key ? key.position.clone() : V(0, 0.05, 0.02);
+      const tap = this.blend(rT, T([kp.x + 0.004, kp.y + 0.032, kp.z + 0.058], [-0.1, -0.55, -1], [0, -1, 0.35], 1.25, 0.25, [0.07, 0.03]), pl);
+      rT = tap; rT.idx = 0.25 + (1 - pl) * (C.R[3] - 0.25);
+    }
+    this.applyTarget(this.arms.R, rT, poleR);
+    this.applyTarget(this.arms.L, lT, poleL);
   }
 
   applyTarget(H, T, pole) {

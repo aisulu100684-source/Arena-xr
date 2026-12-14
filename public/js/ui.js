@@ -1,11 +1,11 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612140643';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef } from './weapons.js?v=202612140643';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612140643';
-import { SKINS } from './skins.js?v=202612140643';
-import { GLOVES } from './charmat.js?v=202612140643';
-import { MAPS } from './world.js?v=202612140643';
-import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612140643';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612140753';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef } from './weapons.js?v=202612140753';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612140753';
+import { SKINS } from './skins.js?v=202612140753';
+import { GLOVES } from './charmat.js?v=202612140753';
+import { MAPS } from './world.js?v=202612140753';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612140753';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,17 +42,44 @@ export function initUI(app) {
       `<div class="card ${$('bots-map').value === id ? 'on' : ''}" data-map="${id}" tabindex="0"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></div>`).join('');
   }
   renderMapCards();
+  const syncCards = () => { const bomb = $('bots-mode').value === 'bomb'; for (const c of $('map-cards').querySelectorAll('.card')) c.classList.toggle('off', bomb && !MAPS[c.dataset.map].bomb); };
   $('map-cards').addEventListener('click', (e) => {
-    const c = e.target.closest('.card'); if (!c) return;
+    const c = e.target.closest('.card'); if (!c || c.classList.contains('off')) return;
     $('bots-map').value = c.dataset.map; $('bots-map').dispatchEvent(new Event('change'));
   });
-  $('bots-map').addEventListener('change', () => { renderMapCards(); settings.lastMap = $('bots-map').value; saveSettings('lastMap'); app.selectMap($('bots-map').value); });
+  $('bots-map').addEventListener('change', () => { renderMapCards(); syncCards(); settings.lastMap = $('bots-map').value; saveSettings('lastMap'); app.selectMap($('bots-map').value); });
+  // режим: «каждый сам за себя» или «закладка бомбы» (только на картах с точками закладки)
+  const bombMaps = Object.keys(MAPS).filter(id => MAPS[id].bomb);
+  let dmMap = MAPS[settings.lastMap] ? settings.lastMap : savedMap;
+  function syncMode() {
+    const bomb = $('bots-mode').value === 'bomb';
+    $('team-row').classList.toggle('hidden', !bomb);
+    $('bots-n-label').textContent = bomb ? 'Ботов всего (делятся на команды)' : 'Количество ботов';
+    $('mode-note').textContent = bomb
+      ? 'Террористы закладывают бомбу на точке A или B, спецназ защищает и обезвреживает. Раунды, деньги и магазин (B), до 7 побед, смена сторон после 6 раунда. Карта — «Караван-сарай».'
+      : 'Свободный бой: все против всех, возрождение после смерти.';
+    for (const o of $('bots-map').options) o.disabled = bomb && !MAPS[o.value].bomb;
+    for (const c of $('map-cards').querySelectorAll('.card')) c.classList.toggle('off', bomb && !MAPS[c.dataset.map].bomb);
+    if (bomb && !MAPS[$('bots-map').value].bomb && bombMaps.length) {
+      dmMap = $('bots-map').value;
+      $('bots-map').value = bombMaps[0]; $('bots-map').dispatchEvent(new Event('change'));
+    } else if (!bomb && dmMap && $('bots-map').value !== dmMap && MAPS[dmMap] && !MAPS[dmMap].bomb && $('bots-map').dataset.auto === '1') {
+      $('bots-map').value = dmMap; $('bots-map').dispatchEvent(new Event('change'));
+    }
+    $('bots-map').dataset.auto = bomb ? '1' : '';
+  }
+  $('bots-mode').value = settings.botMode === 'bomb' && bombMaps.length ? 'bomb' : 'bots';
+  $('bots-team').value = ['T', 'CT'].includes(settings.team) ? settings.team : 'auto';
+  $('bots-mode').addEventListener('change', () => { settings.botMode = $('bots-mode').value; saveSettings('botMode'); syncMode(); });
+  $('bots-team').addEventListener('change', () => { settings.team = $('bots-team').value; saveSettings('team'); });
   $('bots-n').value = settings.bots ?? 5; $('bots-n-out').textContent = $('bots-n').value;
   $('bots-diff').value = settings.botDiff ?? 1;
   $('bots-n').addEventListener('input', () => { $('bots-n-out').textContent = $('bots-n').value; settings.bots = +$('bots-n').value; saveSettings('bots'); });
   $('bots-diff').addEventListener('change', () => { settings.botDiff = +$('bots-diff').value; saveSettings('botDiff'); });
 
-  document.querySelectorAll('.go').forEach(b => b.addEventListener('click', () => app.startGame(b.dataset.mode, b.dataset.vr === '1')));
+  syncMode();
+  document.querySelectorAll('.go').forEach(b => b.addEventListener('click', () =>
+    app.startGame(b.dataset.mode === 'bots' ? $('bots-mode').value : b.dataset.mode, b.dataset.vr === '1')));
 
   // ---------- онлайн ----------
   $('server').value = serverSetting();

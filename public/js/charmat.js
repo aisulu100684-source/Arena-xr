@@ -20,6 +20,9 @@ export const CAMOS = {
   urban: { uniform: [0.42, 0.43, 0.45], pants: [0.33, 0.34, 0.36], gloves: [0.12, 0.12, 0.12], boots: [0.1, 0.1, 0.1], mask: [0.22, 0.22, 0.23], helmet: [0.3, 0.31, 0.32], vest: [0.2, 0.21, 0.22], webbing: [0.24, 0.25, 0.26], accent: [1.0, 0.75, 0.1] },
   navy: { uniform: [0.16, 0.2, 0.3], pants: [0.14, 0.17, 0.25], gloves: [0.08, 0.08, 0.09], boots: [0.07, 0.07, 0.07], mask: [0.12, 0.13, 0.17], helmet: [0.15, 0.18, 0.25], vest: [0.12, 0.14, 0.19], webbing: [0.14, 0.16, 0.21], accent: [0.2, 0.85, 1.0] },
   winter: { uniform: [0.78, 0.8, 0.82], pants: [0.7, 0.72, 0.74], gloves: [0.2, 0.2, 0.21], boots: [0.25, 0.25, 0.26], mask: [0.75, 0.76, 0.78], helmet: [0.74, 0.76, 0.78], vest: [0.55, 0.57, 0.6], webbing: [0.5, 0.52, 0.55], accent: [0.9, 0.2, 0.9] },
+  // команды режима «Закладка бомбы»: террористы — песочно-коричневые с оранжевым, спецназ — тёмно-синий с голубым
+  teamT: { uniform: [0.55, 0.45, 0.32], pants: [0.4, 0.33, 0.24], gloves: [0.2, 0.17, 0.13], boots: [0.3, 0.23, 0.16], mask: [0.36, 0.3, 0.22], helmet: [0.47, 0.39, 0.27], vest: [0.36, 0.3, 0.2], webbing: [0.3, 0.25, 0.17], accent: [1.0, 0.55, 0.1] },
+  teamCT: { uniform: [0.2, 0.26, 0.38], pants: [0.16, 0.2, 0.3], gloves: [0.08, 0.08, 0.09], boots: [0.08, 0.08, 0.09], mask: [0.12, 0.14, 0.19], helmet: [0.17, 0.21, 0.3], vest: [0.13, 0.16, 0.22], webbing: [0.15, 0.18, 0.25], accent: [0.25, 0.7, 1.0] },
   enemy: { uniform: [0.42, 0.4, 0.37], pants: [0.36, 0.35, 0.33], gloves: [0.2, 0.2, 0.2], boots: [0.22, 0.2, 0.18], mask: [0.3, 0.3, 0.31], helmet: [0.36, 0.37, 0.35], vest: [0.28, 0.29, 0.27], webbing: [0.3, 0.31, 0.29], accent: [1.0, 0.24, 0.1] },
 };
 const PLAYER_CAMOS = ['desert', 'woodland', 'urban', 'navy', 'winter'];
@@ -82,6 +85,11 @@ function patchVertex(sh, u) {
 }
 
 /** opts: { seed, bot, camo } — свой материал на каждого бойца (разные цвета, одна программа шейдера). */
+/** Сменить расцветку уже созданного материала солдата (смена сторон в режиме бомбы). */
+export function setSoldierCamo(mat, id) {
+  const camo = CAMOS[id], u = mat?.userData.charUniforms; if (!camo || !u) return;
+  ROLES.forEach((r, i) => { const c = camo[r] || [1, 1, 1], k = new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace); u.uPal.value[i].set(k.r, k.g, k.b); });
+}
 export function makeSoldierMaterial(src, opts = {}) {
   const seed = opts.seed >>> 0 || 1;
   const camo = CAMOS[opts.camo] || CAMOS[opts.bot ? 'enemy' : PLAYER_CAMOS[seed % PLAYER_CAMOS.length]];

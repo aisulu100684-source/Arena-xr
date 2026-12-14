@@ -1,6 +1,6 @@
 // Визуальные эффекты и процедурный звук (без внешних аудиофайлов).
 import * as THREE from 'three';
-import { settings } from './settings.js?v=202612140643';
+import { settings } from './settings.js?v=202612140753';
 
 function flashTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -11,6 +11,18 @@ function flashTexture() {
   g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
   g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,245,215,0.35)'; g.lineWidth = 4;
   for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.cos(a) * 44, 64 + Math.sin(a) * 44); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// огненный клуб взрыва: плотное горячее ядро, рваный край (несколько пятен) — непрозрачный, виден и на светлых стенах
+function boomTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 9; i++) {
+    const a = Math.random() * 6.28, r = i ? 14 + Math.random() * 20 : 0, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, R = i ? 26 + Math.random() * 14 : 46;
+    const grd = g.createRadialGradient(x, y, 0, x, y, R);
+    grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.55, 'rgba(255,255,255,0.85)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function dotTexture() {
@@ -151,6 +163,44 @@ export class FX {
     this.points.frustumCulled = false; scene.add(this.points);
     this.pPos.fill(-9999);
     this.smoke = new Smoke(scene); this._dustN = 0;
+    this.booms = []; this.boomLife = 0;
+    this.boomMat = new THREE.SpriteMaterial({ map: boomTexture(), color: 0xffd080, depthWrite: false, transparent: true, toneMapped: false, fog: false });
+    this.glowMat = new THREE.SpriteMaterial({ map: this.flashMat.map, color: 0xffb060, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false });
+  }
+
+  // взрыв бомбы: огненный шар из ярких пятен, вспышка света, искры и столб тёмного дыма, который медленно всплывает
+  explosion(pos) {
+    // огненные клубы: горячие (бело-жёлтые) в центре, быстро растут, темнеют до оранжево-красного и всплывают
+    for (let i = 0; i < 11; i++) {
+      const s = new THREE.Sprite(this.boomMat.clone());
+      const a = Math.random() * 6.28, r = i ? 0.6 + Math.random() * 1.6 : 0;
+      s.position.set(pos.x + Math.cos(a) * r, pos.y + 0.5 + Math.random() * (i ? 2.6 : 0.8), pos.z + Math.sin(a) * r);
+      s.material.rotation = Math.random() * 6;
+      const life = 0.55 + Math.random() * 0.45;
+      s.userData = { life, max: life, s0: 1 + Math.random(), s1: 4.5 + Math.random() * 3.5, vy: 1.2 + Math.random() * 2.2, dl: i ? Math.random() * 0.12 : 0 };
+      s.scale.setScalar(s.userData.s0); s.visible = !s.userData.dl;
+      this.scene.add(s); this.booms.push(s);
+    }
+    // вспышка-ореол (свечение поверх всего)
+    const gl = new THREE.Sprite(this.glowMat.clone());
+    gl.position.set(pos.x, pos.y + 1.2, pos.z);
+    gl.userData = { life: 0.3, max: 0.3, s0: 7, s1: 15, vy: 0, glow: true };
+    gl.scale.setScalar(7); this.scene.add(gl); this.booms.push(gl);
+    const S = this.smoke, lo = settings.particles === 0, n = lo ? 10 : 22;
+    // тёмный дым — столб и клубы
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.28, v = 1 + Math.random() * 3;
+      S.add(pos.x + rr(1.4), pos.y + 0.5 + Math.random() * 2.2, pos.z + rr(1.4), Math.cos(a) * v, 2 + Math.random() * 4.5, Math.sin(a) * v,
+        { s0: 1.4, s1: 5 + Math.random() * 4, ts: 0.6, a: 0.62 + Math.random() * 0.2, fi: 0.1, dl: 0.12 + Math.random() * 0.35, life: 4.5 + Math.random() * 3, hold: 0.3, drag: 1.2, rise: 0.7, c: 0.045 + Math.random() * 0.06, vr: 0.4 });
+    }
+    // пылевое кольцо по земле
+    for (let i = 0, m = lo ? 8 : 16; i < m; i++) {
+      const a = i / m * 6.28 + rr(0.2), v = 7 + Math.random() * 5;
+      S.add(pos.x, pos.y + 0.2, pos.z, Math.cos(a) * v, 0.4 + Math.random() * 0.8, Math.sin(a) * v,
+        { s0: 0.8, s1: 3.5 + Math.random() * 2, ts: 0.5, a: 0.32 + Math.random() * 0.12, fi: 0.04, life: 2.5 + Math.random() * 1.5, hold: 0.25, drag: 2.2, rise: 0.25, c: 0.42 + Math.random() * 0.1, vr: 0.5 });
+    }
+    for (let k = 0; k < 10; k++) this.impact(pos.clone().add(new THREE.Vector3(rr(0.5), 0.3, rr(0.5))), new THREE.Vector3(rr(1), 0.8 + Math.random(), rr(1)).normalize(), 'spark');
+    if (settings.dynLights) { this.flashLight.position.set(pos.x, pos.y + 2, pos.z); this.flashLight.distance = 45; this.flashLight.intensity = 90; this.boomLife = 0.7; }
   }
 
   tracer(from, to, color) {
@@ -217,6 +267,17 @@ export class FX {
   impact(point, normal, kind = 'wall') {
     const count = [3, 8, 14][settings.particles] || 4;
     const col = kind === 'blood' ? [0.7, 0.02, 0.02] : [1.0, 0.75, 0.35];
+    if (kind === 'spark') {   // искры взрыва: много, быстро и далеко
+      for (let i = 0; i < count * 3; i++) {
+        const j = this.pHead; this.pHead = (this.pHead + 1) % this.pN;
+        this.pPos[j * 3] = point.x; this.pPos[j * 3 + 1] = point.y; this.pPos[j * 3 + 2] = point.z;
+        const sp = 6 + Math.random() * 10;
+        this.pVel[j * 3] = (normal.x + rr(1.2)) * sp; this.pVel[j * 3 + 1] = (normal.y + Math.random()) * sp; this.pVel[j * 3 + 2] = (normal.z + rr(1.2)) * sp;
+        this.pCol[j * 3] = 1; this.pCol[j * 3 + 1] = 0.6; this.pCol[j * 3 + 2] = 0.2;
+        this.pLife[j] = 0.5 + Math.random() * 0.8;
+      }
+      return;
+    }
     for (let i = 0; i < count; i++) {
       const j = this.pHead; this.pHead = (this.pHead + 1) % this.pN;
       this.pPos[j * 3] = point.x; this.pPos[j * 3 + 1] = point.y; this.pPos[j * 3 + 2] = point.z;
@@ -249,7 +310,24 @@ export class FX {
       const f = this.flashes[i]; f.userData.life -= dt;
       if (f.userData.life <= 0) { this.scene.remove(f); this.flashes.splice(i, 1); }
     }
-    if (this.flashLife > 0) { this.flashLife -= dt; this.flashLight.intensity = this.flashLife > 0 ? 1.6 * this.flashLife / 0.05 : 0; }
+    if (this.boomLife > 0) {
+      this.boomLife -= dt; const k = Math.max(0, this.boomLife / 0.7);
+      this.flashLight.intensity = 90 * k * k;
+      if (this.boomLife <= 0) { this.flashLight.distance = 6; this.flashLight.intensity = 0; }
+    } else if (this.flashLife > 0) { this.flashLife -= dt; this.flashLight.intensity = this.flashLife > 0 ? 1.6 * this.flashLife / 0.05 : 0; }
+    for (let i = this.booms.length - 1; i >= 0; i--) {
+      const b = this.booms[i], u = b.userData;
+      if (u.dl > 0) { u.dl -= dt; if (u.dl > 0) continue; b.visible = true; }
+      u.life -= dt;
+      if (u.life <= 0) { this.scene.remove(b); b.material.dispose(); this.booms.splice(i, 1); continue; }
+      const f = 1 - u.life / u.max;
+      b.scale.setScalar(u.s0 + (u.s1 - u.s0) * (1 - (1 - f) * (1 - f)));
+      b.position.y += u.vy * dt;
+      if (u.glow) { b.material.opacity = (1 - f) * (1 - f); continue; }
+      // горячий бело-жёлтый → оранжевый → тёмно-красный, к концу тает
+      b.material.opacity = Math.min(1, (1 - f) * 1.6) * (f < 0.08 ? f / 0.08 : 1);
+      b.material.color.setRGB(1 - 0.35 * f * f, Math.max(0.18, 0.8 - 1.1 * f), Math.max(0.04, 0.4 - 0.9 * f));
+    }
     let any = false;
     for (let j = 0; j < this.pN; j++) {
       if (this.pLife[j] <= 0) continue;
@@ -275,7 +353,7 @@ const SOUND_PROFILES = {
 
 // звуки из файлов (assets/sounds): попадание в голову и смерть. Шлем (hs_helmet) и урон от падения (fall_dmg)
 // лежат там же — подключим, когда в игре появятся шлем и урон от падения
-const SAMPLES = { hsHit: 'hs_hit', hsKill: 'hs_kill', deathHead: 'death_head', death: 'death' };
+const SAMPLES = { hsHit: 'hs_hit', hsKill: 'hs_kill', deathHead: 'death_head', death: 'death', hsHelmet: 'hs_helmet' };
 
 export class Audio {
   constructor() { this.ctx = null; this.listener = null; this.buf = {}; }
@@ -303,20 +381,42 @@ export class Audio {
   myDeath(head) { if (head) { this.sample('deathHead', 0.9); this.sample('hsKill', 0.9); } else this.sample('death', 0.9); }
   setVolume(v) { if (this.master) this.master.gain.value = v; }
 
+  // источник звука в мире: панорама и затухание с расстоянием относительно слушателя {pos, quat}
+  panner(pos, listener, ref = 2, roll = 1.1) {
+    const pan = this.ctx.createPanner();
+    pan.panningModel = 'HRTF'; pan.distanceModel = 'inverse'; pan.refDistance = ref; pan.rolloffFactor = roll;
+    const rel = pos.clone().sub(listener.pos).applyQuaternion(listener.quat.clone().invert());
+    if (pan.positionX) { pan.positionX.value = rel.x; pan.positionY.value = rel.y; pan.positionZ.value = rel.z; } else pan.setPosition(rel.x, rel.y, rel.z);
+    pan.connect(this.master); return pan;
+  }
+  // тон (писк бомбы, клавиши): pos/listener — из точки мира, иначе у самого игрока
+  tone(freq, vol = 0.2, len = 0.08, pos = null, listener = null, type = 'square') {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g).connect(pos && listener ? this.panner(pos, listener, 3, 0.9) : this.master); o.start(t); o.stop(t + len + 0.02);
+  }
+  // взрыв бомбы: долгий низкий гул шума и удар
+  boom(pos, listener) {
+    if (!this.ctx || !this.noise) return;
+    const t = this.ctx.currentTime, dest = pos && listener ? this.panner(pos, listener, 8, 0.6) : this.master;
+    const src = this.ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;
+    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(1800, t); lp.frequency.exponentialRampToValueAtTime(120, t + 2.2);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(1.6, t); g.gain.exponentialRampToValueAtTime(0.001, t + 2.6);
+    src.connect(lp).connect(g).connect(dest); src.start(t); src.stop(t + 2.7);
+    const o = this.ctx.createOscillator(), og = this.ctx.createGain();
+    o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.9);
+    og.gain.setValueAtTime(1.4, t); og.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+    o.connect(og).connect(dest); o.start(t); o.stop(t + 1.2);
+  }
+
   // pos — мировая позиция (null = свой выстрел), listener — {pos, quat}
   shot(weapon, silenced, pos, listener) {
     if (!this.ctx) return;
     const p = SOUND_PROFILES[weapon] || SOUND_PROFILES.ak;
     const t = this.ctx.currentTime;
     const out = this.ctx.createGain();
-    let dest = this.master;
-    if (pos && listener) {
-      const pan = this.ctx.createPanner();
-      pan.panningModel = 'HRTF'; pan.distanceModel = 'inverse'; pan.refDistance = 2; pan.rolloffFactor = 1.1;
-      const rel = pos.clone().sub(listener.pos).applyQuaternion(listener.quat.clone().invert());
-      if (pan.positionX) { pan.positionX.value = rel.x; pan.positionY.value = rel.y; pan.positionZ.value = rel.z; } else pan.setPosition(rel.x, rel.y, rel.z);
-      pan.connect(this.master); dest = pan;
-    }
+    const dest = pos && listener ? this.panner(pos, listener) : this.master;
     out.connect(dest);
     const src = this.ctx.createBufferSource(); src.buffer = this.noise;
     const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass';

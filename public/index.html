@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Arena XR — шутер для Meta Quest 3 и ПК</title>
-<meta name="arena-ver" content="202612140643">
-<link rel="stylesheet" href="style.css?v=202612140643">
+<meta name="arena-ver" content="202612140753">
+<link rel="stylesheet" href="style.css?v=202612140753">
 <script type="importmap">
 {
   "imports": {
@@ -35,13 +35,22 @@
     <div id="dp-timer"></div>
   </div>
   <div id="hud-bottom">
-    <div id="hp-box"><span id="hp-num">100</span><div id="hp-bar"><div id="hp-fill"></div></div></div>
+    <div id="hp-box"><span id="hp-num">100</span><div id="hp-bar"><div id="hp-fill"></div></div><span id="armor-box" class="none" title="Броня"><b id="armor-num">0</b></span><span id="kit-ind" class="hidden" title="Набор сапёра">✂</span></div>
     <div id="ammo-box"><div id="weapon-name">—</div><div><span id="ammo-num">0</span><span id="ammo-max">/0</span></div><div id="att-line"></div></div>
   </div>
   <div id="score-top"><span id="kd">0 / 0</span><span id="ping"></span><span id="fps"></span></div>
   <div id="weapon-bar"></div>
   <div id="scoreboard" class="hidden"><h3>Счёт</h3><table><thead><tr><th>Игрок</th><th>Убийства</th><th>Смерти</th></tr></thead><tbody id="sb-body"></tbody></table></div>
   <div id="click-to-play" class="hidden">Нажмите, чтобы играть</div>
+  <!-- режим «Закладка бомбы» -->
+  <div id="bm-top"><span class="ct"><b id="bm-ct">0</b><i id="bm-ct-alive">0</i></span><span id="bm-time">0:00</span><span class="t"><i id="bm-t-alive">0</i><b id="bm-t">0</b></span></div>
+  <div id="bm-round"></div>
+  <div id="bm-cash"><span id="bm-money">$800</span><span id="bm-money-fx"></span></div>
+  <div id="bm-prog" class="hidden"><span id="bm-prog-label"></span><div><i id="bm-prog-fill"></i></div></div>
+  <div id="bm-banner" class="hidden"><b id="bm-banner-title"></b><span id="bm-banner-sub"></span></div>
+  <div id="bm-hint"></div>
+  <div id="bm-spec"></div>
+  <div id="bm-board" class="hidden"></div>
 </div>
 <div id="rotate-hint"><b>⟳</b>Поверните телефон горизонтально</div>
 
@@ -73,12 +82,21 @@
     <!-- Играть с ботами -->
     <div class="tab" id="tab-play">
       <h2>Тренировка с ботами</h2>
+      <div class="row2">
+        <label>Режим
+          <select id="bots-mode"><option value="bots">Каждый сам за себя</option><option value="bomb">Закладка бомбы (команды, раунды)</option></select>
+        </label>
+        <label id="team-row">Команда
+          <select id="bots-team"><option value="auto">Случайно</option><option value="T">Террористы</option><option value="CT">Спецназ</option></select>
+        </label>
+      </div>
+      <p id="mode-note" class="muted small-note"></p>
       <label>Карта
         <select id="bots-map"></select>
       </label>
       <div id="map-cards" class="cards"></div>
       <div class="row2">
-        <label>Количество ботов <output id="bots-n-out">5</output><input type="range" id="bots-n" min="1" max="10" value="5"></label>
+        <label><span id="bots-n-label">Количество ботов</span> <output id="bots-n-out">5</output><input type="range" id="bots-n" min="1" max="10" value="5"></label>
         <label>Сложность
           <select id="bots-diff"><option value="0">Новичок</option><option value="1" selected>Боец</option><option value="2">Ветеран</option><option value="3">Элита</option></select>
         </label>
@@ -156,6 +174,7 @@
             <li><kbd>1</kbd>–<kbd>7</kbd> или колесо — смена оружия, <kbd>Q</kbd> — предыдущее, <kbd>7</kbd> — нож-бабочка</li>
             <li>Нож: <kbd>ЛКМ</kbd> взмах, <kbd>ПКМ</kbd> мощный укол, удар в спину — x3</li>
             <li><kbd>Tab</kbd> счёт, <kbd>Esc</kbd> пауза</li>
+            <li>Закладка бомбы: <kbd>1</kbd> основное, <kbd>2</kbd> пистолет, <kbd>3</kbd> нож, <kbd>4</kbd> бомба; <kbd>B</kbd> магазин; на точке A/B держите <kbd>ЛКМ</kbd> с бомбой или <kbd>E</kbd> — заложить; <kbd>E</kbd> у бомбы — обезвредить; <kbd>G</kbd> — бросить бомбу</li>
           </ul>
         </div>
         <div>
@@ -164,6 +183,7 @@
             <li><kbd>Левый стик</kbd> движение, нажатие — бег</li>
             <li><kbd>Правый стик</kbd> поворот, вниз — присесть</li>
             <li><kbd>Правый курок</kbd> огонь</li>
+            <li>Закладка бомбы: <kbd>левый курок</kbd> — заложить (на точке A/B) или обезвредить (у бомбы); закупка в VR — сама в начале раунда</li>
             <li>Поднесите <kbd>левую руку</kbd> к цевью — оружие возьмётся двумя руками и будет целиться от правой руки к левой (или зажмите <kbd>левый хват</kbd> рядом с цевьём)</li>
             <li><kbd>A</kbd> перезарядка, <kbd>B</kbd> следующее оружие</li>
             <li>Нож в VR: резко махните рукой по противнику или нажмите <kbd>курок</kbd> — укол туда, куда смотрит лезвие</li>
@@ -180,18 +200,20 @@
             <li><kbd>◎</kbd> прицеливание, <kbd>R</kbd> перезарядка, <kbd>⇄</kbd> следующее оружие</li>
             <li><kbd>⤒</kbd> прыжок, <kbd>⤓</kbd> присесть, <kbd>👁</kbd> осмотр, <kbd>🔦</kbd> фонарь, <kbd>🤚</kbd> сменить руку</li>
             <li>Номера оружия вверху — нажмите, чтобы взять; <kbd>II</kbd> — пауза</li>
+            <li>Закладка бомбы: <kbd>$</kbd> — магазин, <kbd>✋</kbd> — держать, чтобы заложить или обезвредить бомбу</li>
             <li>Держите телефон горизонтально; игра откроется на весь экран</li>
           </ul>
         </div>
       </div>
       <h3>Об игре</h3>
+      <p class="muted">Режим «Закладка бомбы» сделан по правилам соревновательного режима CS2 (деньги за раунды, убийства, закладку и разминирование, цены, время), но упрощён: матч до 7 побед со сменой сторон после 6-го раунда.</p>
       <p class="muted">Карты: Crytek Sponza (Frank Meinl, Crytek), тренировочная арена из примеров three.js, «Караван-сарай» — своя карта игры (построена кодом). Оружие и обвесы: Quaternius «50 Low Poly Guns» (CC0). Персонажи: Quaternius «Toon Shooter Game Kit» (CC0). Лицензии: Sponza — CRYENGINE Limited License (glTF-версия Khronos Group), арена и three.js — MIT, модели Quaternius — CC0, three-mesh-bvh — MIT.</p>
     </div>
   </section>
 </div>
 
 <div id="toast"></div>
-<script src="config.js?v=202612140643"></script>
-<script type="module" src="js/main.js?v=202612140643"></script>
+<script src="config.js?v=202612140753"></script>
+<script type="module" src="js/main.js?v=202612140753"></script>
 </body>
 </html>

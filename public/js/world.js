@@ -1,9 +1,9 @@
 // Карта: загрузка, варианты качества материалов, коллизии (BVH), точки появления, свет и небо.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { loadGLTF } from './assets.js?v=202612140643';
-import { settings } from './settings.js?v=202612140643';
-import { NavGrid } from './nav.js?v=202612140643';
+import { loadGLTF } from './assets.js?v=202612140753';
+import { settings } from './settings.js?v=202612140753';
+import { NavGrid } from './nav.js?v=202612140753';
 
 export const MAPS = {
   sponza: {
@@ -22,7 +22,7 @@ export const MAPS = {
   },
   caravan: {
     name: 'Караван-сарай', desc: 'Своя пустынная карта для закладки бомбы: двор A, рынок B, галерея, площадь с колодцем',
-    build: (q) => import('./maps/caravan.js?v=202612140643').then((m) => m.build(q)),
+    build: (q) => import('./maps/caravan.js?v=202612140753').then((m) => m.build(q)),
     probe: [1.6, 3.2], skyTop: 0x4a7fc1, skyHorizon: 0xe8dcc4, fog: 0xe0d4bc,
     sun: { dir: [0.45, 1, 0.35], color: 0xfff1d6, intensity: 3.2 }, hemi: [0xcfe0ff, 0x9a8466, 1.1],
     exclude: (m) => !!m.userData.noCollide, nav: { step: 1.5, probe: [1.6, 3.2] }, bomb: true,
@@ -69,9 +69,12 @@ export class World {
     const cfg = MAPS[id] || MAPS.sponza;
     const tex = forceTex ?? (settings.textures ? 1 : 0);
     const key = id + tex;
+    const tok = this.loadTok = (this.loadTok || 0) + 1;
     if (this.key === key) return;
     // карта из файла (glTF) или построенная кодом (своя карта: план, дома, текстуры на canvas)
     const made = cfg.build ? await cfg.build(tex) : { root: (await loadGLTF(cfg.files[tex], cfg.sizes[tex])).scene, meta: null };
+    // пока грузилась эта карта, игрок выбрал другую — опоздавшая загрузка не должна подменить новую
+    if (tok !== this.loadTok) { if (made.root.userData.built) disposeTree(made.root); return; }
     if (this.root) { this.group.remove(this.root); if (this.root.userData.built) disposeTree(this.root); }
     this.id = id; this.key = key; this.cfg = cfg; this.meta = made.meta;
     this.root = made.root;

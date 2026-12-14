@@ -2,9 +2,9 @@
 // руки держат оружие через IK, корпус наклоняется по направлению взгляда, хитбоксы, ник.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612140643';
-import { buildWeapon, disposeWeapon, WEAPONS } from './weapons.js?v=202612140643';
-import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr } from './charmat.js?v=202612140643';
+import { assets } from './assets.js?v=202612140753';
+import { buildWeapon, disposeWeapon, WEAPONS } from './weapons.js?v=202612140753';
+import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr, setSoldierCamo } from './charmat.js?v=202612140753';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _seg = new THREE.Line3(), _cp = new THREE.Vector3(), _rp = new THREE.Vector3();
 const _sa = new THREE.Vector3(), _sb = new THREE.Vector3();
@@ -60,8 +60,8 @@ export function solveArm(upper, fore, hand, target, pole) {
 }
 
 export class Avatar {
-  constructor(scene, { name = 'Игрок', bot = false, envMap = null } = {}) {
-    this.scene = scene; this.envMap = envMap; this.bot = bot;
+  constructor(scene, { name = 'Игрок', bot = false, envMap = null, camo = null, tagColor = null } = {}) {
+    this.scene = scene; this.envMap = envMap; this.bot = bot; this.name = name;
     const src = assets.soldier;
     this.root = new THREE.Group();
     this.model = SkeletonUtils.clone(src.scene);
@@ -76,7 +76,7 @@ export class Avatar {
     this.model.traverse((o) => {
       if (o.isBone) this.bones[o.name] = o;
       if (o.isSkinnedMesh) {
-        if (!mat) mat = makeSoldierMaterial(o.material, { seed: this.seed, bot });
+        if (!mat) mat = makeSoldierMaterial(o.material, { seed: this.seed, bot, camo });
         o.material = mat; o.customDepthMaterial = makeSoldierDepthMaterial(mat);
         o.castShadow = true; o.frustumCulled = false;
         if (o.name === 'BodyFar') this.far = o; else this.near = o;
@@ -96,7 +96,7 @@ export class Avatar {
     for (const clip of src.animations) this.actions[clip.name] = this.mixer.clipAction(clip);
     this.current = null; this.play('Idle');
 
-    this.tag = makeNameTag(name, bot ? '#ff9b9b' : '#ffffff');
+    this.tag = makeNameTag(name, tagColor || (bot ? '#ff9b9b' : '#ffffff'));
     this.tag.position.y = 2.1; this.root.add(this.tag);
     // оружие держится в «прицельной» системе: точка у правого плеча, наклон по взгляду
     this.aim = new THREE.Group(); this.aim.position.set(-0.14, 1.42, 0.02); this.root.add(this.aim);
@@ -137,7 +137,14 @@ export class Avatar {
     this.aim.add(g);
   }
 
+  // команда в режиме бомбы: расцветка формы и цвет имени над головой
+  setTeamLook(camo, tagColor) {
+    setSoldierCamo(this.mat, camo);
+    this.root.remove(this.tag); this.tag.material.map.dispose();
+    this.tag = makeNameTag(this.name ?? '', tagColor); this.tag.position.y = 2.1; this.root.add(this.tag);
+  }
   setName(name) {
+    this.name = name;
     this.root.remove(this.tag); this.tag.material.map.dispose();
     this.tag = makeNameTag(name, '#ffffff'); this.tag.position.y = 2.1; this.root.add(this.tag);
   }
@@ -170,6 +177,7 @@ export class Avatar {
     } else this.deathPose(dt);
     if (this.weapon) this.weapon.group.visible = this.alive;
     this.tag.position.y = this.crouch ? 1.65 : 2.1;
+    this.tag.visible = this.alive && !this.hideTag;   // в режиме бомбы имена видны только у своих
   }
 
   locomotion(st) {

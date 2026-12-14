@@ -6,21 +6,22 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612140643';
-import { TouchControls } from './touch.js?v=202612140643';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612140643';
-import { World, MAPS } from './world.js?v=202612140643';
-import { Player } from './player.js?v=202612140643';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon } from './weapons.js?v=202612140643';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612140643';
-import { skinTime } from './skins.js?v=202612140643';
-import { ViewAnim } from './viewarms.js?v=202612140643';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612140643';
-import { Bot } from './bots.js?v=202612140643';
-import { FX, Audio } from './fx.js?v=202612140643';
-import { HUD } from './hud.js?v=202612140643';
-import { Net } from './net.js?v=202612140643';
-import { initUI, toast } from './ui.js?v=202612140643';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612140753';
+import { TouchControls } from './touch.js?v=202612140753';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612140753';
+import { World, MAPS } from './world.js?v=202612140753';
+import { Player } from './player.js?v=202612140753';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage } from './weapons.js?v=202612140753';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612140753';
+import { skinTime } from './skins.js?v=202612140753';
+import { ViewAnim } from './viewarms.js?v=202612140753';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612140753';
+import { Bot } from './bots.js?v=202612140753';
+import { FX, Audio } from './fx.js?v=202612140753';
+import { HUD } from './hud.js?v=202612140753';
+import { Net } from './net.js?v=202612140753';
+import { initUI, toast } from './ui.js?v=202612140753';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612140753';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -86,6 +87,7 @@ function syncVM() {
 // камера ПК по состоянию игрока. Вызывается перед выстрелом (пуля летит туда, куда смотрит прицел в этом кадре,
 // с учётом последнего движения мыши) и перед отрисовкой
 function syncDesktopCam() {
+  if (bomb?.spec && !player.alive && bomb.specCam(rig, camera)) return;   // режим бомбы: после смерти — за союзником
   const eyeY = player.alive ? player.eye : THREE.MathUtils.lerp(player.eye, 0.35, 0.9);
   rig.position.copy(player.pos); camera.position.set(0, eyeY, 0);
   // отдача (узор автомата) — отдельным смещением поверх прицела игрока: после очереди возвращается сама
@@ -235,17 +237,21 @@ const state = {
   kills: 0, deaths: 0, lastDamage: 0, respawnT: 0, killerName: '', killer: null, dmgGiven: new Map(), dmgTaken: new Map(), regenAcc: 0,
 };
 function loadLoadout() { try { return validLoadout(JSON.parse(localStorage.getItem('arenaxr.loadout') || 'null')); } catch { return validLoadout(null); } }
-let loadout = loadLoadout();
+// userLoadout — выбор игрока в арсенале (сохраняется); loadout — действующий: в режиме бомбы модель пистолета — купленная
+let userLoadout = loadLoadout(), loadout = userLoadout, modePistol = null;
 applyPistol(loadout);
+let bomb = null;   // режим «Закладка бомбы» (создаётся ниже)
 const bots = [];
 const remotes = new Map();
 
 // ================= Оружие игрока =================
 let vanim = null;   // руки от первого лица и анимации оружия (создаётся после загрузки моделей)
-const W = { reloadDur: 1, idx: 2, prevIdx: 0, inspectT: -1, melee: null, tipPrev: null, models: {}, ammo: {}, reloadT: 0, nextShot: 0, ads: 0, kick: 0, kickRot: 0, kickYaw: 0, fireT: -1, fireK: 0, burstN: 0, lastShotT: -9, recDelay: 0.1, recP: 0, recY: 0, recTP: 0, recTY: 0, driftX: 0, driftY: 0, light: true, shootT: 0, twoHand: false, bob: 0, step: 0, mvS: 0, hb: 0, airS: 0, air1: 0, airT: 0, swY: 0, swP: 0, lookY: null, lookP: null, triggerHeld: false, lastTrigger: false };
+const W = { reloadDur: 1, idx: 2, prevIdx: 0, prevId: null, c4: false, c4m: null, inspectT: -1, melee: null, tipPrev: null, models: {}, ammo: {}, reloadT: 0, nextShot: 0, ads: 0, kick: 0, kickRot: 0, kickYaw: 0, fireT: -1, fireK: 0, burstN: 0, lastShotT: -9, recDelay: 0.1, recP: 0, recY: 0, recTP: 0, recTY: 0, driftX: 0, driftY: 0, light: true, shootT: 0, twoHand: false, bob: 0, step: 0, mvS: 0, hb: 0, airS: 0, air1: 0, airT: 0, swY: 0, swP: 0, lookY: null, lookP: null, triggerHeld: false, lastTrigger: false };
 for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
-const curId = () => WEAPON_ORDER[W.idx];
-const curCfg = () => loadout[curId()];
+// в 4-м слоте режима бомбы — бомба (W.c4): у неё своя модель и нет обвесов
+const C4CFG = { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default' };
+const curId = () => W.c4 ? 'c4' : WEAPON_ORDER[W.idx];
+const curCfg = () => W.c4 ? C4CFG : loadout[curId()];
 const NO_ROT = [0, 0, 0], HR_B = [0, 0, 0];
 // Поле зрения задано для экрана 16:9. На вытянутых экранах (телефон 20:9) сохраняем ширину обзора,
 // а не высоту — иначе по горизонтали выходит 120°+ и оружие по краям растягивается и выглядит кривым.
@@ -378,24 +384,31 @@ const isFullScope = (wm) => !state.vr && !!wm.scope && curId() === 'sniper';
 let scopedNow = false;
 function setScoped(on) { if (on !== scopedNow) { scopedNow = on; document.body.classList.toggle('scoped', on); } }
 function curModel() {
+  if (W.c4) return W.c4m || (W.c4m = c4ViewModel());
   const id = curId();
   if (!W.models[id]) W.models[id] = buildWeapon(id, loadout[id], { envMap, scopeRes: settings.scopeRes });   // своё оружие всегда с отражениями: без них металл чёрный
   return W.models[id];
 }
 function rebuildWeapons() {
   for (const k of Object.keys(W.models)) { disposeWeapon(W.models[k]); delete W.models[k]; }
-  if (state.running) equip(W.idx, true);
+  if (state.running) equipId(curId(), true);
 }
 function gunParent() { return state.vr ? (xr.gunCtrl || camera) : camera; }
-function equip(i, silent) {
-  const prev = W.models[curId()];
+function equip(i, silent) { equipId(WEAPON_ORDER[(i + WEAPON_ORDER.length) % WEAPON_ORDER.length], silent); }
+// колесо / «следующее оружие»: в режиме бомбы — только по своим слотам
+function cycleWeapon(dir) { if (bomb.active) bomb.cycle(dir); else equip(W.idx + dir); }
+function selectSlot(i) { if (bomb.active) bomb.keySlot(i + 1); else equip(i); }
+function equipId(id, silent) {
+  const prev = W.c4 ? W.c4m : W.models[curId()];
   prev?.group.removeFromParent();
-  const ni = (i + WEAPON_ORDER.length) % WEAPON_ORDER.length;
-  if (ni !== W.idx) W.prevIdx = W.idx;
-  W.idx = ni;
+  const prevId = curId();
+  W.c4 = id === 'c4';
+  if (!W.c4) W.idx = Math.max(0, WEAPON_ORDER.indexOf(id));
+  if (curId() !== prevId) W.prevId = prevId;
   const wm = curModel();
   // убрать из рук все остальные модели (на случай, если какая-то осталась прикреплена)
   for (const k of Object.keys(W.models)) if (W.models[k] !== wm) W.models[k].group.removeFromParent();
+  if (W.c4m && W.c4m !== wm) W.c4m.group.removeFromParent();
   gunParent().add(wm.group);
   wm.group.position.copy(wm.hip);
   W.reloadT = 0; W.nextShot = performance.now() / 1000 + 0.35; W.kick = 0.12; W.inspectT = -1; W.melee = null;
@@ -404,20 +417,41 @@ function equip(i, silent) {
   if (vanim) {
     vanim.bind(wm); vanim.stop();
     // у клипа доставания может быть своя готовность (АК передёргивает затвор — стрелять можно, когда автомат почти в покое)
-    if (!state.vr) { const d = vanim.play('draw'), r = vanim.clip?.ready; if (r) W.nextShot = Math.max(W.nextShot, performance.now() / 1000 + d * r); }
+    if (!state.vr && !wm.c4) { const d = vanim.play('draw'), r = vanim.clip?.ready; if (r) W.nextShot = Math.max(W.nextShot, performance.now() / 1000 + d * r); }
   }
+  if (wm.c4) wm.drawT = 0;
   if (wm.melee) { knifeDraw(wm); if (!silent) setTimeout(() => audio.flip(), 120); }
-  hud.setWeapon(curId(), curCfg(), W.idx); hud.setAmmo(W.ammo[curId()], WEAPONS[curId()].mag, false);
+  hud.setWeapon(curId(), curCfg(), W.idx); hud.setAmmo(wm.c4 ? 0 : W.ammo[curId()], wm.c4 ? -1 : WEAPONS[curId()].mag, false);
+  if (bomb.active) bomb.refreshSlots();
   if (state.vr) hud.attachGunAmmo(wm);
   if (!silent) audio.click(900, 0.15);
 }
+function effLoadout() { return modePistol ? { ...userLoadout, pistol: { ...userLoadout.pistol, model: modePistol } } : userLoadout; }
 function setLoadout(lo) {
-  loadout = validLoadout(lo);
+  userLoadout = validLoadout(lo); loadout = effLoadout();
   applyPistol(loadout); W.ammo.pistol = Math.min(W.ammo.pistol ?? WEAPONS.pistol.mag, WEAPONS.pistol.mag);
-  try { localStorage.setItem('arenaxr.loadout', JSON.stringify(loadout)); } catch { }
+  try { localStorage.setItem('arenaxr.loadout', JSON.stringify(userLoadout)); } catch { }
   rebuildWeapons();
   vanim?.setGloves(loadout.gloves);
-  if (net.connected) net.send({ t: 'loadout', loadout });
+  if (net.connected) net.send({ t: 'loadout', loadout: userLoadout });
+}
+// режим бомбы: пистолет — купленный (M1911 у T, USP у CT, Desert Eagle); null — снова свой из арсенала
+function setModePistol(model) {
+  model = model || null;
+  if (model === modePistol) return;
+  modePistol = model; loadout = effLoadout(); applyPistol(loadout);
+  const old = W.models.pistol;
+  if (old) {
+    const held = !!old.group.parent;
+    old.group.removeFromParent(); disposeWeapon(old); delete W.models.pistol;
+    if (held && !W.c4 && curId() === 'pistol' && state.running) equipId('pistol', true);
+  }
+  W.ammo.pistol = WEAPONS.pistol.mag;
+}
+function refillAmmo() {
+  for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
+  W.reloadT = 0; vanim?.stop('reload');
+  if (!W.c4) hud.setAmmo(W.ammo[curId()], WEAPONS[curId()].mag, false);
 }
 
 // ================= VR =================
@@ -507,6 +541,7 @@ function readXRInput() {
   inp.jump = edge('jump', btn(o, 4));
   inp.light = edge('light', btn(o, 5));
   inp.grab = btn(o, 1);
+  inp.use = btn(o, 0);   // режим бомбы: левый курок — заложить или обезвредить
   inp.fire = btn(g, 0); inp.firePressed = edge('fire', inp.fire);
   inp.reload = edge('reload', btn(g, 4));
   inp.next = edge('next', btn(g, 5));
@@ -522,8 +557,17 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (!state.running || state.paused) return;
   if (e.code === 'Tab') { e.preventDefault(); }
-  if (/^Digit[1-7]$/.test(e.code)) equip(+e.code.slice(5) - 1);
-  if (e.code === 'KeyQ') equip(W.prevIdx);                 // быстрое переключение на предыдущее оружие
+  if (bomb.active) {
+    // режим бомбы: 1 основное, 2 пистолет, 3 нож, 4 бомба; B — магазин, G — бросить бомбу
+    if (/^Digit[1-4]$/.test(e.code)) bomb.keySlot(+e.code.slice(5));
+    if (e.code === 'KeyB' && !e.repeat) bomb.toggleBuy();
+    if (e.code === 'Escape' && bomb.buyOpen) bomb.closeBuy();
+    if (e.code === 'KeyG' && !e.repeat && W.c4) bomb.dropBomb();
+    if (e.code === 'KeyQ' && W.prevId && bomb.slots().includes(W.prevId)) equipId(W.prevId);
+  } else {
+    if (/^Digit[1-7]$/.test(e.code)) equip(+e.code.slice(5) - 1);
+    if (e.code === 'KeyQ' && W.prevId) equipId(W.prevId);   // быстрое переключение на предыдущее оружие
+  }
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyF') inspect();
   if (e.code === 'KeyL') toggleLight();
@@ -534,6 +578,7 @@ canvas.addEventListener('mousedown', (e) => {
   audio.ensure();
   if (!state.running || state.paused || state.vr) return;
   if (!locked) { lockPointer(); return; }
+  if (bomb.active && !player.alive && e.button === 0) bomb.specNext();   // наблюдение: следующий союзник
   if (e.button === 0) mouseDown = true;
   if (e.button === 2) rightDown = true;
 });
@@ -553,30 +598,32 @@ function turnView(dx, dy, base) {
 const touch = IS_MOBILE || /[?&]touch/.test(location.search) ? new TouchControls({
   look: (dx, dy) => { if (state.running && !state.paused && player.alive) turnView(dx, dy, 0.005 * (settings.touchSens ?? 1)); },
   reload: () => startReload(),
-  next: () => equip(W.idx + 1),
+  next: () => cycleWeapon(1),
   inspect: () => inspect(),
   light: () => toggleLight(),
   hands: () => { if (state.running && !state.paused && player.alive) switchHands(); },
   pause: () => pause(false),
-  equip: (i) => equip(i),
+  equip: (i) => selectSlot(i),
+  buy: () => { if (state.running && !state.paused && bomb.active) bomb.toggleBuy(); },
 }) : null;
 document.addEventListener('visibilitychange', () => { if (touch && document.hidden && state.running && !state.paused && !state.vr) pause(false); });
-addEventListener('wheel', (e) => { if (state.running && !state.paused && locked) equip(W.idx + (e.deltaY > 0 ? 1 : -1)); });
+addEventListener('wheel', (e) => { if (state.running && !state.paused && locked) cycleWeapon(e.deltaY > 0 ? 1 : -1); });
 function lockPointer() {
   if (touch) { touch.enterFullscreen(); return; } // на телефоне вместо захвата мыши — полный экран
   try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch { }
 }
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
-  hud.clickToPlay(state.running && !locked && !state.paused && !state.vr);
-  if (!locked && state.running && !state.paused && !state.vr) pause(false);
+  // открыт магазин (режим бомбы) — мышь отпущена нарочно, это не пауза
+  hud.clickToPlay(state.running && !locked && !state.paused && !state.vr && !state.menuOpen);
+  if (!locked && state.running && !state.paused && !state.vr && !state.menuOpen) pause(false);
 });
 
 function toggleLight() { W.light = !W.light; audio.click(1500, 0.12, 0.02); }
 // осмотр оружия (F): нож делает флипы, остальное оружие поворачивается боком
 function inspect() {
   const wm = curModel();
-  if (W.reloadT > 0 || !player.alive) return;
+  if (W.reloadT > 0 || !player.alive || wm.c4) return;
   if (wm.melee) { knifeInspect(wm); setTimeout(() => audio.flip(), 400); setTimeout(() => audio.flip(), 1100); }
   else if (!state.vr && vanim) vanim.play('inspect');
   else W.inspectT = 0;
@@ -586,6 +633,9 @@ function inspect() {
 const me = {
   id: 'me', isMe: true, get name() { return settings.name || 'Вы'; }, get pos() { return player.pos; }, get alive() { return player.alive; },
   get moving() { return player.moving; }, kills: 0, deaths: 0,
+  get yaw() { return player.yaw; }, get hp() { return player.hp; }, get weaponId() { return curId(); }, get cfg() { return curCfg(); },
+  // режим бомбы: команда, деньги, броня, шлем, набор сапёра, купленное оружие
+  team: null, money: 0, armor: 0, helmet: false, kit: false, inv: null,
   chest(out) { return out.set(player.pos.x, player.pos.y + player.eye - 0.45, player.pos.z); },
   // свои временные векторы: раньше здесь портились общие _v1/_v2, и у ботов трассер, вспышка и звук выстрела
   // оказывались у самого игрока
@@ -594,12 +644,14 @@ const me = {
     player.eyePos(_meH);
     return hitHeadBody(o, d, max, _meH, 0.17, _meA.set(player.pos.x, player.pos.y + 0.3, player.pos.z), _meB.set(player.pos.x, player.pos.y + player.eye - 0.22, player.pos.z), 0.3);
   },
-  takeDamage(dmg, attacker, head) {
+  takeDamage(dmg, attacker, head, wid) {
     if (!player.alive || performance.now() - state.spawnTime < 1200) return false;
+    const helm = !!(head && me.helmet && me.armor > 0);
+    if (me.armor > 0) dmg = armorDamage(me, dmg, head, wid || attacker?.weaponId, attacker?.cfg?.model);   // бронежилет (режим бомбы)
     addDmg(state.dmgTaken, attacker, Math.min(dmg, Math.max(0, player.hp)));
     player.hp -= dmg; state.lastDamage = performance.now();
     hud.setHP(player.hp); hud.damage(dmg);
-    if (player.hp > 0) audio.hurtBy(head);   // насмерть — свой звук в die()
+    if (player.hp > 0) { if (helm && audio.buf.hsHelmet) audio.sample('hsHelmet', 0.9); else audio.hurtBy(head); }   // насмерть — свой звук в die()
     if (state.vr) { haptic(xr.gunCtrl, 0.8, 80); haptic(xr.offCtrl, 0.8, 80); }
     if (player.hp <= 0) { die({ name: attacker?.name || '???', ent: attacker, weapon: attacker?.weaponId, cfg: attacker?.cfg, head }); return true; }
     return false;
@@ -643,6 +695,9 @@ class Remote {
 const game = {
   scene, world, envMap,
   allEntities() { return [me, ...bots, ...remotes.values()]; },
+  // режим бомбы: гибель бота (уронить бомбу) и задачи ботов
+  onDeath(e) { bomb?.onDeath(e); },
+  botPlan(b, dt, now) { return bomb?.active ? bomb.botPlan(b, dt, now) : null; },
   botFire(bot, origin, dir, err) {
     const n = bot.stats.pellets;
     const ends = [], mz = bot.muzzle(V());   // своя точка дула: общий _v2 мог испортиться при проверке попаданий
@@ -652,8 +707,8 @@ const game = {
       ends.push(res.point.clone());
       if (res.entity) {
         const dmg = (WEAPONS[bot.weaponId]?.noFalloff ? bot.stats.dmg : falloff(bot.stats.dmg, res.dist, bot.stats.range)) * (res.head ? bot.stats.head : 1);
-        if (res.entity.isMe) { me.takeDamage(dmg, bot, res.head); fx.impact(res.point, d.clone().negate(), 'blood'); }
-        else if (res.entity.isBot) { const killed = res.entity.takeDamage(dmg, bot, res.head); fx.impact(res.point, d.clone().negate(), 'blood'); if (killed) onKill(bot, res.entity, bot.weaponId, res.head); }
+        if (res.entity.isMe) { me.takeDamage(dmg, bot, res.head, bot.weaponId); fx.impact(res.point, d.clone().negate(), 'blood'); }
+        else if (res.entity.isBot) { const killed = res.entity.takeDamage(dmg, bot, res.head, bot.weaponId); fx.impact(res.point, d.clone().negate(), 'blood'); if (killed) onKill(bot, res.entity, bot.weaponId, res.head); }
       } else if (res.normal) { fx.impact(res.point, res.normal, 'wall'); fx.dust(res.point, res.normal); }
     }
     for (const e of ends) fx.tracer(mz, e);
@@ -661,6 +716,22 @@ const game = {
     audio.shot(bot.weaponId, bot.stats.silenced, mz, listenerPose());
   },
 };
+bomb = new BombMode({
+  scene, world, fx, audio, hud, player, me, bots, camera, W, settings, isTouch: !!touch,
+  addBot: (i, team, friend, diff) => bots.push(new Bot(game, i, diff, { team, friend })),
+  clearBots: () => { for (const b of bots) b.dispose(); bots.length = 0; },
+  spawnMe: (p, yaw) => respawn(p, yaw), equipId, curId, setModePistol, refillAmmo, listener: () => listenerPose(),
+  resetScore: () => { state.kills = state.deaths = 0; me.kills = me.deaths = 0; hud.setKD(0, 0); },
+  specOn: () => !player.alive && state.respawnT <= 0 && !state.vr,
+  unlock: () => { state.menuOpen = true; mouseDown = rightDown = false; hud.clickToPlay(false); if (document.pointerLockElement) document.exitPointerLock(); },
+  relock: (lock) => {
+    state.menuOpen = false;
+    if (!lock || state.paused || !state.running || state.vr) return;
+    lockPointer();
+    setTimeout(() => { if (!locked && !touch && state.running && !state.paused && !state.vr && !state.menuOpen) hud.clickToPlay(true); }, 400);
+  },
+  shake: (k) => { W.recTP += (0.02 + Math.random() * 0.03) * k; W.recTY += (Math.random() - 0.5) * 0.05 * k; },
+});
 
 function listenerPose() { const p = V(), q = new THREE.Quaternion(); camera.getWorldPosition(p); camera.getWorldQuaternion(q); return { pos: p, quat: q }; }
 
@@ -691,7 +762,7 @@ function resolveShot(origin, dir, maxDist, shooter) {
   const best = { dist: wall ? wall.distance : maxDist, normal: wall ? wall.face.normal.clone() : null, entity: null, head: false };
   if (best.normal && best.normal.dot(dir) > 0) best.normal.negate();
   for (const e of game.allEntities()) {
-    if (e === shooter || !e.alive) continue;
+    if (e === shooter || !e.alive || (shooter?.team && e.team === shooter.team)) continue;   // своих (режим бомбы) пуля не задевает
     const h = e.hitTest(origin, dir, best.dist);
     if (h && h.dist < best.dist) { best.dist = h.dist; best.entity = e; best.head = h.head; best.normal = null; }
   }
@@ -702,7 +773,7 @@ function resolveShot(origin, dir, maxDist, shooter) {
 // ================= Стрельба игрока =================
 function startReload() {
   const id = curId();
-  if (WEAPONS[id].melee || W.reloadT > 0 || W.ammo[id] >= WEAPONS[id].mag || !player.alive) return;
+  if (WEAPONS[id].melee || WEAPONS[id].bomb || W.reloadT > 0 || W.ammo[id] >= WEAPONS[id].mag || !player.alive) return;
   const w = WEAPONS[id];
   let dur = w.reload;
   // на ПК — анимация с руками (у дробовика длина зависит от числа патронов); в VR — простой наклон
@@ -714,6 +785,7 @@ function startReload() {
 
 function fire(now, heavy = false) {
   const id = curId(), w = WEAPONS[id], wm = curModel(), st = wm.stats;
+  if (w.bomb) return;   // с бомбой в руках ЛКМ — закладка (bomb.js)
   if (w.melee) return meleeAttack(now, heavy);
   // дробовик можно прервать выстрелом, если уже заряжен хоть один патрон
   if (W.reloadT > 0 && id === 'shotgun' && W.ammo[id] > 0 && now >= W.nextShot && player.alive) { W.reloadT = 0; vanim?.stop('reload'); hud.setAmmo(W.ammo[id], w.mag, false); }
@@ -735,7 +807,7 @@ function fire(now, heavy = false) {
     camera.getWorldPosition(origin); camera.getWorldDirection(dir);
   }
   const spread = w.pellets > 1 ? THREE.MathUtils.lerp(st.spreadHip, st.spreadAds, state.vr ? 1 : W.ads) : 0;
-  const ends = []; let hitAny = false, headAny = false; const hits = new Map();
+  const ends = []; let hitAny = false, headAny = false, helmAny = false; const hits = new Map();
   for (let i = 0; i < w.pellets; i++) {
     const d = w.pellets > 1 ? patternDir(dir, spread, i, w.pellets) : dir.clone();
     const res = resolveShot(origin, d, 300, me);
@@ -753,11 +825,12 @@ function fire(now, heavy = false) {
       if (e instanceof Remote) net.send({ t: 'hit', target: e.id, dmg: Math.round(h.dmg * 10) / 10, head: h.head, w: id });
     } else if (e.isBot) {
       addDmg(state.dmgGiven, e, Math.min(h.dmg, Math.max(0, e.hp ?? h.dmg)));
-      if (e.takeDamage(h.dmg, me, h.head)) onKill(me, e, id, h.head);
+      if (e.takeDamage(h.dmg, me, h.head, id)) onKill(me, e, id, h.head);
+      helmAny ||= !!e.lastHelmet;
     }
     hud.showHitAt(h.point, scene);
   }
-  if (hitAny) { hud.hit(headAny); audio.hit(headAny); }
+  if (hitAny) { hud.hit(headAny); audio.hit(headAny); if (helmAny && audio.buf.hsHelmet) audio.sample('hsHelmet', 0.7); }   // в шлем — «звон»
   for (const e of ends) fx.tracer(_v2, e);
   wm.group.getWorldQuaternion(_q1); _v3.set(0, 0, -1).applyQuaternion(_q1);
   if (HANDS.mir && !state.vr) mirrorDir(_v3);
@@ -829,7 +902,7 @@ function meleeHit(e, dmg, head, point, dir, origin) {
   if (head) dmg *= w.head;
   dmg = Math.min(dmg, 180);
   if (state.mode === 'online') { if (e instanceof Remote) net.send({ t: 'hit', target: e.id, dmg: Math.round(dmg * 10) / 10, head, w: 'knife' }); }
-  else if (e.isBot) { addDmg(state.dmgGiven, e, Math.min(dmg, Math.max(0, e.hp))); if (e.takeDamage(dmg, me, head)) onKill(me, e, 'knife', head); }
+  else if (e.isBot) { addDmg(state.dmgGiven, e, Math.min(dmg, Math.max(0, e.hp))); if (e.takeDamage(dmg, me, head, 'knife')) onKill(me, e, 'knife', head); }
   fx.impact(point, dir.clone().negate(), 'blood');
   hud.showHitAt(point, scene); hud.hit(head || back); audio.stab();
   if (back && !state.vr) hud.message('Удар в спину!', 0.8);
@@ -843,7 +916,7 @@ function vrMelee(dt, wm, now) {
   const speed = tip.distanceTo(prev) / dt;
   if (speed < 1.6 || now < W.nextShot || !player.alive) return;
   for (const e of game.allEntities()) {
-    if (e === me || !e.alive) continue;
+    if (e === me || !e.alive || (me.team && e.team === me.team)) continue;
     const p = e.pos;
     const seg = new THREE.Line3(V(p.x, p.y + 0.3, p.z), V(p.x, p.y + 1.45, p.z));
     // быстрый взмах за кадр пролетает далеко — проверяем весь путь кончика, а не только конец
@@ -877,6 +950,7 @@ function vrStab(wm, now) {
 
 function onKill(killer, victim, weapon, head) {
   killer.kills = (killer.kills || 0) + 1;
+  bomb.onKill(killer, victim, weapon);   // режим бомбы: деньги за убийство
   if (killer === me) { state.kills++; hud.setKD(state.kills, state.deaths); hud.message(head ? 'Убийство в голову!' : 'Убийство', 1.2); }
   hud.kill(killer.name, victim.name, weapon, head, killer === me || victim === me);
 }
@@ -895,6 +969,7 @@ function die(info) {
   audio.myDeath(!!info.head); hud.deathRed(true);   // в голову — death5 + «попадание в голову 2», иначе — обычный звук смерти
   hud.setKD(state.kills, state.deaths);
   W.reloadT = 0; mouseDown = false; vanim?.stop();
+  bomb.onDeath(me);   // режим бомбы: уронить бомбу, прервать закладку
   if (state.mode !== 'online') hud.kill(info.name, me.name, info.weapon || '', !!info.head, true);
   const e = info.ent, k = e ? (e.id ?? e.name) : null;
   const w = WEAPONS[info.weapon];
@@ -906,17 +981,19 @@ function die(info) {
   });
 }
 
-function respawn() {
-  hud.deathPanel(null); hud.deathRed(false); state.killer = null; state.dmgGiven.clear(); state.dmgTaken.clear();
+// p, yaw — где появиться (режим бомбы: на базе команды в начале раунда); без них — случайная точка подальше от врагов
+function respawn(p0, yaw0) {
+  hud.deathPanel(null); hud.deathRed(false); state.killer = null; state.dmgGiven.clear(); state.dmgTaken.clear(); state.specStarted = false;
   const avoid = game.allEntities().filter(e => e !== me && e.alive).map(e => e.pos);
-  const p = world.randomSpawn(avoid);
-  player.spawn(p, Math.random() * Math.PI * 2);
+  const p = p0 || world.randomSpawn(avoid);
+  player.spawn(p, yaw0 ?? Math.random() * Math.PI * 2);
   state.spawnTime = performance.now();
+  W.reloadT = 0; vanim?.stop('reload');
   W.recP = W.recY = W.recTP = W.recTY = 0; W.fireT = -1; W.burstN = 0; W.driftX = W.driftY = 0;
   touch?.clearToggles();
   for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
-  hud.setHP(100); hud.setAmmo(W.ammo[curId()], WEAPONS[curId()].mag, false);
-  if (state.vr) placeRig(p, rig.rotation.y);
+  hud.setHP(100); if (!W.c4) hud.setAmmo(W.ammo[curId()], WEAPONS[curId()].mag, false);
+  if (state.vr) placeRig(p, yaw0 ?? rig.rotation.y);
   if (state.mode === 'online') net.send({ t: 'respawn', p: r3(p) });
 }
 
@@ -961,7 +1038,7 @@ setupNet();
 
 async function connectOnline({ name, room, map }) {
   net.close(); clearRemotes();
-  const info = await net.connect({ name, room, map, loadout });
+  const info = await net.connect({ name, room, map, loadout: userLoadout });
   setupNet();
   state.netInfo = info;
   await selectMap(info.map);
@@ -976,28 +1053,39 @@ function startGame(mode, vr) {
   audio.ensure();
   if (!state.mapReady) { toast('Карта ещё загружается…'); return; }
   if (mode === 'online' && !net.connected) { toast('Сначала подключитесь к комнате'); return; }
+  if (mode === 'bomb' && !world.meta?.sites) { toast('Для закладки бомбы нужна карта «Караван-сарай»'); return; }
   let xrPromise = null;
   if (vr) xrPromise = enterVR(); // строго в обработчике клика
-  state.mode = mode; state.running = true; state.paused = false;
+  bomb.stop();
+  state.mode = mode; state.running = true; state.paused = false; state.menuOpen = false;
   state.kills = 0; state.deaths = 0; me.kills = 0; me.deaths = 0;
   fx.clearDecals();
   for (const b of bots) b.dispose(); bots.length = 0;
+  curModel().group.removeFromParent(); W.c4 = false;
+  touch?.setMode(mode);
   if (mode === 'bots') {
     clearRemotes(); net.close();
     for (let i = 0; i < (settings.bots ?? 5); i++) bots.push(new Bot(game, i, settings.botDiff ?? 1));
   }
-  respawn();
-  hud.setKD(0, 0); hud.setHP(100);
-  equip(W.idx, true);
+  if (mode === 'bomb') {
+    // команды, раунды, деньги и бомба — в bomb.js (он же расставляет всех по базам и выдаёт оружие)
+    clearRemotes(); net.close();
+    bomb.start({ team: settings.team || 'auto', n: settings.bots ?? 5, diff: settings.botDiff ?? 1, vr });
+  } else {
+    respawn();
+    hud.setKD(0, 0); hud.setHP(100);
+    equip(W.idx, true);
+  }
   $('menu').classList.add('hidden'); $('pause-box').classList.add('hidden');
   hud.show(!vr);
-  hud.message(mode === 'bots' ? 'Уничтожьте ботов!' : 'Онлайн-матч: каждый сам за себя', 2.5);
+  if (mode !== 'bomb') hud.message(mode === 'bots' ? 'Уничтожьте ботов!' : 'Онлайн-матч: каждый сам за себя', 2.5);
   if (!vr) lockPointer();
   if (xrPromise) xrPromise.catch((err) => { toast('Не удалось войти в VR: ' + err.message); state.vr = false; hud.show(true); lockPointer(); });
 }
 
 function pause(fromXR) {
   state.paused = true; mouseDown = false; rightDown = false;
+  bomb.closeBuy(true);
   app.syncSens?.();
   $('menu').classList.remove('hidden'); $('pause-box').classList.remove('hidden');
   $('btn-resume-vr').classList.toggle('hidden', !state.xrSupported);
@@ -1014,6 +1102,8 @@ function resume(vr) {
 function leave() {
   state.running = false; state.paused = false; hud.deathPanel(null);
   if (xr.session) xr.session.end();
+  curModel().group.removeFromParent();
+  bomb.stop(); W.c4 = false; state.menuOpen = false; touch?.setMode(null);
   for (const b of bots) b.dispose(); bots.length = 0;
   clearRemotes();
   if (state.mode === 'online') { net.close(); state.mapReady = state.mapId === world.id; $('online-go').classList.add('hidden'); $('net-status').textContent = ''; }
@@ -1036,7 +1126,7 @@ function updateGame(dt, now) {
   if (state.vr) {
     inp = readXRInput();
     // после смены оружия весь остаток кадра работает уже с новой моделью
-    if (inp.next) { equip(W.idx + 1); id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats; }
+    if (inp.next) { cycleWeapon(1); id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats; }
     if (inp.reload) startReload();
     if (inp.light) toggleLight();
     // поворот
@@ -1056,6 +1146,14 @@ function updateGame(dt, now) {
       inp.fire ||= touch.fire; inp.ads ||= touch.ads;
     }
   }
+  // режим бомбы: раунды, закладка (ЛКМ с бомбой или E) и разминирование (E); в заморозке и при закладке стоять на месте
+  if (bomb.active) {
+    if (!state.vr) inp.use = keys.has('KeyE') || !!touch?.use;
+    bomb.update(state.paused ? 0 : dt, inp);
+    if (bomb.frozen || bomb.lockMove) { inp.mx = inp.my = 0; inp.jump = false; inp.sprint = false; }
+    if (bomb.frozen) inp.fire = false;
+    id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats;   // оружие могло смениться (закладка, подбор)
+  }
   // --- движение ---
   const speedMul = st.mobility * (W.ads > 0.5 ? 0.6 : 1);
   if (player.alive) {
@@ -1069,7 +1167,7 @@ function updateGame(dt, now) {
   // --- смерть / возрождение ---
   if (!player.alive) {
     state.respawnT -= dt;
-    hud.deathTimer(Math.max(0, Math.ceil(state.respawnT)));
+    if (!bomb.active) hud.deathTimer(Math.max(0, Math.ceil(state.respawnT)));
     if (!state.killer) { state.killer = { name: state.killerName, weapon: 'fall' }; hud.deathPanel({ name: state.killerName, weaponName: 'Падение' }); }
     // камера поворачивается к убийце (как в CS2)
     const ke = state.killer?.ent;
@@ -1080,15 +1178,20 @@ function updateGame(dt, now) {
       const a = 1 - Math.exp(-dt * 4);
       player.yaw += dyaw * a; player.pitch += (tp - player.pitch) * a;
     }
-    if (state.respawnT <= 0) respawn();
-  } else if (performance.now() - state.lastDamage > 5000 && player.hp < 100) {
+    if (state.respawnT <= 0) {
+      // режим бомбы: ждём следующего раунда и смотрим за союзниками
+      if (!bomb.active) respawn();
+      else if (!state.specStarted) { state.specStarted = true; hud.deathPanel(null); hud.deathRed(false); }
+    }
+    if (bomb.active) hud.deathText(bomb.deadText(state.respawnT));
+  } else if (!bomb.active && performance.now() - state.lastDamage > 5000 && player.hp < 100) {
     if (state.mode === 'online') { state.regenAcc += dt; if (state.regenAcc > 0.5) { state.regenAcc = 0; net.send({ t: 'regen', v: 6 }); } }
     else { player.hp = Math.min(100, player.hp + 12 * dt); hud.setHP(player.hp); }
   }
   // --- перезарядка ---
   if (W.reloadT > 0 && !dbg.freeze) { W.reloadT -= dt; if (W.reloadT <= 0) { W.ammo[id] = w.mag; hud.setAmmo(w.mag, w.mag, false); } }
   // --- прицеливание и стрельба ---
-  const adsTarget = state.vr || w.melee ? 0 : (inp.ads && player.alive && W.reloadT <= 0 ? 1 : 0);
+  const adsTarget = state.vr || w.melee || w.bomb ? 0 : (inp.ads && player.alive && W.reloadT <= 0 ? 1 : 0);
   if (adsTarget) { W.inspectT = -1; vanim?.stop('inspect'); }
   W.ads += (adsTarget - W.ads) * (1 - Math.exp(-dt * 12 * (st.mobility + 0.1)));
   if (player.alive) {
@@ -1128,6 +1231,12 @@ function updateGame(dt, now) {
     if (Math.abs(camera.fov - fov) > 0.01 || camera.far !== settings.drawDist) { camera.fov = fov; camera.far = settings.drawDist; camera.updateProjectionMatrix(); }
     // положение оружия: от бедра -> к прицелу
     W.bob += dt * (player.onGround ? player.moving * 9.5 : 0);   // фаза шага ножа
+    if (wm.c4) {
+      // бомба в руках (режим бомбы): поза в bomb.js, кисти на брикете — viewarms.poseC4
+      bomb.poseView(wm, dt, { moving: player.moving, bob: W.bob, alive: player.alive });
+      vanim?.pose(dt, player.alive);
+      hud.crosshair(5, false);
+    } else {
     // фаза шага огнестрела: в видео «восьмёрка» 0.645 с (два шага) на обычном беге с АК; быстрее бег — чаще шаги
     W.step += dt * (player.onGround ? Math.min(1.25, player.moving / RUN_AK) * 9.74 : 0);
     // АК: в покое дальше от лица (как в CounterFlame), перезарядка и осмотр — от прежней ближней базы; clipW плавно переводит между ними
@@ -1187,6 +1296,7 @@ function updateGame(dt, now) {
     g.visible = player.alive;
     vanim?.pose(dt, player.alive);
     hud.crosshair(w.pellets > 1 ? THREE.MathUtils.lerp(st.spreadHip, st.spreadAds, W.ads) * innerHeight * 0.7 : 5, W.ads > 0.6 && !si.iron);   // пули без разброса — прицел не расходится
+    }
   } else {
     updateVRGun(dt, inp, wm);
     // руки: правая на рукояти, левая на цевье (хват двумя руками) или на своём контроллере
@@ -1227,7 +1337,8 @@ function updateGame(dt, now) {
   } else hud.setPing(0);
   // --- счёт ---
   const showSb = keys.has('Tab') && !state.vr;
-  if (showSb || hud._sbShown) hud.scoreboard(showSb, game.allEntities().map(e => ({ name: e.name, kills: e.kills || 0, deaths: e.deaths || 0, me: e === me })));
+  if (bomb.active) { if (showSb || hud._sbShown) bomb.board(showSb); }   // режим бомбы: по командам, с деньгами своих
+  else if (showSb || hud._sbShown) hud.scoreboard(showSb, game.allEntities().map(e => ({ name: e.name, kills: e.kills || 0, deaths: e.deaths || 0, me: e === me })));
   hud._sbShown = showSb;
 }
 
@@ -1244,6 +1355,7 @@ function updateVRGun(dt, inp, wm) {
   const g = wm.group;
   if (g.parent !== gunParent()) gunParent().add(g);
   g.visible = player.alive; g.scale.setScalar(1);
+  if (wm.c4) { g.position.set(0, -0.03, -0.07); g.rotation.set(-0.5, 0, 0); return; }   // бомба в руке контроллера
   // базовое положение в руке: рукоять модели — в ладони контроллера
   _base.setFromEuler(_e1.set(THREE.MathUtils.degToRad(settings.gunAngle), 0, 0));
   g.quaternion.copy(_base);
@@ -1324,7 +1436,7 @@ function previewWeapon(id) {
   if (!state.assetsReady) { state.arsenalWeapon = id; return; }
   if (arsenal.model) { arsenal.model.group.removeFromParent(); disposeWeapon(arsenal.model); }
   arsenal.id = id;
-  arsenal.model = buildWeapon(id, loadout[id], { lite: true, envMap });
+  arsenal.model = buildWeapon(id, userLoadout[id], { lite: true, envMap });
   arsenal.pivot?.removeFromParent();
   arsenal.pivot = new THREE.Group(); arsenal.scene.add(arsenal.pivot);
   const g = arsenal.model.group;
@@ -1454,7 +1566,8 @@ renderer.setAnimationLoop(() => {
   fpsN++; fpsT += dt; if (fpsT >= 1) { hud.setFps(settings.showFps ? fpsN : 0); fpsN = 0; fpsT = 0; }
   if (state.running) {
     camera.getWorldPosition(viewer.pos); viewer.lodDist = settings.shader >= 2 ? 18 : 9;
-    if (!state.paused || state.mode === 'online') updateGame(state.paused ? 0 : dt, now);
+    // dbg.steps — автотесты: несколько шагов игры за кадр (медленный программный рендер)
+    if (!state.paused || state.mode === 'online') for (let i = 0, n = dbg.steps || 1; i < n; i++) updateGame(state.paused ? 0 : dt, now);
     fx.update(dt, viewer.pos); hud.update(dt);
     world.sky.position.copy(rig.position);
     const wm = curModel();
@@ -1477,7 +1590,7 @@ renderer.setAnimationLoop(() => {
 // ================= Старт =================
 const app = {
   state, startGame, resume, leave, connectOnline, selectMap, previewWeapon,
-  getLoadout: () => JSON.parse(JSON.stringify(loadout)), setLoadout,
+  getLoadout: () => JSON.parse(JSON.stringify(userLoadout)), setLoadout,
 };
 initUI(app);
 state.arsenalWeapon = 'ak';
@@ -1511,4 +1624,4 @@ state.arsenalWeapon = 'ak';
 })();
 
 // для отладки и автотестов
-window.__arena = { setHands, switchHands, get hands() { return HANDS; }, startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, equip, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };
+window.__arena = { bomb, me, equipId, setHands, switchHands, get hands() { return HANDS; }, startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, equip, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };

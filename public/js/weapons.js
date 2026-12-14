@@ -1,10 +1,10 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612140643';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612140643';
-import { buildKnife, KNIVES } from './knife.js?v=202612140643';
-import { settings } from './settings.js?v=202612140643';
-import { GLOVE_IDS } from './charmat.js?v=202612140643';
+import { assets } from './assets.js?v=202612140753';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612140753';
+import { buildKnife, KNIVES } from './knife.js?v=202612140753';
+import { settings } from './settings.js?v=202612140753';
+import { GLOVE_IDS } from './charmat.js?v=202612140753';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -60,7 +60,28 @@ export const WEAPONS = {
     mounts: { optic: null, under: null },
     hand: [0.15, -0.14, -0.42], slots: { optic: ['none'], muzzle: ['none'], under: ['none'], side: ['none'] },
   },
+  // бомба (режим «Закладка бомбы», 4-й слот у одного из террористов): не стреляет — с ней в руках закладывают на точке
+  c4: {
+    name: 'C4', cls: 'Бомба', bomb: true, len: 0.2, att: 0.1,
+    dmg: 0, head: 1, rpm: 60, auto: false, mag: 0, reload: 0, pellets: 1, spread: [0, 0], recoil: 0, range: 0, mobility: 1.0,
+    mounts: { optic: null, under: null }, hand: [0, 0, 0], slots: { optic: ['none'], muzzle: ['none'], under: ['none'], side: ['none'] },
+  },
 };
+
+// Бронежилет (режим «Закладка бомбы», как в CS2): попадание в тело при броне (или в голову при шлеме) отнимает у здоровья
+// только долю урона (пробитие брони оружием), половина остального уходит в броню. Если брони не хватает — остаток идёт в здоровье.
+// АК — 0.81, а не 0.775 как в CS2: у нашего АК 31 урона за пулю, и так он по-прежнему убивает 4 пулями в тело и в бронежилете.
+const ARMOR_PEN = { ak: 0.81, m4: 0.75, sniper: 0.975, smg: 0.65, shotgun: 0.5, knife: 0.85, deagle: 0.93, usp: 0.5, m1911: 0.5 };
+export function armorPen(id, model) { return id === 'pistol' ? (ARMOR_PEN[model] ?? 0.5) : (ARMOR_PEN[id] ?? 0.75); }
+/** Урон здоровью с учётом брони сущности ent (armor 0..100, helmet); броня уменьшается. */
+export function armorDamage(ent, dmg, head, id, model) {
+  if (!(ent.armor > 0) || (head && !ent.helmet) || !id || id === 'fall' || id === 'c4') return dmg;
+  let hp = dmg * armorPen(id, model), ar = (dmg - hp) * 0.5;
+  if (ar > ent.armor) { ar = ent.armor; hp = dmg - ar * 2; }
+  ent.armor = Math.max(0, ent.armor - ar);
+  if (ent.armor < 0.5) { ent.armor = 0; ent.helmet = false; }
+  return hp;
+}
 
 export const ATTACHMENTS = {
   optic: {

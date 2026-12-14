@@ -15,15 +15,17 @@ const BTNS = [
   ['light', '🔦', 'light', 'tap'],
   ['hands', '🤚', 'hands', 'tap'],   // сменить руку (как H в CS2)
   ['pause', 'II', 'pause', 'tap'],
+  ['use', '✋', 'use', 'hold'],      // заложить / обезвредить бомбу (режим «Закладка бомбы»)
+  ['buy', '$', 'buy', 'tap'],        // магазин
 ];
 const STICK_R = 56;
 
 export class TouchControls {
-  // cb: { look(dx, dy), reload(), next(), inspect(), light(), hands(), pause(), equip(i) }
+  // cb: { look(dx, dy), reload(), next(), inspect(), light(), hands(), pause(), equip(i), buy() }
   constructor(cb) {
     this.cb = cb;
     this.mx = 0; this.my = 0; this.sprint = false;
-    this.fire = false; this.ads = false; this.jump = false; this.crouch = false;
+    this.fire = false; this.ads = false; this.jump = false; this.crouch = false; this.use = false;
     this.active = false;
     this.touches = new Map(); // identifier → {kind, x, y, ox, oy, btn}
     document.documentElement.classList.add('touch');
@@ -64,11 +66,13 @@ export class TouchControls {
     document.documentElement.classList.toggle('touch-play', on);
     if (!on) this.reset();
   }
+  // режим игры: в «Закладке бомбы» видны кнопки «действие» и «магазин»
+  setMode(mode) { this.root.classList.toggle('bm', mode === 'bomb'); if (mode !== 'bomb') this.use = false; }
 
   reset() {
     this.touches.clear();
     this.mx = this.my = 0; this.sprint = false;
-    this.fire = false; this.jump = false;
+    this.fire = false; this.jump = false; this.use = false;
     this.stick.classList.add('hidden');
     for (const b of Object.values(this.btn)) b.classList.remove('down');
   }
@@ -97,6 +101,7 @@ export class TouchControls {
         el.classList.add('down');
         if (id === 'fire' || id === 'fire2') this.fire = true;
         else if (id === 'jump') this.jump = true;
+        else if (id === 'use') this.use = true;
         else if (mode === 'toggle') { this[id] = !this[id]; el.classList.toggle('on', this[id]); }
         else this.cb[id]?.();
       } else if (t.clientX < innerWidth * 0.4 && !this._stickId()) {
@@ -145,6 +150,7 @@ export class TouchControls {
         if (!still) this.btn[r.btn].classList.remove('down');
         if (r.btn === 'fire' || r.btn === 'fire2') this.fire = [...this.touches.values()].some(o => o.btn === 'fire' || o.btn === 'fire2');
         if (r.btn === 'jump' && !still) this.jump = false;
+        if (r.btn === 'use' && !still) this.use = false;
       }
     }
   }
