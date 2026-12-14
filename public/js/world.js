@@ -1,9 +1,9 @@
 // Карта: загрузка, варианты качества материалов, коллизии (BVH), точки появления, свет и небо.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { loadGLTF } from './assets.js?v=202612140753';
-import { settings } from './settings.js?v=202612140753';
-import { NavGrid } from './nav.js?v=202612140753';
+import { loadGLTF } from './assets.js?v=202612140801';
+import { settings } from './settings.js?v=202612140801';
+import { NavGrid } from './nav.js?v=202612140801';
 
 export const MAPS = {
   sponza: {
@@ -22,7 +22,7 @@ export const MAPS = {
   },
   caravan: {
     name: 'Караван-сарай', desc: 'Своя пустынная карта для закладки бомбы: двор A, рынок B, галерея, площадь с колодцем',
-    build: (q) => import('./maps/caravan.js?v=202612140753').then((m) => m.build(q)),
+    build: (q) => import('./maps/caravan.js?v=202612140801').then((m) => m.build(q)),
     probe: [1.6, 3.2], skyTop: 0x4a7fc1, skyHorizon: 0xe8dcc4, fog: 0xe0d4bc,
     sun: { dir: [0.45, 1, 0.35], color: 0xfff1d6, intensity: 3.2 }, hemi: [0xcfe0ff, 0x9a8466, 1.1],
     exclude: (m) => !!m.userData.noCollide, nav: { step: 1.5, probe: [1.6, 3.2] }, bomb: true,

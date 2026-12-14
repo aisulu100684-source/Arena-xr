@@ -11,8 +11,8 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/caravan.js).
 import * as THREE from 'three';
-import { WEAPONS, PISTOLS } from './weapons.js?v=202612140753';
-import { SKINS } from './skins.js?v=202612140753';
+import { WEAPONS, PISTOLS } from './weapons.js?v=202612140801';
+import { SKINS } from './skins.js?v=202612140801';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -518,7 +518,7 @@ export class BombMode {
   ensureBuyUI() {
     if (this.ui) return;
     const root = document.createElement('div'); root.id = 'buy'; root.className = 'hidden';
-    root.innerHTML = `<div class="buy-box"><div class="buy-head"><b>Магазин</b><span id="buy-money"></span><span id="buy-time"></span><button type="button" id="buy-close">Закрыть (B)</button></div>
+    root.innerHTML = `<div class="buy-box"><div class="buy-head"><b>Магазин</b><span id="buy-money"></span><span id="buy-time"></span><button type="button" id="buy-close">Закрыть${this.ctx.isTouch ? '' : ' (B)'}</button></div>
       <div id="buy-cats"></div><p class="buy-note">Купленное остаётся, если вы выжили в раунде. Новое основное оружие заменяет прежнее.</p></div>`;
     document.body.appendChild(root);
     root.addEventListener('click', (ev) => {

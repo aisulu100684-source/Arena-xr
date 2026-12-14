@@ -6,22 +6,22 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612140753';
-import { TouchControls } from './touch.js?v=202612140753';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612140753';
-import { World, MAPS } from './world.js?v=202612140753';
-import { Player } from './player.js?v=202612140753';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage } from './weapons.js?v=202612140753';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612140753';
-import { skinTime } from './skins.js?v=202612140753';
-import { ViewAnim } from './viewarms.js?v=202612140753';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612140753';
-import { Bot } from './bots.js?v=202612140753';
-import { FX, Audio } from './fx.js?v=202612140753';
-import { HUD } from './hud.js?v=202612140753';
-import { Net } from './net.js?v=202612140753';
-import { initUI, toast } from './ui.js?v=202612140753';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612140753';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612140801';
+import { TouchControls } from './touch.js?v=202612140801';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612140801';
+import { World, MAPS } from './world.js?v=202612140801';
+import { Player } from './player.js?v=202612140801';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef } from './weapons.js?v=202612140801';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612140801';
+import { skinTime } from './skins.js?v=202612140801';
+import { ViewAnim } from './viewarms.js?v=202612140801';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612140801';
+import { Bot } from './bots.js?v=202612140801';
+import { FX, Audio } from './fx.js?v=202612140801';
+import { HUD } from './hud.js?v=202612140801';
+import { Net } from './net.js?v=202612140801';
+import { initUI, toast } from './ui.js?v=202612140801';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612140801';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -952,7 +952,7 @@ function onKill(killer, victim, weapon, head) {
   killer.kills = (killer.kills || 0) + 1;
   bomb.onKill(killer, victim, weapon);   // режим бомбы: деньги за убийство
   if (killer === me) { state.kills++; hud.setKD(state.kills, state.deaths); hud.message(head ? 'Убийство в голову!' : 'Убийство', 1.2); }
-  hud.kill(killer.name, victim.name, weapon, head, killer === me || victim === me);
+  hud.kill(killer.name, victim.name, weapon === 'pistol' && killer !== me && killer.cfg?.model ? wdef('pistol', killer.cfg) : weapon, head, killer === me || victim === me);
 }
 
 // урон по каждому противнику за жизнь — для экрана смерти
@@ -970,9 +970,10 @@ function die(info) {
   hud.setKD(state.kills, state.deaths);
   W.reloadT = 0; mouseDown = false; vanim?.stop();
   bomb.onDeath(me);   // режим бомбы: уронить бомбу, прервать закладку
-  if (state.mode !== 'online') hud.kill(info.name, me.name, info.weapon || '', !!info.head, true);
+  // пистолет у каждого свой (у ботов — по команде): имя берём из модели убийцы, а не из своего снаряжения
+  const w = info.weapon === 'pistol' && info.cfg?.model ? wdef('pistol', info.cfg) : WEAPONS[info.weapon];
+  if (state.mode !== 'online') hud.kill(info.name, me.name, info.weapon === 'pistol' ? w : info.weapon || '', !!info.head, true);
   const e = info.ent, k = e ? (e.id ?? e.name) : null;
-  const w = WEAPONS[info.weapon];
   hud.deathPanel({
     name: info.name, head: !!info.head, hp: e && e !== me ? e.hp : null,
     weaponName: info.weapon === 'fall' ? 'Падение' : w ? (w.melee ? knifeName(info.cfg) : `${w.name} · ${w.cls}`) : '',
@@ -1162,7 +1163,7 @@ function updateGame(dt, now) {
   }
   if (player.alive && player.pos.y < world.killY) {
     if (state.mode === 'online') { net.send({ t: 'fall' }); player.alive = false; state.respawnT = 3; state.killerName = 'гравитация'; audio.myDeath(false); hud.deathRed(true); }
-    else die('гравитация');
+    else die({ name: 'гравитация', weapon: 'fall' });
   }
   // --- смерть / возрождение ---
   if (!player.alive) {

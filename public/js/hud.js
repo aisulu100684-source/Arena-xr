@@ -1,7 +1,7 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS } from './weapons.js?v=202612140753';
-import { knifeName } from './knife.js?v=202612140753';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS } from './weapons.js?v=202612140801';
+import { knifeName } from './knife.js?v=202612140801';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,8 +61,10 @@ export class HUD {
   // при смерти экран красный до возрождения
   deathRed(on) { this.dead = !!on; $('death-red')?.classList.toggle('on', this.dead); }
   message(text, time = 2) { $('center-msg').textContent = text; this.msgT = time; this.msg = text; }
+  // weapon — id оружия или уже готовое описание { name } (пистолет конкретной модели)
   kill(killer, victim, weapon, head, mine) {
-    const wn = weapon === 'fall' ? 'упал' : (WEAPONS[weapon]?.melee ? 'нож' : WEAPONS[weapon]?.name || weapon);
+    const wd = typeof weapon === 'object' ? weapon : WEAPONS[weapon];
+    const wn = weapon === 'fall' ? 'упал' : (wd?.melee ? 'нож' : wd?.name || weapon || '?');
     const text = killer === victim ? `${victim} — ${wn}` : `${killer} [${wn}${head ? ' • в голову' : ''}] ${victim}`;
     this.feed.unshift({ text, mine, head, t: 5 });
     this.feed = this.feed.slice(0, 5);

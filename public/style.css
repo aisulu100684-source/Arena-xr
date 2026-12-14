@@ -329,3 +329,4 @@ html.touch-play #score-top{display:none}
 #bm-top i{white-space:nowrap}
 @media (max-width:900px){body.bm #score-top{display:none}}
 @media (max-width:760px){#bm-top i::after{content:''}#bm-top i::before{content:'👤 '}}
+html.touch-play body.bm #weapon-bar{top:8px}
