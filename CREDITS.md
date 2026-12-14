@@ -3,6 +3,7 @@
 | Что | Автор | Лицензия | Источник |
 |---|---|---|---|
 | Карта «Палаццо Спонза» (Crytek Sponza) | Frank Meinl, Crytek; PBR-текстуры — Alexandre Pestana; glTF — Khronos Group | CRYENGINE Limited License Agreement (свободно используется в демо и обучении; для коммерческого релиза проверьте условия) | https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Sponza |
+| Карта «Караван-сарай» | своя карта этой игры: план, дома и текстуры созданы кодом (public/js/maps/caravan.js) | MIT, как и код игры | — |
 | Карта «Тренировочная арена» (collision-world) | авторы three.js | MIT | https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf |
 | Оружие: AK-47, MP5, M1911 | Stein Games — «Free Classic Weapons Pack» v1.1; доработка (разбивка на подвижные детали, масштаб, линии прицеливания, оптика M40) — проект JedBorseth/shooter | CC0 | https://stein-indie.itch.io/classic-weapons-pack, https://github.com/JedBorseth/shooter |
 | Оружие: AWP (снайперская) | forestie, «AWP», Sketchfab; разбивка на детали, масштаб, линза прицела — scripts/weapon-import.py | CC-BY 4.0 | https://sketchfab.com/3d-models/awp-b7101f0325aa4b0dad8512d0ec67bfa1 |

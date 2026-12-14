@@ -1,8 +1,9 @@
 // Карта: загрузка, варианты качества материалов, коллизии (BVH), точки появления, свет и небо.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { loadGLTF } from './assets.js?v=202612140550';
-import { settings } from './settings.js?v=202612140550';
+import { loadGLTF } from './assets.js?v=202612140643';
+import { settings } from './settings.js?v=202612140643';
+import { NavGrid } from './nav.js?v=202612140643';
 
 export const MAPS = {
   sponza: {
@@ -19,10 +20,24 @@ export const MAPS = {
     sun: { dir: [0.5, 1, 0.3], color: 0xffffff, intensity: 2.6 }, hemi: [0xdde8ff, 0x445566, 1.2],
     exclude: () => false, connect: false,
   },
+  caravan: {
+    name: 'Караван-сарай', desc: 'Своя пустынная карта для закладки бомбы: двор A, рынок B, галерея, площадь с колодцем',
+    build: (q) => import('./maps/caravan.js?v=202612140643').then((m) => m.build(q)),
+    probe: [1.6, 3.2], skyTop: 0x4a7fc1, skyHorizon: 0xe8dcc4, fog: 0xe0d4bc,
+    sun: { dir: [0.45, 1, 0.35], color: 0xfff1d6, intensity: 3.2 }, hemi: [0xcfe0ff, 0x9a8466, 1.1],
+    exclude: (m) => !!m.userData.noCollide, nav: { step: 1.5, probe: [1.6, 3.2] }, bomb: true,
+  },
 };
 
 const _box = new THREE.Box3(), _seg = new THREE.Line3(), _tri = new THREE.Vector3(), _cap = new THREE.Vector3(), _dir = new THREE.Vector3();
 const _ray = new THREE.Ray(), _v = new THREE.Vector3();
+// построенная карта больше не нужна — освобождаем геометрию, материалы и текстуры
+function disposeTree(root) {
+  const mats = new Set();
+  root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); mats.add(o.userData.origMat || o.material); } });
+  for (const m of mats) m.dispose();
+  for (const t of root.userData.textures || []) t.dispose();
+}
 
 export class World {
   constructor(scene, renderer) {
@@ -55,12 +70,14 @@ export class World {
     const tex = forceTex ?? (settings.textures ? 1 : 0);
     const key = id + tex;
     if (this.key === key) return;
-    const gltf = await loadGLTF(cfg.files[tex], cfg.sizes[tex]);
-    if (this.root) this.group.remove(this.root);
-    this.id = id; this.key = key; this.cfg = cfg;
-    this.root = gltf.scene;
+    // карта из файла (glTF) или построенная кодом (своя карта: план, дома, текстуры на canvas)
+    const made = cfg.build ? await cfg.build(tex) : { root: (await loadGLTF(cfg.files[tex], cfg.sizes[tex])).scene, meta: null };
+    if (this.root) { this.group.remove(this.root); if (this.root.userData.built) disposeTree(this.root); }
+    this.id = id; this.key = key; this.cfg = cfg; this.meta = made.meta;
+    this.root = made.root;
     this.group.add(this.root);
     this.root.updateMatrixWorld(true);
+    for (const v of this.matVariants.values()) for (const m of Object.values(v)) m.dispose();
     this.matVariants.clear();
     this.root.traverse((o) => {
       if (!o.isMesh) return;
@@ -75,6 +92,7 @@ export class World {
     this.killY = this.bounds.min.y - 15;
     this.buildCollider(cfg);
     this.buildSpawns(cfg);
+    this.nav = cfg.nav ? new NavGrid(this, cfg.nav) : null;   // сетка для ботов (на картах, где она есть)
     this.setupLights(cfg);
     this.applyQuality();
   }
@@ -228,7 +246,8 @@ export class World {
     let v = this.matVariants.get(orig);
     if (!v) { v = {}; this.matVariants.set(orig, v); }
     if (!v[q]) {
-      const common = { map: orig.map, color: orig.color, alphaTest: orig.alphaTest, transparent: orig.transparent, opacity: orig.opacity, side: orig.side, alphaToCoverage: orig.alphaToCoverage };
+      const common = { map: orig.map, color: orig.color, alphaTest: orig.alphaTest, transparent: orig.transparent, opacity: orig.opacity, side: orig.side, alphaToCoverage: orig.alphaToCoverage,
+        vertexColors: orig.vertexColors, depthWrite: orig.depthWrite, polygonOffset: orig.polygonOffset, polygonOffsetFactor: orig.polygonOffsetFactor, polygonOffsetUnits: orig.polygonOffsetUnits };
       v[q] = q === 0 ? new THREE.MeshLambertMaterial(common)
         : new THREE.MeshStandardMaterial({ ...common, roughness: Math.max(0.6, orig.roughness), metalness: Math.min(orig.metalness, 0.1) });
     }
@@ -247,7 +266,7 @@ export class World {
         if (t && t.anisotropy !== aniso) { t.anisotropy = aniso; t.needsUpdate = true; }
       }
       if (q === 3) orig.envMapIntensity = 0.45;
-      o.castShadow = settings.shadows > 0; o.receiveShadow = settings.shadows > 0;
+      o.castShadow = settings.shadows > 0 && !o.userData.noCast; o.receiveShadow = settings.shadows > 0;
     });
     const sizes = [0, 1024, 2048, 4096];
     const want = sizes[settings.shadows] || 0;

@@ -14,6 +14,8 @@ const WEAPON_LIMITS = {
   knife: { max: 180, rpm: 150, pellets: 1 },
 };
 const SLOT_KEYS = ['optic', 'muzzle', 'under', 'side', 'skin'];
+// карты, на которых можно играть онлайн (неизвестное имя — Спонза)
+const mapKey = (m) => (m === 'arena' || m === 'caravan') ? m : 'sponza';
 const MAX_PLAYERS = 16;
 
 const clean = (s, n) => String(s ?? '').replace(/[<>&"'`\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, n);
@@ -54,7 +56,7 @@ let p2pApi, p2pMod = null;
 /** Для индикатора в меню: null, если режим не P2P или модуль ещё не загружен. */
 export function netStatus() { return p2pMod ? p2pMod.p2pStatus() : null; }
 function getP2P() {
-  if (!p2pApi) p2pApi = import('./p2p.js?v=202612140550').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
+  if (!p2pApi) p2pApi = import('./p2p.js?v=202612140643').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
   return p2pApi;
 }
 // Какой онлайн использовать: свой сервер (server.js) или общий P2P-сервер.
@@ -146,7 +148,7 @@ class RoomTransport {
   async join({ name, room, map, loadout }) {
     const display = clean(room, 24) || 'main';
     let g;
-    try { g = await this.api.join(roomKey(display + '|' + (map === 'arena' ? 'arena' : 'sponza'))); }
+    try { g = await this.api.join(roomKey(display + '|' + mapKey(map))); }
     catch { throw new Error('Не удалось войти в комнату. Попробуйте ещё раз.'); }
     this.g = g;
     // ждём, пока станет известно, кто уже в комнате
@@ -162,7 +164,7 @@ class RoomTransport {
     const others = g.peers().filter(p => !p.sameTab && p.presence && typeof p.presence.n === 'string');
     if (others.length >= MAX_PLAYERS) throw new Error(`Комната заполнена (${MAX_PLAYERS} игроков)`);
     const first = others.slice().sort((a, b) => num(a.presence.since, 9e15) - num(b.presence.since, 9e15))[0];
-    const mapId = first ? (first.presence.mp === 'arena' ? 'arena' : 'sponza') : (map === 'arena' ? 'arena' : 'sponza');
+    const mapId = first ? mapKey(first.presence.mp) : mapKey(map);
     const mePeer = g.peers().find(p => p.sameTab);
     this.net.id = mePeer?.peer || 'me';
     this.me = { n: clean(name, 16) || 'Игрок', since: Date.now(), mp: mapId, lo: sanitizeLoadout(loadout), st: [0, 0, 0, 0, 0, 0, 0], hp: 100, al: true, k: 0, d: 0, sp: Date.now(), sh: [], hi: [], kb: null };
@@ -348,7 +350,7 @@ export async function fetchRooms() {
     for (const p of api.peers()) {
       const a = p.presence?.arena; if (!a || typeof a !== 'object') continue;
       const name = clean(a.room, 24); if (!name) continue;
-      const r = rooms.get(name) || { name, map: a.map === 'arena' ? 'arena' : 'sponza', players: 0 };
+      const r = rooms.get(name) || { name, map: mapKey(a.map), players: 0 };
       r.players++; rooms.set(name, r);
     }
     return [...rooms.values()];

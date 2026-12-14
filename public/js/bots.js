@@ -1,8 +1,8 @@
 // Боты для одиночной игры: ходят по карте, ищут врагов в прямой видимости и стреляют.
 import * as THREE from 'three';
-import { Avatar } from './avatar.js?v=202612140550';
-import { WEAPONS, weaponStats } from './weapons.js?v=202612140550';
-import { SKINS } from './skins.js?v=202612140550';
+import { Avatar } from './avatar.js?v=202612140643';
+import { WEAPONS, weaponStats } from './weapons.js?v=202612140643';
+import { SKINS } from './skins.js?v=202612140643';
 
 const NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
 const DIFF = [
@@ -39,7 +39,7 @@ export class Bot {
   spawn() {
     const avoid = this.game.allEntities().filter(e => e !== this && e.alive).map(e => e.pos);
     this.pos.copy(this.world.randomSpawn(avoid)); this.vel.set(0, 0, 0);
-    this.hp = 100; this.alive = true; this.target = null; this.seenT = 0; this.waypoint = null;
+    this.hp = 100; this.alive = true; this.target = null; this.seenT = 0; this.path = null; this.lastSeen = null;
     this.yaw = Math.random() * Math.PI * 2; this.spawnT = performance.now();
     this.pickWeapon(); this.avatar.respawn();
   }
@@ -51,7 +51,7 @@ export class Bot {
     if (attacker && attacker !== this && attacker.alive) {
       // в ответ на попадание бот целится только если реально видит стрелка; иначе идёт проверить, откуда стреляли
       if (this.visibleAim(attacker, _p)) { this.target = attacker; this.seenT = Math.max(this.seenT, this.d.react * 0.6); }
-      else if (!this.target) { this.waypoint = attacker.pos.clone().add(_p.set((Math.random() - 0.5) * 4, 0, (Math.random() - 0.5) * 4)); this.stuckT = 0; }
+      else if (!this.target) this.goTo(attacker.pos.clone().add(_p.set((Math.random() - 0.5) * 4, 0, (Math.random() - 0.5) * 4)));
     }
     if (this.hp <= 0) {
       this.alive = false; this.deaths++; this.respawnT = 3.5; this.avatar.die();
@@ -90,6 +90,23 @@ export class Bot {
     if (n < 2) return null;
     this.aimH = hs[first];
     return out.set(e.pos.x, base + hs[first], e.pos.z);
+  }
+
+  // идти к точке: путь по сетке навигации (если она есть на карте) или напрямую
+  goTo(p) {
+    this.goal = p.clone();
+    this.path = this.world.nav?.path(this.pos, p) || [p.clone()];
+    this.pathI = 0; this.stuckT = 0;
+  }
+  // текущая точка пути (пройденные пропускаем); null — пришли
+  steer() {
+    const P = this.path; if (!P) return null;
+    while (this.pathI < P.length) {
+      const q = P[this.pathI];
+      if (Math.hypot(q.x - this.pos.x, q.z - this.pos.z) > (this.pathI === P.length - 1 ? 0.6 : 0.9)) break;
+      this.pathI++;
+    }
+    return this.pathI < P.length ? P[this.pathI] : null;
   }
 
   eye(out) { return out.set(this.pos.x, this.pos.y + 1.55, this.pos.z); }
@@ -145,12 +162,14 @@ export class Bot {
         }
       }
     } else {
-      // патрулирование
-      if (!this.waypoint || this.pos.distanceTo(this.waypoint) < 1.2 || this.stuckT > 1.6) {
-        this.waypoint = this.lastSeen && Math.random() < 0.6 ? this.lastSeen : this.world.spawns[(Math.random() * this.world.spawns.length) | 0].clone();
-        this.lastSeen = null; this.stuckT = 0;
+      // патрулирование: к месту, где видели противника, или в случайную точку карты (по сетке навигации)
+      let wp = this.steer();
+      if (!wp || this.stuckT > 1.6) {
+        const nav = this.world.nav;
+        this.goTo(this.lastSeen && Math.random() < 0.6 ? this.lastSeen : nav ? nav.random() : this.world.spawns[(Math.random() * this.world.spawns.length) | 0]);
+        this.lastSeen = null; wp = this.steer() || this.goal;
       }
-      _d.subVectors(this.waypoint, this.pos); _d.y = 0;
+      _d.subVectors(wp, this.pos); _d.y = 0;
       const l = _d.length();
       if (l > 0.01) {
         _d.divideScalar(l);

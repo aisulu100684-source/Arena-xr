@@ -1,11 +1,11 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612140550';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef } from './weapons.js?v=202612140550';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612140550';
-import { SKINS } from './skins.js?v=202612140550';
-import { GLOVES } from './charmat.js?v=202612140550';
-import { MAPS } from './world.js?v=202612140550';
-import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612140550';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612140643';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef } from './weapons.js?v=202612140643';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612140643';
+import { SKINS } from './skins.js?v=202612140643';
+import { GLOVES } from './charmat.js?v=202612140643';
+import { MAPS } from './world.js?v=202612140643';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612140643';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -68,7 +68,7 @@ export function initUI(app) {
       : `Общий сервер: связь есть (${ns.open} из ${ns.total} узлов). Сейчас на сайте ещё игроков: ${Math.max(0, ns.peers)}.`;
     if (list === null) { el.innerHTML = '<p class="muted">Сервер не найден. Укажите адрес игрового сервера в поле «Сервер» (или запустите игру через npm start).</p>'; return; }
     if (!list.length) { el.innerHTML = '<p class="muted">Нет открытых комнат — создайте свою.</p>'; return; }
-    el.innerHTML = list.map(r => `<div class="room" data-room="${esc(r.name)}" data-map="${r.map === 'arena' ? 'arena' : 'sponza'}"><span>${esc(r.name)}</span><span class="muted">${esc(MAPS[r.map]?.name || r.map)} · ${r.players}/16</span></div>`).join('');
+    el.innerHTML = list.map(r => `<div class="room" data-room="${esc(r.name)}" data-map="${MAPS[r.map] ? r.map : 'sponza'}"><span>${esc(r.name)}</span><span class="muted">${esc(MAPS[r.map]?.name || r.map)} · ${r.players}/16</span></div>`).join('');
   }
   $('rooms-refresh').addEventListener('click', refreshRooms);
   $('rooms').addEventListener('click', (e) => { const r = e.target.closest('.room'); if (!r) return; $('room').value = r.dataset.room; if (r.dataset.map) $('online-map').value = r.dataset.map; });

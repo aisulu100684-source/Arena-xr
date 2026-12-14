@@ -39,7 +39,7 @@ let nextId = 1;
 function getRoom(name, map) {
   let r = rooms.get(name);
   if (!r) {
-    r = { name, map: map === 'arena' ? 'arena' : 'sponza', players: new Map(), created: Date.now() };
+    r = { name, map: ['arena', 'caravan'].includes(map) ? map : 'sponza', players: new Map(), created: Date.now() };
     rooms.set(name, r);
   }
   return r;
