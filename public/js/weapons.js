@@ -1,10 +1,10 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612151509';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612151509';
-import { buildKnife, KNIVES } from './knife.js?v=202612151509';
-import { settings } from './settings.js?v=202612151509';
-import { GLOVE_IDS } from './charmat.js?v=202612151509';
+import { assets } from './assets.js?v=202612151553';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612151553';
+import { buildKnife, KNIVES } from './knife.js?v=202612151553';
+import { settings } from './settings.js?v=202612151553';
+import { GLOVE_IDS } from './charmat.js?v=202612151553';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -568,7 +568,7 @@ const _rq = new THREE.Quaternion(), _ax2 = new THREE.Vector3();
 const ease = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const pulse = (t, up, down) => t < 0 ? 0 : t < up ? t / up : Math.max(0, 1 - (t - up) / down);
 // USP-S: ход деталей от положения затвора sl (0 — закрыт, 1 — 3 см назад) и рычага задержки up (0..1)
-export const USPS_SLIDE = 0.03, USPS_COCK = 0.95;
+export const USPS_SLIDE = 0.03, USPS_COCK = 0.9;
 export function uspsMech(P, sl, up, t) {
   const S = P.Slide, H = P.Hammer, B = P.Barrel, C = P.SlideCatch, T = P.Trigger;
   const d = USPS_SLIDE * sl;
@@ -578,8 +578,8 @@ export function uspsMech(P, sl, up, t) {
     B.o.position.set(B.p.x, B.p.y, B.p.z + Math.min(d, 0.003));
     B.o.quaternion.copy(B.q).multiply(_rq.setFromAxisAngle(_ax2.set(1, 0, 0), 0.011 * tilt * tilt * (3 - 2 * tilt)));
   }
-  // курок: взведён; затвор, уходя назад, проворачивает его ещё дальше (на первых 2 см хода)
-  if (H) H.o.quaternion.copy(H.q).multiply(_rq.setFromAxisAngle(_ax2.set(1, 0, 0), USPS_COCK + 0.22 * Math.min(1, d / 0.02)));
+  // курок: в покое поднят (как в CounterFlame — высокий красный курок над рамкой); затвор, уходя назад, отводит его (на первых 2 см хода)
+  if (H) H.o.quaternion.copy(H.q).multiply(_rq.setFromAxisAngle(_ax2.set(1, 0, 0), USPS_COCK * ease(d / 0.02)));
   if (C) C.o.quaternion.copy(C.q).multiply(_rq.setFromAxisAngle(_ax2.set(1, 0, 0), -0.07 * up));
   if (T) T.o.quaternion.copy(T.q).multiply(_rq.setFromAxisAngle(_ax2.set(1, 0, 0), 0.25 * pulse(t, 0.02, 0.08)));
 }

@@ -11,8 +11,8 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/caravan.js).
 import * as THREE from 'three';
-import { WEAPONS, PISTOLS } from './weapons.js?v=202612151509';
-import { SKINS } from './skins.js?v=202612151509';
+import { WEAPONS, PISTOLS } from './weapons.js?v=202612151553';
+import { SKINS } from './skins.js?v=202612151553';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
