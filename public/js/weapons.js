@@ -1,10 +1,10 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612140801';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612140801';
-import { buildKnife, KNIVES } from './knife.js?v=202612140801';
-import { settings } from './settings.js?v=202612140801';
-import { GLOVE_IDS } from './charmat.js?v=202612140801';
+import { assets } from './assets.js?v=202612151509';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612151509';
+import { buildKnife, KNIVES } from './knife.js?v=202612151509';
+import { settings } from './settings.js?v=202612151509';
+import { GLOVE_IDS } from './charmat.js?v=202612151509';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -111,16 +111,29 @@ export const ATTACHMENTS = {
 export const SLOT_NAMES = { optic: 'Прицел', muzzle: 'Дуло', under: 'Подствольный', side: 'Тактический' };
 
 // пистолет на выбор: у каждого своя модель и характеристики (остальное — из WEAPONS.pistol)
+// USP-S — пистолет со встроенным глушителем (модель scripts/usps): свои хват у камеры, анимации (vkind) и обвесы без дульных
 export const PISTOLS = {
   deagle: { name: 'Desert Eagle', model: 'real/deagle', len: 0.27, dmg: 53, rpm: 267, mag: 7, reload: 2.1, recoil: 2.6, spread: [0.022, 0.003] },
-  usp: { name: 'USP', model: 'real/usp', len: 0.194, dmg: 35, rpm: 352, mag: 12, reload: 2.2, recoil: 1.3, spread: [0.016, 0.0025] },
+  usp: { name: 'USP-S', model: 'real/usps', len: 0.354, dmg: 35, rpm: 352, mag: 12, reload: 2.2, recoil: 1.3, spread: [0.016, 0.0025], silenced: true, vkind: 'usps',
+    // фонарь и лазер — под рамкой перед спусковой скобой (доли длины с глушителем), а не под глушителем
+    mounts: { optic: null, under: [0.38, 0.52], sideUnder: true },
+    // у камеры — как в CounterFlame (кадр покоя видео, подбор по целику, курку, задней грани затвора и концу глушителя):
+    // пистолет дальше от лица, чем остальные, ствол почти прямо вперёд — на экране глушитель смотрит к прицелу вверх-влево
+    hand: [0.1003, -0.1479, -0.5343], hipRot: [0.0409, 0.0676, -0.0045],
+    slots: { optic: ['none'], muzzle: ['none'], under: ['none'], side: ['none', 'flashlight', 'laser'] } },
   m1911: { name: 'M1911', model: 'real/pistol', len: 0.22, dmg: 30, rpm: 400, mag: 7, reload: 1.35, recoil: 1.6, spread: [0.02, 0.003] },
 };
 export const PISTOL_IDS = Object.keys(PISTOLS);
+// общие для всех пистолетов параметры (копия до выбора модели): свои ключи модели (хват, обвесы, глушитель) не «перетекают» к другой
+const PISTOL_BASE = { ...WEAPONS.pistol };
 /** Описание оружия с учётом выбранной модели пистолета. */
-export function wdef(id, cfg) { return id === 'pistol' ? { ...WEAPONS.pistol, ...(PISTOLS[cfg?.model] || PISTOLS.deagle) } : WEAPONS[id]; }
+export function wdef(id, cfg) { return id === 'pistol' ? { ...PISTOL_BASE, ...(PISTOLS[cfg?.model] || PISTOLS.deagle) } : WEAPONS[id]; }
 /** Свой пистолет: WEAPONS.pistol получает характеристики выбранной модели (магазин, перезарядка, имя в HUD). */
-export function applyPistol(lo) { Object.assign(WEAPONS.pistol, PISTOLS[lo?.pistol?.model] || PISTOLS.deagle); }
+export function applyPistol(lo) {
+  const P = WEAPONS.pistol;
+  for (const k of Object.keys(P)) if (!(k in PISTOL_BASE)) delete P[k];
+  Object.assign(P, PISTOL_BASE, PISTOLS[lo?.pistol?.model] || PISTOLS.deagle);
+}
 
 export function defaultLoadout() {
   return {
@@ -139,10 +152,11 @@ export function validLoadout(l) {
     out[w] = { ...d[w] };
     const src = l && l[w];
     if (!src) continue;
-    for (const s of ['optic', 'muzzle', 'under', 'side']) if (WEAPONS[w].slots[s].includes(src[s])) out[w][s] = src[s];
+    if (w === 'pistol' && PISTOLS[src.model]) out[w].model = src.model;
+    const sl = wdef(w, out[w]).slots;   // у пистолета обвесы — по выбранной модели
+    for (const s of ['optic', 'muzzle', 'under', 'side']) if (sl[s].includes(src[s])) out[w][s] = src[s];
     if (typeof src.skin === 'string') out[w].skin = src.skin;
     if (w === 'knife' && KNIVES[src.model]) out[w].model = src.model;
-    if (w === 'pistol' && PISTOLS[src.model]) out[w].model = src.model;
   }
   out.gloves = l && GLOVE_IDS.includes(l.gloves) ? l.gloves : 'default';
   return out;
@@ -158,7 +172,7 @@ export function weaponStats(id, cfg) {
   }
   return {
     dmg: w.dmg * dmg, rpm: w.rpm, recoil: w.recoil * recoil, spreadHip: w.spread[0] * spread * hip, spreadAds: w.spread[1] * spread,
-    mobility: w.mobility * mobility, zoom: ATTACHMENTS.optic[cfg.optic]?.zoom || 1.3, silenced: !!ATTACHMENTS.muzzle[cfg.muzzle]?.silenced,
+    mobility: w.mobility * mobility, zoom: ATTACHMENTS.optic[cfg.optic]?.zoom || 1.3, silenced: !!w.silenced || !!ATTACHMENTS.muzzle[cfg.muzzle]?.silenced,
     mag: w.mag, range: w.range, pellets: w.pellets, head: w.head,
   };
 }
@@ -315,18 +329,18 @@ export function buildWeapon(id, cfg, opts = {}) {
   // детали, которые двигаются при выстреле и перезарядке
   const parts = {};
   body.traverse((o) => {
-    if (/^(Slide|BoltCarrier|Bolt|Pump|Magazine|ChargingHandle|Trigger|Hammer)$/.test(o.name) && !parts[o.name]) parts[o.name] = { o, p: o.position.clone(), q: o.quaternion.clone() };
+    if (/^(Slide|BoltCarrier|Bolt|Pump|Magazine|ChargingHandle|Trigger|Hammer|Barrel|Silencer|SlideCatch|Round|MagRounds)$/.test(o.name) && !parts[o.name]) parts[o.name] = { o, p: o.position.clone(), q: o.quaternion.clone() };
     if (o.name === 'RearSight' && cfg.optic !== 'none') o.visible = false;   // откидной целик убираем под оптику
     if (o.name === 'OpticRail') o.visible = cfg.optic !== 'none' && cfg.optic !== 'builtin';
   });
 
-  const out = { id, cfg, group, inner, scale: s, scope: null, dot: null, light: null, laser: null, stats: weaponStats(id, cfg) };
+  const out = { id, cfg, group, inner, scale: s, scope: null, dot: null, light: null, laser: null, stats: weaponStats(id, cfg), vkind: w.vkind || null };
   const mk = (x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); inner.add(o); return o; };
 
   // --- дуло ---
   if (M.Muzzle) a.muzzle.copy(M.Muzzle);
   let muzzleX = a.muzzle.x;
-  if (cfg.muzzle !== 'none' && assets.weapons[cfg.muzzle]) {
+  if (cfg.muzzle !== 'none' && !w.silenced && assets.weapons[cfg.muzzle]) {   // встроенный глушитель — без дульного обвеса
     const m = cloneSkinned(cfg.muzzle, cfg.skin === 'default' ? 'default' : cfg.skin, env);
     m.scale.setScalar(A); m.position.set(a.muzzle.x - 0.02 * a.L, a.muzzle.y, a.muzzle.z);
     inner.add(m);
@@ -553,6 +567,22 @@ export function updateDot(wm) {
 const _rq = new THREE.Quaternion(), _ax2 = new THREE.Vector3();
 const ease = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const pulse = (t, up, down) => t < 0 ? 0 : t < up ? t / up : Math.max(0, 1 - (t - up) / down);
+// USP-S: ход деталей от положения затвора sl (0 — закрыт, 1 — 3 см назад) и рычага задержки up (0..1)
+export const USPS_SLIDE = 0.03, USPS_COCK = 0.95;
+export function uspsMech(P, sl, up, t) {
+  const S = P.Slide, H = P.Hammer, B = P.Barrel, C = P.SlideCatch, T = P.Trigger;
+  const d = USPS_SLIDE * sl;
+  if (S) { S.o.position.set(S.p.x, S.p.y, S.p.z + d); S.o.quaternion.copy(S.q); }
+  if (B) {
+    const tilt = Math.min(1, Math.max(0, (d - 0.003) / 0.006));
+    B.o.position.set(B.p.x, B.p.y, B.p.z + Math.min(d, 0.003));
+    B.o.quaternion.copy(B.q).multiply(_rq.setFromAxisAngle(_ax2.set(1, 0, 0), 0.011 * tilt * tilt * (3 - 2 * tilt)));
+  }
+  // курок: взведён; затвор, уходя назад, проворачивает его ещё дальше (на первых 2 см хода)
+  if (H) H.o.quaternion.copy(H.q).multiply(_rq.setFromAxisAngle(_ax2.set(1, 0, 0), USPS_COCK + 0.22 * Math.min(1, d / 0.02)));
+  if (C) C.o.quaternion.copy(C.q).multiply(_rq.setFromAxisAngle(_ax2.set(1, 0, 0), -0.07 * up));
+  if (T) T.o.quaternion.copy(T.q).multiply(_rq.setFromAxisAngle(_ax2.set(1, 0, 0), 0.25 * pulse(t, 0.02, 0.08)));
+}
 /** wm.anim.fire — секунды после выстрела; wm.anim.reload — прогресс перезарядки 0..1 (0 — нет). */
 export function animateWeapon(wm, dt) {
   if (wm.melee) return;
@@ -566,6 +596,17 @@ export function animateWeapon(wm, dt) {
   };
   const id = wm.id;
   let back = pulse(t, 0.025, 0.07);
+  if (wm.vkind === 'usps') {
+    // USP-S: курок взведён (после досылания патрона так и стоит), затвор откатывается на 3 см и толкает курок дальше;
+    // ствол с глушителем — первые 3 мм вместе с затвором, дальше казённик опускается (ствол чуть наклоняется вокруг дульной части).
+    // После последнего патрона (A.empty) затвор на задержке: рычаг задержки поднят, патронника не видно, в магазине пусто.
+    // При перезарядке и осмотре затвор и рычаг задержки двигает клип (viewarms.pose — тем же uspsMech).
+    const sl = Math.max(back, A.empty ? 1 : 0);
+    uspsMech(P, sl, A.empty ? 1 : 0, t);
+    P.Round && (P.Round.o.visible = !A.empty);
+    P.MagRounds && (P.MagRounds.o.visible = A.rounds ?? !A.empty);
+    return;
+  }
   if (id === 'pistol') {
     const lock = k > 0 && k < 0.85 ? 1 : 0;                       // при перезарядке затвор на задержке
     set('Slide', 0.024 * Math.max(back, lock * (1 - ease((k - 0.75) / 0.1))));

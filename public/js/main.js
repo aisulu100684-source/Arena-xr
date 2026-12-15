@@ -6,22 +6,22 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612140801';
-import { TouchControls } from './touch.js?v=202612140801';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612140801';
-import { World, MAPS } from './world.js?v=202612140801';
-import { Player } from './player.js?v=202612140801';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef } from './weapons.js?v=202612140801';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612140801';
-import { skinTime } from './skins.js?v=202612140801';
-import { ViewAnim } from './viewarms.js?v=202612140801';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612140801';
-import { Bot } from './bots.js?v=202612140801';
-import { FX, Audio } from './fx.js?v=202612140801';
-import { HUD } from './hud.js?v=202612140801';
-import { Net } from './net.js?v=202612140801';
-import { initUI, toast } from './ui.js?v=202612140801';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612140801';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612151509';
+import { TouchControls } from './touch.js?v=202612151509';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612151509';
+import { World, MAPS } from './world.js?v=202612151509';
+import { Player } from './player.js?v=202612151509';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef } from './weapons.js?v=202612151509';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612151509';
+import { skinTime } from './skins.js?v=202612151509';
+import { ViewAnim } from './viewarms.js?v=202612151509';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612151509';
+import { Bot } from './bots.js?v=202612151509';
+import { FX, Audio } from './fx.js?v=202612151509';
+import { HUD } from './hud.js?v=202612151509';
+import { Net } from './net.js?v=202612151509';
+import { initUI, toast } from './ui.js?v=202612151509';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612151509';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -1207,6 +1207,7 @@ function updateGame(dt, now) {
   W.shootT = Math.max(0, W.shootT - dt);
   // в VR магазин и затвор двигает animateWeapon, на ПК — клипы перезарядки с руками
   wm.anim.reload = W.reloadT > 0 && (state.vr || !vanim) ? 1 - W.reloadT / W.reloadDur : 0;
+  wm.anim.empty = !w.melee && !w.bomb && W.ammo[id] === 0;   // USP-S: после последнего патрона затвор на задержке
   animateWeapon(wm, dt);
   // --- камера и оружие ---
   W.kick *= Math.exp(-dt * 14); W.kickRot *= Math.exp(-dt * 12);

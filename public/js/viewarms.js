@@ -5,9 +5,10 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612140801';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612140801';
-import { solveArm } from './avatar.js?v=202612140801';
+import { assets, loadGLTF } from './assets.js?v=202612151509';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612151509';
+import { solveArm } from './avatar.js?v=202612151509';
+import { uspsMech } from './weapons.js?v=202612151509';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -325,7 +326,7 @@ function shotgunReload(n, empty) {
 
 // Осмотр: показать правый бок (скин), перевернуть на левый, проверить патронник, вернуть.
 function inspectClip(kind) {
-  const pistol = kind === 'pistol';
+  const pistol = isPistol(kind);
   const c = {
     dur: pistol ? 3.0 : 3.4,
     gun: pistol ? [[0, ...REST], [0.14, 0.12, 0.62, 0.32, -0.07, 0.05, 0.03], [0.38, 0.18, 0.86, 0.45, -0.09, 0.06, 0.04],
@@ -400,7 +401,7 @@ function akDraw() {
 function drawClip(kind) {
   if (kind === 'ak') return akDraw();
   const c = {
-    dur: kind === 'pistol' ? 0.45 : 0.6,
+    dur: isPistol(kind) ? 0.45 : 0.6,
     gun: [[0, -0.9, 0.35, 0.5, 0.05, -0.22, 0.06], [0.55, 0.06, -0.02, -0.04, 0, 0.004, 0], [0.8, -0.015, 0, 0.01, 0, -0.002, 0], [1, ...REST]],
     lh: [[0, 'grip'], [1, 'grip']], rh: [[0, 'grip'], [1, 'grip']], ev: [],
   };
@@ -409,6 +410,8 @@ function drawClip(kind) {
 }
 
 const KIND = { pistol: 'pistol', smg: 'hk', ak: 'ak', m4: 'ar', shotgun: 'pump', sniper: 'bolt' };
+// пистолеты: у USP-S (vkind 'usps') свои клипы, хват кистей — пистолетный
+const isPistol = (k) => k === 'pistol' || k === 'usps';
 // постановка левой кисти на цевье: { p: сдвиг от метки, f, n, curl, idx, inset, thumb, td, spread, fc, fr } (система оружия)
 const GRIP_L = {
   // АК: кисть снизу-слева под нижним цевьём, пальцы обхватывают его справа (не лежат сверху и не торчат за ствольной коробкой),
@@ -847,6 +850,11 @@ export const C4_HANDS = {
 export const PL = { p: [-0.012, 0, 0.005], f: [0.5, 0.55, -0.68], n: [1, 0.05, 0], td: [-0.1, 0, -1] };   // левая рука на пистолете
 export const PR = { f: [0, 0.55, -0.83], idx: 1.1, td: [-0.3, 0.1, -1] };   // правая рука: указательный в спусковой скобе, большой вдоль рамки
 export const PT = [0, 0];   // сгиб больших пальцев на пистолете (направление задаёт td)
+// USP-S (как в CounterFlame): пистолет лежит на двух кистях, обе ниже затвора — сзади видны курок и вся задняя часть рамки.
+// p — сдвиг ладонной точки от метки (GripRight / GripLeft), f — к пальцам, n — нормаль ладони, td — большой палец (система оружия);
+// arm — плечо и локоть (система камеры). Отладка — window.__ur / window.__ul / window.__garm
+export const USPS_R = { p: [0, -0.045, 0], f: [0, 0.55, -0.83], n: [-1, 0, 0], curl: 0.9, idx: 1.1, inset: [0.07, 0.03], thumb: 0, td: [-0.3, 0.1, -1] };
+export const USPS_L = { p: [-0.012, -0.045, 0.005], f: [0.5, 0.55, -0.68], n: [1, 0.05, 0], curl: 0.88, idx: 0.85, inset: [0.07, 0.032], thumb: 0, td: [-0.1, 0, -1] };
 export class ViewAnim {
   static PT = PT; static PL = PL; static PR = PR;
   constructor(scene, camera, audio) {
@@ -877,7 +885,7 @@ export class ViewAnim {
       return b.isEmpty() ? null : b;
     };
     const magBox = localBox(P.Magazine?.o), slideBox = localBox(P.Slide?.o), boltBox = localBox(P.Bolt?.o);
-    this.info = { gun, M, P, kind: KIND[wm.id] || 'ar', magBox, slideBox, boltBox, gunQ: new THREE.Quaternion() };
+    this.info = { gun, M, P, kind: wm.vkind || KIND[wm.id] || 'ar', magBox, slideBox, boltBox, gunQ: new THREE.Quaternion() };
   }
 
   play(name, opts = {}) {
@@ -885,7 +893,7 @@ export class ViewAnim {
     const kind = this.info.kind;
     let c;
     if (name === 'reload') {
-      if (kind === 'pistol') c = pistolReload(opts.empty);
+      if (isPistol(kind)) c = pistolReload(opts.empty);
       else if (kind === 'pump') c = shotgunReload(Math.max(1, opts.n || 1), opts.empty);
       else c = kind === 'ak' ? akReload() : rifleReload(kind, opts.empty);
       c.dur = c.dur || opts.dur;
@@ -954,7 +962,9 @@ export class ViewAnim {
       const part = (name, rows, fn) => { const p = P[name]; if (!p || !rows) return; keyed(rows, t, tmp); fn(p, tmp[0]); };
       if (c) {
         part('ChargingHandle', c.ch, (p, v) => { p.o.position.set(p.p.x, p.p.y, p.p.z + v); });
-        part('Slide', c.slide, (p, v) => { p.o.position.set(p.p.x, p.p.y, p.p.z + 0.024 * v); });
+        // USP-S: затвор, курок, ствол с глушителем и рычаг задержки — вместе (c.catch — рычаг задержки 0..1)
+        if (I.kind === 'usps') { if (c.slide) uspsMech(P, keyed(c.slide, t, tmp)[0], c.catch ? keyed(c.catch, t, [0])[0] : 0, 9); }
+        else part('Slide', c.slide, (p, v) => { p.o.position.set(p.p.x, p.p.y, p.p.z + 0.024 * v); });
         part('Pump', c.pump, (p, v) => { p.o.position.set(p.p.x, p.p.y, p.p.z + 0.085 * v); });
         if (P.Bolt && (c.bolt || c.boltRot)) {
           const r = c.boltRot ? keyed(c.boltRot, t, [0])[0] : 0, s = c.bolt ? keyed(c.bolt, t, [0])[0] : 0;
@@ -1148,7 +1158,11 @@ export class ViewAnim {
       return this.gunTarget(p.toArray(), [-0.25, 0.75, -0.6], [-0.75, -0.55, 0], 0.55, 0.5, [0.075, 0.02]);
     }
     const p = this.markerPos('GripRight', [0, -0.12, 0.1]);
-    if (I.kind === 'pistol') return this.gunTarget(p, PR.f, [-1, 0, 0], 0.9, PR.idx, [0.07, 0.03], PT[0], PR.td);
+    if (I.kind === 'usps') {
+      const g = window.__ur || USPS_R, T = this.gunTarget([p[0] + g.p[0], p[1] + g.p[1], p[2] + g.p[2]], g.f, g.n, g.curl, g.idx, g.inset, g.thumb, g.td);
+      T.fc = g.fc; T.spread = g.spread; T.fr = g.fr; return T;
+    }
+    if (isPistol(I.kind)) return this.gunTarget(p, PR.f, [-1, 0, 0], 0.9, PR.idx, [0.07, 0.03], PT[0], PR.td);
     const g = window.__rg || GRIP_R[I.kind];   // своя постановка правой кисти (отладка — window.__rg)
     const fw = g?.pFar && !this.arms?.vr ? this.wm?.vmFar || 0 : 0, pf = (i) => (g.p?.[i] || 0) + (fw ? g.pFar[i] * fw : 0);
     if (g) { const T = this.gunTarget([p[0] + pf(0), p[1] + pf(1), p[2] + pf(2)], g.f || [0, 0.62, -0.78], g.n || [-1, 0, -0.05], g.curl ?? 0.88, g.idx ?? 0.42, g.inset || [0.072, 0.03], g.thumb, g.td); T.fc = g.fc; T.spread = g.spread; return T; }
@@ -1228,7 +1242,11 @@ export class ViewAnim {
     // опорная рука: цевьё/хват (у дробовика — едет с цевьём)
     const p = this.markerPos('GripLeft', [0, -0.07, -0.25]);
     p[2] += pump;
-    if (kind === 'pistol') { const L = PL; return this.gunTarget([p[0] + L.p[0], p[1] + L.p[1], p[2] + L.p[2]], L.f, L.n, 0.88, 0.85, [0.07, 0.032], PT[1], L.td); }
+    if (kind === 'usps') {
+      const g = window.__ul || USPS_L, T = this.gunTarget([p[0] + g.p[0], p[1] + g.p[1], p[2] + g.p[2]], g.f, g.n, g.curl, g.idx, g.inset, g.thumb, g.td);
+      T.fc = g.fc; T.spread = g.spread; T.fr = g.fr; return T;
+    }
+    if (isPistol(kind)) { const L = PL; return this.gunTarget([p[0] + L.p[0], p[1] + L.p[1], p[2] + L.p[2]], L.f, L.n, 0.88, 0.85, [0.07, 0.032], PT[1], L.td); }
     // своя постановка кисти у оружия (GRIP_L), отладка — window.__lg
     const g = window.__lg || GRIP_L[kind];
     if (g) { const T = this.gunTarget([p[0] + g.p[0], p[1] + g.p[1], p[2] + g.p[2]], g.f, g.n, g.curl, g.idx, g.inset, g.thumb, g.td); T.spread = g.spread; T.fc = g.fc; T.fr = g.fr; return T; }
