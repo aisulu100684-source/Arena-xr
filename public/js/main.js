@@ -6,22 +6,22 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612151553';
-import { TouchControls } from './touch.js?v=202612151553';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612151553';
-import { World, MAPS } from './world.js?v=202612151553';
-import { Player } from './player.js?v=202612151553';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef } from './weapons.js?v=202612151553';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612151553';
-import { skinTime } from './skins.js?v=202612151553';
-import { ViewAnim } from './viewarms.js?v=202612151553';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612151553';
-import { Bot } from './bots.js?v=202612151553';
-import { FX, Audio } from './fx.js?v=202612151553';
-import { HUD } from './hud.js?v=202612151553';
-import { Net } from './net.js?v=202612151553';
-import { initUI, toast } from './ui.js?v=202612151553';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612151553';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612281351';
+import { TouchControls } from './touch.js?v=202612281351';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612281351';
+import { World, MAPS } from './world.js?v=202612281351';
+import { Player } from './player.js?v=202612281351';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef } from './weapons.js?v=202612281351';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612281351';
+import { skinTime } from './skins.js?v=202612281351';
+import { ViewAnim } from './viewarms.js?v=202612281351';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612281351';
+import { Bot } from './bots.js?v=202612281351';
+import { FX, Audio } from './fx.js?v=202612281351';
+import { HUD } from './hud.js?v=202612281351';
+import { Net } from './net.js?v=202612281351';
+import { initUI, toast } from './ui.js?v=202612281351';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612281351';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -782,7 +782,7 @@ function startReload() {
   let dur = w.reload;
   // на ПК — анимация с руками (у дробовика длина зависит от числа патронов); в VR — простой наклон
   const d = !state.vr && vanim ? vanim.play('reload', { empty: W.ammo[id] === 0, n: w.mag - W.ammo[id], dur }) : 0;
-  if (d) dur = d; else audio.reload(dur);
+  if (d) dur = d - 0.02; else audio.reload(dur);   // чуть раньше конца клипа — патроны уже на месте, затвор после пустой перезарядки не мигнёт на задержке
   W.reloadT = W.reloadDur = dur;
   hud.setAmmo(W.ammo[id], w.mag, true);
 }
@@ -1274,6 +1274,7 @@ function updateGame(dt, now) {
     // от бедра ствол чуть смотрит к прицелу — видно бок оружия (как во вьюмоделях шутеров)
     const hr0 = wm.hipRot || NO_ROT, hr = hb > 0 ? HR_B.map((_, i) => hr0[i] + (wm.hipRotClip[i] - hr0[i]) * hb) : hr0, ha = 1 - W.ads;   // наклон оружия у бедра (у пистолета — чтобы затвор не прятался за руками)
     g.rotation.set(W.kickRot + o[0] + hr[0] * ha, o[1] + ((vanim?.arms ? 0.035 : 0.075) + hr[1]) * ha + 0.0068 * dn, o[2] + (hr[2] - 0.03) * ha);
+    if (vanim?.qOn) g.quaternion.premultiply(vanim.q);   // большие повороты клипа (осмотр USP-S) — кватернионом, вокруг осей камеры
     g.position.x += o[3]; g.position.y += o[4]; g.position.z += o[5];
     if (W.inspectT >= 0 && !vanim) {   // осмотр: повернуть боком, показать скин, вернуть
       W.inspectT += dt; const t = W.inspectT;
