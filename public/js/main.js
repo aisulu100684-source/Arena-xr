@@ -6,22 +6,22 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612281351';
-import { TouchControls } from './touch.js?v=202612281351';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612281351';
-import { World, MAPS } from './world.js?v=202612281351';
-import { Player } from './player.js?v=202612281351';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef } from './weapons.js?v=202612281351';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612281351';
-import { skinTime } from './skins.js?v=202612281351';
-import { ViewAnim } from './viewarms.js?v=202612281351';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612281351';
-import { Bot } from './bots.js?v=202612281351';
-import { FX, Audio } from './fx.js?v=202612281351';
-import { HUD } from './hud.js?v=202612281351';
-import { Net } from './net.js?v=202612281351';
-import { initUI, toast } from './ui.js?v=202612281351';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612281351';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612281408';
+import { TouchControls } from './touch.js?v=202612281408';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612281408';
+import { World, MAPS } from './world.js?v=202612281408';
+import { Player } from './player.js?v=202612281408';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef } from './weapons.js?v=202612281408';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612281408';
+import { skinTime } from './skins.js?v=202612281408';
+import { ViewAnim } from './viewarms.js?v=202612281408';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612281408';
+import { Bot } from './bots.js?v=202612281408';
+import { FX, Audio } from './fx.js?v=202612281408';
+import { HUD } from './hud.js?v=202612281408';
+import { Net } from './net.js?v=202612281408';
+import { initUI, toast } from './ui.js?v=202612281408';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612281408';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -278,11 +278,22 @@ const FIRE_CLIP = {
   ry: [-0.06, -0.04, -0.01, 0.05, 0.13, 0.22, 0.30, 0.38, 0.42, 0.39, 0.30, 0.17, 0.05, -0.05, -0.10, -0.12, -0.11, -0.08, -0.06, -0.06, -0.08, -0.10, -0.14, -0.17, -0.21, -0.22, -0.21, -0.19, -0.15, -0.11, -0.06, -0.03, 0],
   rz: [-0.56, -1.19, -1.62, -1.82, -2.17, -3.01, -3.63, -3.84, -3.91, -3.93, -3.82, -3.45, -3.30, -2.94, -2.39, -1.91, -1.55, -1.39, -1.16, -0.79, -0.47, -0.49, -0.50, -0.37, -0.23, -0.27, -0.32, -0.21, -0.03, 0.07, 0.07, 0, 0],
 };
-const FIRE_DT = 1 / 60, FIRE_END = (FIRE_CLIP.x.length - 1) * FIRE_DT, D2R = Math.PI / 180;
+// USP-S (видео с одиночными и быстрыми выстрелами, 11.30–11.70 с; поза решена по точкам корпуса, глушителя и целика с точностью
+// 1–2 px): в кадре выстрела пистолет подскакивает, к 0.08 с задирает ствол на ~9.5° с креном, к 0.14 с приподнят целиком, к 0.2 с на месте
+// и чуть проседает. В частой стрельбе клип начинается заново с каждым патроном — без сглаживания, как в видео.
+const FIRE_USPS = {
+  x: [0.26, 1.1, 1.66, 2.78, 5.01, 5.77, 4.15, 3.02, 2.97, 2.84, 2.4, 1.54, 0.74, 0.37, 0.13, 0, -0.05, -0.02, 0, 0, 0, 0, 0, 0, 0, 0],
+  y: [1.98, 3.01, 0.84, 0.75, -0.14, 1.29, 6.85, 10.15, 11.44, 11.45, 9.24, 6.27, 2.95, 0.17, -1.58, -2.6, -2.96, -2.73, -2.4, -2.07, -1.6, -1.13, -0.76, -0.42, -0.14, 0],
+  z: [-0.39, -1.16, 0.15, 1.51, 0.36, 1.25, 5.8, 7.76, 5.01, 2.24, 0.61, -0.2, -0.46, 0.02, 0.07, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  rx: [0.53, 2.84, 5.42, 7.48, 9.05, 9.36, 8.01, 6.67, 5.55, 4.18, 2.72, 1.16, -0.04, -0.37, -0.36, -0.23, -0.15, -0.06, 0, 0.02, 0.02, 0, 0, 0, 0, 0],
+  ry: [0.04, 0.22, 0.42, 0.62, 1.12, 1.38, 0.86, 0.59, 0.48, 0.35, 0.22, 0.09, -0.01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  rz: [0.11, 0.1, -0.27, -0.87, -1.8, -2.26, -1.56, -0.56, 0.08, 0.45, 0.54, 0.55, 0.49, 0.31, 0.16, 0.04, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+};
+const FIRE_DT = 1 / 60, fireEnd = (c) => (c.x.length - 1) * FIRE_DT, D2R = Math.PI / 180;
 const _qF = new THREE.Quaternion(), _eF = new THREE.Euler();
-function fireClip(g, t, a) {
-  const f = Math.min(t / FIRE_DT, FIRE_CLIP.x.length - 1.0001), i = Math.floor(f), u = f - i;
-  const c = (k) => { const v = FIRE_CLIP[k]; return (v[i] + (v[i + 1] - v[i]) * u) * a; };
+function fireClip(g, C, t, a) {
+  const f = Math.min(t / FIRE_DT, C.x.length - 1.0001), i = Math.floor(f), u = f - i;
+  const c = (k) => { const v = C[k]; return (v[i] + (v[i + 1] - v[i]) * u) * a; };
   g.position.x += c('x') * 0.001; g.position.y += c('y') * 0.001; g.position.z += c('z') * 0.001;
   g.quaternion.multiply(_qF.setFromEuler(_eF.set(c('rx') * D2R, c('ry') * D2R, c('rz') * D2R, 'XYZ')));
 }
@@ -309,7 +320,7 @@ const _bq = new THREE.Quaternion(), _bv = new THREE.Vector3();
 function queueBrass(wm, id) {
   if (state.vr || id === 'shotgun' || id === 'sniper') return;   // у дробовика и снайперки гильза выходит при передёргивании
   if (wm.ej === undefined) wm.ej = wm.group.getObjectByName('M_Ejection') || null;
-  if (wm.ej) BRASS.pend.push({ t: 0.065, ej: wm.ej });
+  if (wm.ej) BRASS.pend.push({ t: wm.vkind === 'usps' ? 0.058 : 0.065, ej: wm.ej });
 }
 function updBrass(dt) {
   for (let i = BRASS.pend.length - 1; i >= 0; i--) {
@@ -835,7 +846,7 @@ function fire(now, heavy = false) {
     hud.showHitAt(h.point, scene);
   }
   if (hitAny) { hud.hit(headAny); audio.hit(headAny); if (helmAny && audio.buf.hsHelmet) audio.sample('hsHelmet', 0.7); }   // в шлем — «звон»
-  for (const e of ends) fx.tracer(_v2, e);
+  if (wm.vkind !== 'usps') for (const e of ends) fx.tracer(_v2, e);   // у USP-S с глушителем следа пули не видно (как в видео)
   wm.group.getWorldQuaternion(_q1); _v3.set(0, 0, -1).applyQuaternion(_q1);
   if (HANDS.mir && !state.vr) mirrorDir(_v3);
   fx.muzzleFlash(_v2, _v3, st.silenced);
@@ -860,6 +871,13 @@ function fire(now, heavy = false) {
       W.recP += dp * inst; W.recY += dy * inst;
       W.fireT = 0; W.fireK = THREE.MathUtils.clamp(k, 0.5, 1.2);
       W.kick += 0.018 * rec * W.ads; W.kickRot += 0.035 * rec * W.ads;   // в прицеле — прежний толчок назад
+    } else if (wm.vkind === 'usps') {
+      // USP-S, как в видео: камера вздрагивает на ~0.55° и возвращается сама, пистолет проигрывает свой клип выстрела
+      const k = rec / 1.3, dp = 0.0096 * k * adsK;
+      W.burstN = 1; W.lastShotT = now; W.recDelay = 0.06;
+      W.recTP += dp; W.recP += dp * 0.6;
+      W.fireT = 0; W.fireK = 1;
+      W.kick += 0.018 * rec * W.ads; W.kickRot += 0.035 * rec * W.ads;
     } else {
       player.pitch += rec * 0.011 * adsK;   // ствол уводит только вверх (без случайного увода вбок)
       W.kick += 0.018 * rec; W.kickRot += 0.035 * rec;
@@ -1285,10 +1303,10 @@ function updateGame(dt, now) {
     }
     // клип выстрела автомата у бедра (в прицеле — прежний толчок)
     if (W.fireT >= 0) {
-      const a = W.fireK * (1 - W.ads);
-      if (a > 0.001 && !wm.melee) fireClip(g, W.fireT, a);
+      const a = W.fireK * (1 - W.ads), C = wm.vkind === 'usps' ? FIRE_USPS : FIRE_CLIP;
+      if (a > 0.001 && !wm.melee) fireClip(g, C, W.fireT, a);
       if (!dbg.freeze) W.fireT += dt;
-      if (W.fireT > FIRE_END) W.fireT = -1;
+      if (W.fireT > fireEnd(C)) W.fireT = -1;
     }
     if (!wm.melee) vmMotion(g, dt);
     if (wm.melee) {

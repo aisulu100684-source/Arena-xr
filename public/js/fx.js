@@ -1,6 +1,6 @@
 // Визуальные эффекты и процедурный звук (без внешних аудиофайлов).
 import * as THREE from 'three';
-import { settings } from './settings.js?v=202612281351';
+import { settings } from './settings.js?v=202612281408';
 
 function flashTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -25,6 +25,17 @@ function boomTexture() {
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+// язычок пламени у глушителя: жёлтое ядро, оранжевый рваный край
+function emberTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  for (const [x, y, r, a] of [[32, 32, 24, 1], [44, 26, 14, 0.8], [21, 39, 13, 0.7], [36, 43, 11, 0.6]]) {
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, `rgba(255,236,150,${a})`); grd.addColorStop(0.4, `rgba(255,205,95,${a * 0.9})`); grd.addColorStop(0.75, `rgba(250,160,60,${a * 0.45})`); grd.addColorStop(1, 'rgba(240,130,40,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function dotTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 32;
   const g = c.getContext('2d'); const grd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
@@ -42,7 +53,7 @@ function holeTexture() {
 
 // клуб дыма/пыли: мягкое облако из нескольких пятен с мелким «зерном» (в CF дымок у дула зернистый), к краю — в ноль
 function smokeTexture() {
-  const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
+  const S = 128, c = document.createElement('canvas'); c.width = S * 2; c.height = S;
   const g = c.getContext('2d');
   let seed = 9871; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 30; i++) {
@@ -58,6 +69,19 @@ function smokeTexture() {
     px[i + 3] = Math.min(255, px[i + 3] * 1.5 * e * e * (0.82 + rnd() * 0.36));
   }
   g.putImageData(im, 0, 0);
+  // рваные струйки: гребни искажённого шума (тонкие загнутые волокна), к краю — в ноль
+  const G = 17, N1 = Array.from({ length: 3 }, () => Float32Array.from({ length: G * G }, rnd));
+  const ns = (k, x, y) => { x = ((x % 16) + 16) % 16; y = ((y % 16) + 16) % 16; const i = x | 0, j = y | 0, u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), T = N1[k];
+    return (T[j * G + i] * (1 - a) + T[j * G + i + 1] * a) * (1 - b) + (T[(j + 1) * G + i] * (1 - a) + T[(j + 1) * G + i + 1] * a) * b; };
+  const iw = g.createImageData(S, S), pw = iw.data;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = (y * S + x) * 4, X = x / 36, Y = y / 36, wx = X + 2.2 * (ns(0, X, Y) - 0.5), wy = Y + 2.2 * (ns(1, X, Y) - 0.5);
+    const rg = 1 - Math.abs(ns(2, wx * 1.1, wy * 1.1) * 2 - 1), r2 = 1 - Math.abs(ns(0, wx * 2.3 + 5, wy * 2.3) * 2 - 1);
+    const r = Math.hypot(x - 63.5, y - 63.5) / 64, e = Math.max(0, 1 - r / (0.72 + 0.26 * ns(1, X * 1.3 + 3, Y * 1.3)));
+    pw[i] = pw[i + 1] = pw[i + 2] = 255;
+    pw[i + 3] = 255 * Math.min(1, (0.2 + 0.7 * Math.pow(rg * rg * (3 - 2 * rg), 1.6) * (0.4 + 0.6 * r2)) * Math.min(1, e * 2.4));
+  }
+  g.putImageData(iw, S, 0);
   return new THREE.CanvasTexture(c);
 }
 
@@ -80,12 +104,13 @@ class Smoke {
       vertexShader: `attribute vec3 iPos; attribute vec4 iPar; varying vec2 vUv; varying vec2 vA;
         #include <fog_pars_vertex>
         void main() {
-          vUv = uv; vA = iPar.zw;
+          float wsp = step(500.0, iPar.y);   // 1 — рваные струйки (правая половина атласа)
+          vUv = vec2((uv.x + wsp) * 0.5, uv.y); vA = iPar.zw;
           vec4 mvPosition = modelViewMatrix * vec4(iPos, 1.0);
           // ближе к камере по лучу на полразмера (на экране то же место и размер): плашка не уходит под землю/в стену
           float d0 = max(-mvPosition.z, 1e-3), k = (d0 - min(iPar.x * 0.5, d0 * 0.5)) / d0;
           mvPosition.xyz *= k;
-          float c = cos(iPar.y), s = sin(iPar.y); vec2 q = position.xy * iPar.x * k;
+          float rot = iPar.y - 1000.0 * wsp, c = cos(rot), s = sin(rot); vec2 q = position.xy * iPar.x * k;
           mvPosition.xy += vec2(c * q.x - s * q.y, s * q.x + c * q.y);
           gl_Position = projectionMatrix * mvPosition;
           #include <fog_vertex>
@@ -109,7 +134,7 @@ class Smoke {
   add(x, y, z, vx, vy, vz, o) {
     if (this.list.length >= this.N) this.list.shift();
     this.list.push({ x, y, z, vx, vy, vz, t: -(o.dl || 0), rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * (o.vr ?? 1.5),
-      s0: o.s0, s1: o.s1, ts: o.ts, a: o.a, fi: o.fi, life: o.life, hold: o.hold, drag: o.drag, rise: o.rise ?? 0, c: o.c ?? 0.8, d: 0,
+      s0: o.s0, s1: o.s1, ts: o.ts, a: o.a, fi: o.fi, life: o.life, hold: o.hold, drag: o.drag, rise: o.rise ?? 0, c: o.c ?? 0.8, d: 0, w: o.wisp ? 1000 : 0,
       lx: o.lift ? o.lift[0] : 0, ly: o.lift ? o.lift[1] : 0, lz: o.lift ? o.lift[2] : 0 });
   }
   clear() { this.list.length = 0; }
@@ -132,7 +157,7 @@ class Smoke {
       const a = q.a * fi * fi * (3 - 2 * fi) * (1 - w * w * (3 - 2 * w));
       const sz = q.s1 - (q.s1 - q.s0) * Math.exp(-q.t / q.ts);   // клуб растёт; lift — сдвиг от поверхности на долю размера
       P[n * 3] = q.x + q.lx * sz; P[n * 3 + 1] = q.y + q.ly * sz; P[n * 3 + 2] = q.z + q.lz * sz;
-      Q[n * 4] = sz; Q[n * 4 + 1] = q.rot; Q[n * 4 + 2] = a; Q[n * 4 + 3] = q.c; n++;
+      Q[n * 4] = sz; Q[n * 4 + 1] = q.rot + q.w; Q[n * 4 + 2] = a; Q[n * 4 + 3] = q.c; n++;
     }
     this.geo.instanceCount = n; this.mesh.visible = n > 0;
     if (n) { this.aPos.needsUpdate = true; this.aPar.needsUpdate = true; }
@@ -149,6 +174,10 @@ export class FX {
     this.tracerGeo = new THREE.CylinderGeometry(0.006, 0.006, 1, 5, 1, true); this.tracerGeo.rotateX(Math.PI / 2); this.tracerGeo.translate(0, 0, 0.5);
     this.tracerMat = new THREE.MeshBasicMaterial({ color: 0xffd080, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     this.flashMat = new THREE.SpriteMaterial({ map: flashTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false });
+    // язычки пламени и искры у глушителя (четыре готовых поворота — без копий материала на каждый выстрел)
+    const et = emberTexture();
+    this.emberMats = [0.3, 1.7, 3.4, 5.1].map((r) => new THREE.SpriteMaterial({ map: et, rotation: r, depthWrite: false, transparent: true, toneMapped: false }));
+    this.sparkMat = new THREE.MeshBasicMaterial({ color: 0xff7a4a, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
     this.holeMat = new THREE.MeshBasicMaterial({ map: holeTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     this.holeGeo = new THREE.PlaneGeometry(0.07, 0.07);
     this.flashLight = new THREE.PointLight(0xffb060, 0, 6, 2); scene.add(this.flashLight);
@@ -213,13 +242,42 @@ export class FX {
   }
 
   muzzleFlash(pos, dir, silenced) {
-    if (silenced) return;
+    if (silenced) return this.silencedPuff(pos, dir);
     const s = new THREE.Sprite(this.flashMat);
     s.position.copy(pos).addScaledVector(dir, 0.04);
     const k = 0.08 + Math.random() * 0.06; s.scale.set(k, k, k); s.material.rotation = Math.random() * 6;
     s.userData.life = 0.05; this.scene.add(s); this.flashes.push(s);
     if (settings.dynLights) { this.flashLight.position.copy(pos); this.flashLight.intensity = 1.6; this.flashLife = 0.05; }
     this.muzzleSmoke(pos, dir);
+  }
+
+  // выстрел с глушителем (видео CF, USP-S): 3–4 маленьких оранжевых язычка перед дулом на два кадра, пара тонких искр
+  // и рваный белый дымок, который расходится и тает за ~0.2 с (сильнее — не на каждом выстреле)
+  silencedPuff(pos, dir) {
+    const S = this.smoke, lo = settings.particles === 0;
+    const t = _st.set(0, 1, 0).cross(dir).normalize(), b = _sb.crossVectors(dir, t);
+    const add = (o, life, vx, vy, vz) => { o.userData.life = life; o.userData.v = [vx, vy, vz]; this.scene.add(o); this.flashes.push(o); };
+    for (let i = 0, n = lo ? 2 : 3 + (Math.random() < 0.5 ? 1 : 0); i < n; i++) {
+      const s = new THREE.Sprite(this.emberMats[(Math.random() * this.emberMats.length) | 0]);
+      const a = Math.random() * 6.28, r = 0.02 + Math.random() * 0.055, u = Math.cos(a) * r, w = Math.sin(a) * r, f = 0.1 + Math.random() * 0.16;
+      s.position.set(pos.x + dir.x * f + t.x * u + b.x * w, pos.y + dir.y * f + t.y * u + b.y * w, pos.z + dir.z * f + t.z * u + b.z * w);
+      const k = 0.038 + Math.random() * 0.026; s.scale.set(k * 1.25, k, 1);
+      const v = 9; add(s, 0.034 + Math.random() * 0.012, (t.x * u + b.x * w) * v, (t.y * u + b.y * w) * v + 0.5, (t.z * u + b.z * w) * v);
+    }
+    for (let i = 0, n = lo ? 0 : 1 + (Math.random() * 2.4 | 0); i < n; i++) {
+      const m = new THREE.Mesh(this.tracerGeo, this.sparkMat), a = Math.random() * 6.28, sp = 1.2 + Math.random() * 2.2, c = Math.cos(a) * sp, d = Math.sin(a) * sp, fw = 0.8 + Math.random() * 1.6;
+      const vx = dir.x * fw + t.x * c + b.x * d, vy = dir.y * fw + t.y * c + b.y * d, vz = dir.z * fw + t.z * c + b.z * d;
+      m.position.set(pos.x + dir.x * 0.05 + vx * 0.012, pos.y + dir.y * 0.05 + vy * 0.012, pos.z + dir.z * 0.05 + vz * 0.012);
+      m.lookAt(m.position.x + vx, m.position.y + vy, m.position.z + vz); m.scale.set(0.14, 0.14, 0.02 + Math.random() * 0.045);
+      add(m, 0.035 + Math.random() * 0.05, vx, vy, vz);
+    }
+    const dense = Math.random() < 0.55 ? 1 : 0.5;
+    for (let i = 0, n = lo ? 1 : 3; i < n; i++) {
+      const f = 0.09 + i * 0.05, v = 0.7 + i * 0.35;
+      S.add(pos.x + dir.x * f + rr(0.02), pos.y + dir.y * f + rr(0.02), pos.z + dir.z * f + rr(0.02),
+        dir.x * v + t.x * rr(0.35) + b.x * rr(0.3), dir.y * v + t.y * rr(0.35) + b.y * rr(0.3) + 0.08, dir.z * v + t.z * rr(0.35) + b.z * rr(0.3),
+        { s0: 0.09, s1: 0.23 + Math.random() * 0.08, ts: 0.06, a: (0.5 - i * 0.08) * dense, dl: 0.012, fi: 0.022, life: 0.2 + Math.random() * 0.07, hold: 0.15, drag: 7, rise: 0.25, c: 0.95, vr: 1.2, wisp: true });
+    }
   }
 
   // дымок у дула (видео CF): в кадре выстрела и 2–3 кадра после у мушки белый клуб, уходит вперёд по стволу и вверх
@@ -307,7 +365,8 @@ export class FX {
       if (t.userData.life <= 0) { this.scene.remove(t); if (t.material !== this.tracerMat) t.material.dispose(); this.tracers.splice(i, 1); }
     }
     for (let i = this.flashes.length - 1; i >= 0; i--) {
-      const f = this.flashes[i]; f.userData.life -= dt;
+      const f = this.flashes[i], v = f.userData.v; f.userData.life -= dt;
+      if (v) { f.position.x += v[0] * dt; f.position.y += v[1] * dt; f.position.z += v[2] * dt; }
       if (f.userData.life <= 0) { this.scene.remove(f); this.flashes.splice(i, 1); }
     }
     if (this.boomLife > 0) {

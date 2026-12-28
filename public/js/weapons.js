@@ -1,10 +1,10 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612281351';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612281351';
-import { buildKnife, KNIVES } from './knife.js?v=202612281351';
-import { settings } from './settings.js?v=202612281351';
-import { GLOVE_IDS } from './charmat.js?v=202612281351';
+import { assets } from './assets.js?v=202612281408';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612281408';
+import { buildKnife, KNIVES } from './knife.js?v=202612281408';
+import { settings } from './settings.js?v=202612281408';
+import { GLOVE_IDS } from './charmat.js?v=202612281408';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -568,6 +568,7 @@ const _rq = new THREE.Quaternion(), _ax2 = new THREE.Vector3();
 const ease = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const pulse = (t, up, down) => t < 0 ? 0 : t < up ? t / up : Math.max(0, 1 - (t - up) / down);
 // USP-S: ход деталей от положения затвора sl (0 — закрыт, 1 — 3 см назад) и рычага задержки up (0..1)
+const USPS_CYC = [0, 0.08, 0.36, 0.66, 0.9, 0.95, 0.85, 0.55, 0.15, 0];   // положение затвора после выстрела, шаг 0.017 с
 export const USPS_SLIDE = 0.03, USPS_COCK = 0.9;
 export function uspsMech(P, sl, up, t) {
   const S = P.Slide, H = P.Hammer, B = P.Barrel, C = P.SlideCatch, T = P.Trigger;
@@ -601,7 +602,9 @@ export function animateWeapon(wm, dt) {
     // ствол с глушителем — первые 3 мм вместе с затвором, дальше казённик опускается (ствол чуть наклоняется вокруг дульной части).
     // После последнего патрона (A.empty) затвор на задержке: рычаг задержки поднят, патронника не видно, в магазине пусто.
     // При перезарядке и осмотре затвор и рычаг задержки двигает клип (viewarms.pose — тем же uspsMech).
-    const sl = Math.max(back, A.empty ? 1 : 0);
+    // Ход при выстреле — из видео: назад к 0.077 с, в передок к 0.14 с; после последнего патрона доходит до задержки и встаёт.
+    const f = Math.min(t / 0.017, USPS_CYC.length - 1.001), i = Math.floor(f), cyc = t < 0.15 ? USPS_CYC[i] + (USPS_CYC[i + 1] - USPS_CYC[i]) * (f - i) : 0;
+    const sl = A.empty ? (t < 0.075 ? cyc : 1) : cyc;
     uspsMech(P, sl, A.empty ? 1 : 0, t);
     P.Round && (P.Round.o.visible = !A.empty);
     P.MagRounds && (P.MagRounds.o.visible = A.rounds ?? !A.empty);
