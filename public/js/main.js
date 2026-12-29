@@ -6,22 +6,22 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612291352';
-import { TouchControls } from './touch.js?v=202612291352';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612291352';
-import { World, MAPS } from './world.js?v=202612291352';
-import { Player } from './player.js?v=202612291352';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel } from './weapons.js?v=202612291352';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612291352';
-import { skinTime, trimArt } from './skins.js?v=202612291352';
-import { ViewAnim } from './viewarms.js?v=202612291352';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612291352';
-import { Bot } from './bots.js?v=202612291352';
-import { FX, Audio } from './fx.js?v=202612291352';
-import { HUD } from './hud.js?v=202612291352';
-import { Net } from './net.js?v=202612291352';
-import { initUI, toast } from './ui.js?v=202612291352';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612291352';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612291410';
+import { TouchControls } from './touch.js?v=202612291410';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612291410';
+import { World, MAPS } from './world.js?v=202612291410';
+import { Player } from './player.js?v=202612291410';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel } from './weapons.js?v=202612291410';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612291410';
+import { skinTime, trimArt } from './skins.js?v=202612291410';
+import { ViewAnim } from './viewarms.js?v=202612291410';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612291410';
+import { Bot } from './bots.js?v=202612291410';
+import { FX, Audio } from './fx.js?v=202612291410';
+import { HUD } from './hud.js?v=202612291410';
+import { Net } from './net.js?v=202612291410';
+import { initUI, toast } from './ui.js?v=202612291410';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612291410';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -318,9 +318,15 @@ const FOREARM = new THREE.Vector3(-0.45, 0.4, -0.8).normalize(), _xK = new THREE
 const BRASS = { geo: null, mat: null, live: [], pend: [] };
 const _bq = new THREE.Quaternion(), _bv = new THREE.Vector3();
 function queueBrass(wm, id, now = false) {
-  if (state.vr || id === 'shotgun' || (id === 'sniper' && !now)) return;   // у дробовика и снайперки гильза выходит при передёргивании
+  if (state.vr || ((id === 'sniper' || id === 'shotgun') && !now)) return;   // у дробовика и снайперки гильза выходит при передёргивании
   if (wm.ej === undefined) wm.ej = wm.group.getObjectByName('M_Ejection') || null;
-  if (wm.ej) BRASS.pend.push({ t: now ? 0 : wm.vkind === 'usps' ? 0.058 : 0.065, ej: wm.ej });
+  if (wm.ej) BRASS.pend.push({ t: now ? 0 : wm.vkind === 'usps' ? 0.058 : 0.065, ej: wm.ej, sg: id === 'shotgun' });
+}
+// стреляная гильза дробовика: красный пластик и латунное донце
+function shellMesh() {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.0052, 0.03, 14).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xa3201c, metalness: 0.05, roughness: 0.5 }));
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0058, 0.009, 14).rotateX(Math.PI / 2), BRASS.mat); c.position.z = 0.0135; m.add(c);
+  return m;
 }
 function updBrass(dt) {
   for (let i = BRASS.pend.length - 1; i >= 0; i--) {
@@ -332,8 +338,8 @@ function updBrass(dt) {
       BRASS.geo = new THREE.CylinderGeometry(0.0025, 0.0031, 0.0215, 10, 1); BRASS.geo.rotateX(Math.PI / 2);
       BRASS.mat = new THREE.MeshStandardMaterial({ color: 0xb5a465, metalness: 0.7, roughness: 0.35 });
     }
-    let b = BRASS.live.find((x) => x.life <= 0);
-    if (!b) { b = { m: new THREE.Mesh(BRASS.geo, BRASS.mat), v: new THREE.Vector3(), w: new THREE.Vector3(), life: 0 }; b.m.layers.set(VM_LAYER); b.m.frustumCulled = false; BRASS.live.push(b); }
+    let b = BRASS.live.find((x) => x.life <= 0 && x.sg === !!p.sg);
+    if (!b) { b = { sg: !!p.sg, m: p.sg ? shellMesh() : new THREE.Mesh(BRASS.geo, BRASS.mat), v: new THREE.Vector3(), w: new THREE.Vector3(), life: 0 }; b.m.traverse((o) => { o.layers.set(VM_LAYER); o.frustumCulled = false; }); BRASS.live.push(b); }
     camera.add(b.m); b.m.visible = true;
     p.ej.updateWorldMatrix(true, false);
     b.m.position.copy(camera.worldToLocal(p.ej.getWorldPosition(_bv)));
@@ -435,7 +441,7 @@ function equipId(id, silent) {
     }
   }
   if (wm.c4) wm.drawT = 0;
-  if (wm.melee) { knifeDraw(wm); if (!silent) setTimeout(() => audio.flip(), 120); }
+  if (wm.melee) { knifeDraw(wm); if (!silent && (state.vr || wm.k.keys)) setTimeout(() => audio.flip(), 120); }   // на экране ПК щелчки ставит анимация (k.clicks)
   hud.setWeapon(curId(), curCfg(), W.idx); hud.setAmmo(wm.c4 ? 0 : W.ammo[curId()], wm.c4 ? -1 : WEAPONS[curId()].mag, false);
   if (bomb.active) bomb.refreshSlots();
   if (state.vr) hud.attachGunAmmo(wm);
@@ -639,7 +645,7 @@ function toggleLight() { W.light = !W.light; audio.click(1500, 0.12, 0.02); }
 function inspect() {
   const wm = curModel();
   if (W.reloadT > 0 || !player.alive || wm.c4 || vanim?.playing === 'cycle') return;
-  if (wm.melee) { knifeInspect(wm); setTimeout(() => audio.flip(), 400); setTimeout(() => audio.flip(), 1100); }
+  if (wm.melee) { knifeInspect(wm); if (state.vr || wm.k.keys) { setTimeout(() => audio.flip(), 400); setTimeout(() => audio.flip(), 1100); } }
   else if (!state.vr && vanim) vanim.play('inspect');
   else W.inspectT = 0;
 }
@@ -884,6 +890,12 @@ function fire(now, heavy = false) {
       const dp = rec * 0.011 * adsK;
       W.burstN = 1; W.lastShotT = now; W.recDelay = 0.12;
       W.recTP += dp; W.recP += dp * 0.6;
+      vanim.play('cycle');
+    } else if (id === 'shotgun' && vanim) {
+      // дробовик, как Nova в CS2: сильный подскок, камера возвращается сама; ружьё проигрывает отдачу и передёргивание цевья
+      const dp = rec * 0.012 * adsK;
+      W.burstN = 1; W.lastShotT = now; W.recDelay = 0.1;
+      W.recTP += dp; W.recP += dp * 0.7;
       vanim.play('cycle');
     } else {
       player.pitch += rec * 0.011 * adsK;   // ствол уводит только вверх (без случайного увода вбок)
@@ -1222,7 +1234,7 @@ function updateGame(dt, now) {
   if (W.reloadT > 0 && !dbg.freeze) { W.reloadT -= dt; if (W.reloadT <= 0) { W.ammo[id] = w.mag; hud.setAmmo(w.mag, w.mag, false); } }
   // --- прицеливание и стрельба ---
   // AWP: после выстрела прицел отпускается, пока правая рука передёргивает затвор, и возвращается сам (как в CS2)
-  const cyc = !state.vr && vanim?.playing === 'cycle' ? vanim.t * vanim.clip.dur : -1, bolting = cyc > 0.07 && cyc < 1.2;
+  const cyc = !state.vr && vanim?.playing === 'cycle' ? vanim.t * vanim.clip.dur : -1, bolting = id === 'sniper' && cyc > 0.07 && cyc < 1.2;
   if (W.reloadQ && cyc < 0) { const q = W.reloadQ; W.reloadQ = null; if (q === id) startReload(); }
   const adsTarget = state.vr || w.melee || w.bomb || bolting ? 0 : (inp.ads && player.alive && W.reloadT <= 0 ? 1 : 0);
   if (adsTarget) { W.inspectT = -1; vanim?.stop('inspect'); }
@@ -1320,7 +1332,8 @@ function updateGame(dt, now) {
     }
     if (!wm.melee) vmMotion(g, dt);
     if (wm.melee) {
-      const o = animateKnife(wm, dt);
+      const o = animateKnife(wm, dt, true);
+      if (wm.k.clicks) { wm.k.clicks = 0; if (player.alive) audio.flip(true); }
       g.position.x += o.px; g.position.y += o.py; g.position.z += o.pz;
       if (o.q) g.quaternion.copy(o.q); else g.rotation.set(o.rx, o.ry, o.rz);
       // поворот кисти при осмотре — вокруг предплечья (от локтя справа снизу к кисти) и наклон

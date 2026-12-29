@@ -1,6 +1,6 @@
 // Визуальные эффекты и процедурный звук (без внешних аудиофайлов).
 import * as THREE from 'three';
-import { settings } from './settings.js?v=202612291352';
+import { settings } from './settings.js?v=202612291410';
 
 function flashTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -532,6 +532,6 @@ export class Audio {
     }
   }
   // раскрытие/флип балисонга — пара металлических щелчков
-  flip() { this.click(3200, 0.08, 0.015); setTimeout(() => this.click(2600, 0.1, 0.02), 180); }
+  flip(one) { this.click(3200, 0.08, 0.015); if (one) this.click(2600, 0.08, 0.02); else setTimeout(() => this.click(2600, 0.1, 0.02), 180); }
   stab() { this.click(240, 0.3, 0.06); this.click(900, 0.12, 0.03); }
 }
