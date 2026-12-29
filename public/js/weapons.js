@@ -1,10 +1,10 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612290450';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612290450';
-import { buildKnife, KNIVES } from './knife.js?v=202612290450';
-import { settings } from './settings.js?v=202612290450';
-import { GLOVE_IDS } from './charmat.js?v=202612290450';
+import { assets } from './assets.js?v=202612290711';
+import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612290711';
+import { buildKnife, KNIVES } from './knife.js?v=202612290711';
+import { settings } from './settings.js?v=202612290711';
+import { GLOVE_IDS } from './charmat.js?v=202612290711';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -50,9 +50,10 @@ export const WEAPONS = {
   },
   sniper: {
     name: 'AWP', cls: 'Снайперская винтовка', model: 'real/awp', real: true, len: 1.18, att: 0.165,
-    dmg: 115, head: 2.5, rpm: 41, auto: false, mag: 10, reload: 2.9, pellets: 1, spread: [0.09, 0.0006], recoil: 4.5, range: 200, mobility: 0.85,
+    dmg: 115, head: 2.5, rpm: 41, auto: false, mag: 10, reload: 3.67, pellets: 1, spread: [0.09, 0.0006], recoil: 4.5, range: 200, mobility: 0.85,
     mounts: { optic: null, under: 'marker' }, relief: 0.2,
-    hand: [0.15, -0.15, -0.36], slots: { optic: ['builtin'], muzzle: ['none', 'silencer-long'], under: ['none', 'bipod'], side: ['none', 'laser'] },
+    // у бедра — как в CS2 (подобрано по кадрам: прицел над правым нижним углом, рукоять затвора видна справа)
+    hand: [0.1291, -0.1765, -0.3023], hipRot: [-0.0041, -0.0493, -0.0004], slots: { optic: ['builtin'], muzzle: ['none', 'silencer-long'], under: ['none', 'bipod'], side: ['none', 'laser'] },
   },
   knife: {
     name: 'Нож', cls: 'Нож', melee: true, len: 0.22, att: 0.1,
@@ -309,6 +310,51 @@ void main(){
 }`;
 
 // ---------------- сборка модели ----------------
+// AWP: задняя муфта затвора в модели слита с коробкой — отделяем её (несвязный кусок сетки), чтобы она уходила назад вместе с
+// рукоятью, и добавляем стебель затвора, который при этом открывается
+const _awpCut = new WeakMap();   // геометрия -> { rest, cut } (общая для всех копий)
+const _rodGeo = new THREE.CylinderGeometry(0.0085, 0.0085, 0.1, 18).rotateX(Math.PI / 2);
+const _rodMat = new THREE.MeshStandardMaterial({ color: 0x8d9094, metalness: 0.9, roughness: 0.32 });
+function cutLoose(geo, m, want) {
+  const P = geo.attributes.position, I = geo.index, n = P.count, par = Array.from({ length: n }, (_, i) => i), at = new Map(), v = new THREE.Vector3();
+  const f = (a) => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; };
+  const V = [];
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(P, i).applyMatrix4(m); V.push(v.clone());
+    const k = `${Math.round(v.x * 1e4)},${Math.round(v.y * 1e4)},${Math.round(v.z * 1e4)}`;
+    if (at.has(k)) par[f(i)] = f(at.get(k)); else at.set(k, i);
+  }
+  const N = I ? I.count : n, ix = (i) => (I ? I.getX(i) : i);
+  for (let i = 0; i < N; i += 3) { const a = f(ix(i)); par[f(ix(i + 1))] = a; par[f(ix(i + 2))] = f(a); }
+  const box = new Map();
+  for (let i = 0; i < n; i++) { const r = f(i); if (!box.has(r)) box.set(r, new THREE.Box3()); box.get(r).expandByPoint(V[i]); }
+  const cut = [], rest = [];
+  for (let i = 0; i < N; i += 3) (want(box.get(f(ix(i)))) ? cut : rest).push(ix(i), ix(i + 1), ix(i + 2));
+  if (!cut.length || !rest.length) return null;
+  const mk = (idx) => { const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(idx); g.boundingSphere = geo.boundingSphere?.clone() ?? null; return g; };
+  return { cut: mk(cut), rest: mk(rest) };
+}
+function awpShroud(body, parts) {
+  const B = parts.Bolt; if (!B) return;
+  body.updateMatrixWorld(true);
+  const host = B.o.parent, inv = host.matrixWorld.clone().invert(), found = [];
+  // куски у задней стенки коробки: муфта и указатель взвода
+  const want = (b) => b.min.z > -0.1 && b.max.z < -0.0405 && b.max.z > -0.0445 && b.min.y > -0.0615 && b.max.y < -0.0395 && b.max.x - b.min.x < 0.03;
+  body.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    for (let q = o; q; q = q.parent) if (q === B.o) return;
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    if (!_awpCut.has(o.geometry)) _awpCut.set(o.geometry, cutLoose(o.geometry, m, want));
+    const c = _awpCut.get(o.geometry); if (c) found.push([o, m, c]);
+  });
+  if (!found.length) return;
+  const g = new THREE.Group(); g.name = 'Shroud';
+  for (const [o, m, c] of found) { o.geometry = c.rest; const k = new THREE.Mesh(c.cut, o.material); k.castShadow = o.castShadow; k.applyMatrix4(m); g.add(k); }
+  const rod = new THREE.Mesh(_rodGeo, _rodMat); rod.position.set(0, -0.0495, -0.142); g.add(rod);
+  host.add(g);
+  parts.Shroud = { o: g, p: g.position.clone(), q: g.quaternion.clone() };
+}
+
 // opts: { envMap, lite (для чужих аватаров: без оптики/света), scopeRes }
 export function buildWeapon(id, cfg, opts = {}) {
   const w = wdef(id, cfg);
@@ -333,6 +379,8 @@ export function buildWeapon(id, cfg, opts = {}) {
     if (o.name === 'RearSight' && cfg.optic !== 'none') o.visible = false;   // откидной целик убираем под оптику
     if (o.name === 'OpticRail') o.visible = cfg.optic !== 'none' && cfg.optic !== 'builtin';
   });
+
+  if (id === 'sniper' && !opts.lite) awpShroud(body, parts);
 
   const out = { id, cfg, group, inner, scale: s, scope: null, dot: null, light: null, laser: null, stats: weaponStats(id, cfg), vkind: w.vkind || null };
   const mk = (x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); inner.add(o); return o; };
@@ -625,11 +673,12 @@ export function animateWeapon(wm, dt) {
     const pump = pulse(t - 0.18, 0.16, 0.18);                    // передёргивание цевья после выстрела
     set('Pump', 0.085 * pump);
   } else if (id === 'sniper') {
-    // болт: поворот вверх → назад → вперёд → вниз
+    // болт: поворот вверх → назад → вперёд → вниз (в VR; на ПК поверх — клип передёргивания из viewarms.js)
     const c = t - 0.3; const lift = c < 0 ? 0 : c < 0.12 ? c / 0.12 : c < 0.62 ? 1 : Math.max(0, 1 - (c - 0.62) / 0.12);
     const slide = pulse(c - 0.12, 0.2, 0.3);
     const rk = k > 0 ? (k < 0.1 ? k / 0.1 : k < 0.9 ? 1 : (1 - k) / 0.1) : 0;
-    set('Bolt', 0.1 * Math.max(slide, rk), 0, [0, 0, 1], -1.1 * Math.max(lift, rk));
+    set('Bolt', 0.1 * Math.max(slide, rk), 0, [0, 0, 1], 0.8 * Math.max(lift, rk));   // + — рукоять вверх
+    set('Shroud', 0.1 * Math.max(slide, rk));
   }
   set('Trigger', 0, 0, [1, 0, 0], 0.25 * pulse(t, 0.02, 0.08));
   // магазин: вниз и прочь → новый снизу → защёлкнуть

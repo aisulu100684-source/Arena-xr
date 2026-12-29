@@ -6,22 +6,22 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612290450';
-import { TouchControls } from './touch.js?v=202612290450';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612290450';
-import { World, MAPS } from './world.js?v=202612290450';
-import { Player } from './player.js?v=202612290450';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef } from './weapons.js?v=202612290450';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612290450';
-import { skinTime } from './skins.js?v=202612290450';
-import { ViewAnim } from './viewarms.js?v=202612290450';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612290450';
-import { Bot } from './bots.js?v=202612290450';
-import { FX, Audio } from './fx.js?v=202612290450';
-import { HUD } from './hud.js?v=202612290450';
-import { Net } from './net.js?v=202612290450';
-import { initUI, toast } from './ui.js?v=202612290450';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612290450';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612290711';
+import { TouchControls } from './touch.js?v=202612290711';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612290711';
+import { World, MAPS } from './world.js?v=202612290711';
+import { Player } from './player.js?v=202612290711';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef } from './weapons.js?v=202612290711';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612290711';
+import { skinTime } from './skins.js?v=202612290711';
+import { ViewAnim } from './viewarms.js?v=202612290711';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612290711';
+import { Bot } from './bots.js?v=202612290711';
+import { FX, Audio } from './fx.js?v=202612290711';
+import { HUD } from './hud.js?v=202612290711';
+import { Net } from './net.js?v=202612290711';
+import { initUI, toast } from './ui.js?v=202612290711';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612290711';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -317,10 +317,10 @@ const FOREARM = new THREE.Vector3(-0.45, 0.4, -0.8).normalize(), _xK = new THREE
 // ---------- гильзы у камеры (как в видео: через ~0.07 с после выстрела из окна вправо-вверх, за край экрана за ~4 кадра) ----------
 const BRASS = { geo: null, mat: null, live: [], pend: [] };
 const _bq = new THREE.Quaternion(), _bv = new THREE.Vector3();
-function queueBrass(wm, id) {
-  if (state.vr || id === 'shotgun' || id === 'sniper') return;   // у дробовика и снайперки гильза выходит при передёргивании
+function queueBrass(wm, id, now = false) {
+  if (state.vr || id === 'shotgun' || (id === 'sniper' && !now)) return;   // у дробовика и снайперки гильза выходит при передёргивании
   if (wm.ej === undefined) wm.ej = wm.group.getObjectByName('M_Ejection') || null;
-  if (wm.ej) BRASS.pend.push({ t: wm.vkind === 'usps' ? 0.058 : 0.065, ej: wm.ej });
+  if (wm.ej) BRASS.pend.push({ t: now ? 0 : wm.vkind === 'usps' ? 0.058 : 0.065, ej: wm.ej });
 }
 function updBrass(dt) {
   for (let i = BRASS.pend.length - 1; i >= 0; i--) {
@@ -431,7 +431,7 @@ function equipId(id, silent) {
     if (!state.vr && !wm.c4) {
       const d = vanim.play('draw', { empty: !wm.melee && W.ammo[id] === 0 }), r = vanim.clip?.ready;
       if (r) W.nextShot = Math.max(W.nextShot, performance.now() / 1000 + d * r);
-      if (wm.vkind === 'usps' && vanim.clip) W.kick = 0;   // USP-S: клип доставания по видео сам ведёт пистолет от края экрана — без толчка
+      if ((wm.vkind === 'usps' || id === 'sniper') && vanim.clip) W.kick = 0;   // USP-S: клип доставания по видео сам ведёт пистолет от края экрана — без толчка
     }
   }
   if (wm.c4) wm.drawT = 0;
@@ -638,7 +638,7 @@ function toggleLight() { W.light = !W.light; audio.click(1500, 0.12, 0.02); }
 // осмотр оружия (F): нож делает флипы, остальное оружие поворачивается боком
 function inspect() {
   const wm = curModel();
-  if (W.reloadT > 0 || !player.alive || wm.c4) return;
+  if (W.reloadT > 0 || !player.alive || wm.c4 || vanim?.playing === 'cycle') return;
   if (wm.melee) { knifeInspect(wm); setTimeout(() => audio.flip(), 400); setTimeout(() => audio.flip(), 1100); }
   else if (!state.vr && vanim) vanim.play('inspect');
   else W.inspectT = 0;
@@ -789,6 +789,7 @@ function resolveShot(origin, dir, maxDist, shooter) {
 function startReload() {
   const id = curId();
   if (WEAPONS[id].melee || WEAPONS[id].bomb || W.reloadT > 0 || W.ammo[id] >= WEAPONS[id].mag || !player.alive) return;
+  if (vanim?.playing === 'cycle') { W.reloadQ = id; return; }   // AWP: сначала затвор, потом перезарядка
   const w = WEAPONS[id];
   let dur = w.reload;
   // на ПК — анимация с руками (у дробовика длина зависит от числа патронов); в VR — простой наклон
@@ -878,6 +879,12 @@ function fire(now, heavy = false) {
       W.recTP += dp; W.recP += dp * 0.6;
       W.fireT = 0; W.fireK = 1;
       W.kick += 0.018 * rec * W.ads; W.kickRot += 0.035 * rec * W.ads;
+    } else if (id === 'sniper' && vanim) {
+      // AWP, как в CS2: камеру подбрасывает и она возвращается сама; винтовка проигрывает клип отдачи и передёргивания затвора
+      const dp = rec * 0.011 * adsK;
+      W.burstN = 1; W.lastShotT = now; W.recDelay = 0.12;
+      W.recTP += dp; W.recP += dp * 0.6;
+      vanim.play('cycle');
     } else {
       player.pitch += rec * 0.011 * adsK;   // ствол уводит только вверх (без случайного увода вбок)
       W.kick += 0.018 * rec; W.kickRot += 0.035 * rec;
@@ -1214,7 +1221,10 @@ function updateGame(dt, now) {
   // --- перезарядка ---
   if (W.reloadT > 0 && !dbg.freeze) { W.reloadT -= dt; if (W.reloadT <= 0) { W.ammo[id] = w.mag; hud.setAmmo(w.mag, w.mag, false); } }
   // --- прицеливание и стрельба ---
-  const adsTarget = state.vr || w.melee || w.bomb ? 0 : (inp.ads && player.alive && W.reloadT <= 0 ? 1 : 0);
+  // AWP: после выстрела прицел отпускается, пока правая рука передёргивает затвор, и возвращается сам (как в CS2)
+  const cyc = !state.vr && vanim?.playing === 'cycle' ? vanim.t * vanim.clip.dur : -1, bolting = cyc > 0.07 && cyc < 1.2;
+  if (W.reloadQ && cyc < 0) { const q = W.reloadQ; W.reloadQ = null; if (q === id) startReload(); }
+  const adsTarget = state.vr || w.melee || w.bomb || bolting ? 0 : (inp.ads && player.alive && W.reloadT <= 0 ? 1 : 0);
   if (adsTarget) { W.inspectT = -1; vanim?.stop('inspect'); }
   W.ads += (adsTarget - W.ads) * (1 - Math.exp(-dt * 12 * (st.mobility + 0.1)));
   if (player.alive) {
@@ -1635,6 +1645,7 @@ state.arsenalWeapon = 'ak';
     vanim.onEvent = (ev) => {
       // дробовик: патрон за патроном
       const id = curId();
+      if (ev === 'eject') queueBrass(curModel(), id, true);   // AWP: гильза вылетает, когда затвор отведён
       if (ev === 'shell' && id === 'shotgun' && W.reloadT > 0) { W.ammo[id] = Math.min(WEAPONS[id].mag, W.ammo[id] + 1); hud.setAmmo(W.ammo[id], WEAPONS[id].mag, true); }
     };
     previewWeapon(state.arsenalWeapon);

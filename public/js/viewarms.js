@@ -5,10 +5,10 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612290450';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612290450';
-import { solveArm } from './avatar.js?v=202612290450';
-import { uspsMech } from './weapons.js?v=202612290450';
+import { assets, loadGLTF } from './assets.js?v=202612290711';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612290711';
+import { solveArm } from './avatar.js?v=202612290711';
+import { uspsMech } from './weapons.js?v=202612290711';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -606,7 +606,74 @@ const USPS_INSPECT = {
     [0.9729, -0.0083, 0.0245, -0.0207, 0.9995], [0.9781, -0.0096, 0.0154, -0.0336, 0.9993], [0.9847, -0.006, 0.0145, -0.0449, 0.9989], [0.9913, -0.0013, 0.0084, -0.0271, 0.9996], [1, 0, 0, 0, 1]],
 };
 
+// ---------------------------------------------------------------------------
+// AWP — как в CS2: позы подобраны по кадрам роликов (точки прицела, ствола, сошек, приклада), движение между ними — своё.
+// gun: [сек, наклон, поворот, крен, x, y, z]; время переводится в доли клипа (awpK)
+const awpK = (dur, rows) => rows.map((r) => [+(r[0] / dur).toFixed(4), ...r.slice(1)]);
+// выстрел от бедра: рывок назад → ствол вверх → правая рука берёт рукоять, винтовка чуть отходит от лица → затвор на себя
+// (винтовка ближе, крен влево) → вперёд, рукоять вниз → рука на рукояти
+const AWP_CYCLE = 1.42;
+const AWP_PULL = [0.0482, 0.0325, 0.0998, 0.0339, 0.0084, -0.0005];
+function awpCycle() {
+  const D = AWP_CYCLE, K = (r) => awpK(D, r);
+  return {
+    dur: D, spline: true, real: true,
+    gun: K([[0, ...REST], [0.03, 0.0317, 0.0075, -0.0145, 0.0058, 0.0048, 0.0694], [0.09, 0.1283, 0.0596, 0.0023, 0.0087, 0.0233, 0.0179],
+      [0.2, 0.055, 0.03, 0.004, 0.006, 0.008, -0.02], [0.34, -0.009, 0.026, 0.008, 0.009, -0.004, -0.076], [0.46, -0.0126, 0.016, -0.0027, 0.0028, -0.002, -0.0703],
+      [0.6, ...AWP_PULL], [0.68, 0.05, 0.033, 0.104, 0.035, 0.009, 0.004], [0.82, 0, 0.018, 0.02, 0.008, -0.002, -0.058], [0.94, -0.018, 0.012, -0.012, 0.002, -0.004, -0.045],
+      [1.16, -0.004, 0.003, 0, 0.001, -0.001, -0.01], [1.42, ...REST]]),
+    lh: [[0, 'grip'], [1, 'grip']],
+    rh: K([[0, 'grip'], [0.14, 'grip'], [0.36, 'boltO'], [0.44, 'bolt'], [0.9, 'bolt'], [0.98, 'boltO'], [1.22, 'grip'], [1.42, 'grip']]),
+    boltRot: K([[0, 0], [0.41, 0], [0.49, 1], [0.83, 1], [0.93, 0], [1.42, 0]]),
+    bolt: K([[0, 0], [0.49, 0], [0.61, 0.46], [0.69, 0.46], [0.82, 0], [1.42, 0]]),
+    ev: K([[0.44, 'rack'], [0.57, 'eject'], [0.8, 'forward']]),
+  };
+}
+// осмотр: винтовка уходит от лица и поворачивается левым боком к камере, приклад справа — держится почти неподвижно и возвращается
+const AWP_SIDE = [-0.2645, 0.6575, -0.1591, -0.0207, 0.0115, -0.2839];
+function awpInspect() {
+  const D = 3.9, K = (r) => awpK(D, r);
+  return {
+    dur: D, spline: true, real: true,
+    gun: K([[0, ...REST], [0.1, 0.02, -0.02, 0.02, 0, -0.004, 0.006], [0.36, -0.14, 0.4, 0.05, -0.012, -0.012, -0.19], [0.62, -0.275, 0.68, -0.17, -0.022, 0.014, -0.29],
+      [0.8, ...AWP_SIDE], [1.7, -0.258, 0.668, -0.153, -0.0207, 0.0125, -0.284], [2.7, -0.267, 0.65, -0.163, -0.021, 0.0105, -0.283], [3.0, ...AWP_SIDE],
+      [3.28, -0.13, 0.33, 0.02, -0.012, -0.006, -0.15], [3.58, 0.012, -0.012, -0.012, 0.001, 0.003, 0.004], [3.9, ...REST]]),
+    lh: [[0, 'grip'], [1, 'grip']], rh: K([[0, 'grip'], [0.12, 'grip'], [0.6, 'gripT'], [3.05, 'gripT'], [3.45, 'grip'], [3.9, 'grip']]),
+    ev: K([[0.12, 'cloth'], [3.05, 'cloth']]),
+  };
+}
+// перезарядка: ствол вверх-влево, винтовка боком; левая рука уносит магазин вниз-влево, приносит новый, хлопок по донцу; затвор на себя и вперёд
+const AWP_RAISE = [0.2923, 0.2524, -0.1562, 0.0495, 0.0098, -0.0109];
+function awpReload(dur) {
+  const D = 3.67, K = (r) => awpK(D, r), A = AWP_RAISE, off = (o) => A.map((v, i) => v + (o[i] || 0));
+  return {
+    dur: dur || D, spline: true, real: true,
+    gun: K([[0, ...REST], [0.12, -0.02, 0.01, 0.02, 0, -0.006, 0.004], [0.46, ...off([0.02, 0.01, -0.02])], [0.62, ...A], [0.76, ...off([-0.022, 0, 0.02, 0, -0.006])], [0.95, ...off([0.01, 0.02, -0.05, 0.002, 0.004])],
+      [1.45, ...off([-0.003, 0.03, -0.1, -0.004, -0.004, 0.01])], [1.7, ...A], [1.8, ...off([0.03, 0, -0.01, 0, 0.007])], [1.93, ...A], [2.02, ...off([0.035, 0.004, -0.015, 0, 0.009])], [2.16, ...off([-0.02, -0.03, 0.03])],
+      [2.45, 0.02, 0.05, 0.02, 0.012, -0.002, -0.05], [2.62, -0.01, 0.016, 0, 0.004, -0.002, -0.066], [2.76, ...AWP_PULL], [2.84, 0.05, 0.033, 0.104, 0.035, 0.009, 0.004],
+      [2.98, 0, 0.018, 0.02, 0.008, -0.002, -0.058], [3.1, -0.018, 0.012, -0.012, 0.002, -0.004, -0.045], [3.34, -0.004, 0.003, 0, 0.001, -0.001, -0.01], [3.67, ...REST]]),
+    lh: K([[0, 'grip'], [0.2, 'grip'], [0.5, 'mag'], [1.72, 'mag'], [1.98, 'tap'], [2.06, 'tap'], [2.42, 'grip'], [3.67, 'grip']]),
+    rh: K([[0, 'grip'], [0.1, 'grip'], [0.5, 'gripB'], [2.16, 'gripB'], [2.5, 'boltO'], [2.59, 'bolt'], [3.06, 'bolt'], [3.14, 'boltO'], [3.4, 'grip'], [3.67, 'grip']]),
+    mag: K([[0, 0, 0, 0, 0, 1], [0.56, 0, 0, 0, 0, 1], [0.7, 0, -0.045, 0, 0, 1], [0.84, -0.045, -0.1, 0.012, 0.1, 1], [1.05, -0.2, -0.5, 0.16, 0.35, 1], [1.12, -0.2, -0.5, 0.16, 0.35, 1],
+      [1.36, -0.05, -0.085, 0.012, 0.08, 1], [1.5, -0.036, -0.068, 0.006, 0.05, 1], [1.64, -0.003, -0.05, 0, 0.01, 1], [1.74, 0, -0.012, 0, 0, 1], [1.99, 0, -0.012, 0, 0, 1], [2.02, 0, 0, 0, 0, 1], [3.67, 0, 0, 0, 0, 1]]),
+    boltRot: K([[0, 0], [2.56, 0], [2.65, 1], [2.99, 1], [3.09, 0], [3.67, 0]]),
+    bolt: K([[0, 0], [2.65, 0], [2.77, 0.46], [2.85, 0.46], [2.98, 0], [3.67, 0]]),
+    ev: K([[0.58, 'magout'], [1.0, 'cloth'], [1.72, 'magin'], [2.01, 'tap'], [2.6, 'rack'], [2.96, 'forward']]),
+  };
+}
+// доставание: винтовка поднимается снизу справа, ствол идёт вверх, чуть проскакивает и садится в покой
+function awpDraw() {
+  return {
+    dur: 0.86, ready: 0.72, spline: true, real: true,
+    gun: awpK(0.86, [[0, -0.42, 0.24, 0.36, 0.04, -0.17, 0.02], [0.1, -0.25, 0.16, 0.24, 0.028, -0.095, 0.005], [0.31, 0.04, 0.03, 0.05, 0.004, 0.004, -0.02], [0.46, 0.045, 0.012, -0.012, 0, 0.0075, -0.012],
+      [0.62, -0.012, -0.003, -0.004, 0, -0.0025, 0.002], [0.86, ...REST]]),
+    lh: awpK(0.86, [[0, 'pocket'], [0.06, 'pocket'], [0.34, 'grip'], [0.86, 'grip']]), rh: [[0, 'grip'], [1, 'grip']],
+    ev: awpK(0.86, [[0.05, 'cloth'], [0.36, 'tap']]),
+  };
+}
+
 function drawClip(kind, opts = {}) {
+  if (kind === 'bolt') return awpDraw();
   if (kind === 'ak') return akDraw();
   if (kind === 'usps') return uspsDraw(opts.empty);
   const c = {
@@ -627,11 +694,22 @@ const GRIP_L = {
   // тыльная сторона кисти к камере и закрывает низ цевья, запястье ниже-левее, предплечье уходит вниз-влево — как в видео 1 (2.9 с);
   // подобрано по контуру перчатки и предплечья в кадре видео (совпадение 0.62 против 0.54 у прежнего хвата)
   ak: { p: [0.0077, -0.0171, -0.0505], f: [0.5325, 0.1647, -0.8303], n: [-0.549, 0.8138, -0.1906], curl: 0.9, idx: 0.85, inset: [0.07, 0.034], thumb: 0.15, td: [0.2579, 0.527, -0.8098] },
+  // AWP (как в CS2): ладонь под цевьём сразу за сошками, большой палец вдоль левого борта, предплечье вниз-влево
+  bolt: { p: [-0.004, -0.0275, 0.066], f: [0.4, 0.5, -0.76], n: [0.5, 0.85, 0.15], curl: 0.98, idx: 0.98, inset: [0.07, 0.034], thumb: 0, td: [0.52, 0.8, -0.5] },
 };
 // правая кисть на пистолетной рукояти: { p, f, n, curl, idx, inset, thumb, td, fc }
+const AWP_MAG = { p: [0, 0.004, 0], f: [0.3, 0.45, -0.85], n: [0.35, 0.9, 0.3], curl: 0.7, idx: 0.65, inset: [0.085, 0.03], thumb: 0.6, td: [0.4, 0.8, 0] };   // левая кисть держит магазин AWP снизу-слева (от середины нижнего края)
+const BOLT_RT = {   // AWP боком к камере: большой палец лежит на рукояти слева
+  gripT: { p: [0.004, 0.002, -0.004], thumb: 0.8, td: [-0.38, 0.04, -1] },   // осмотр
+  gripB: { p: [0.004, -0.012, -0.004], thumb: 0.6, td: [-0.38, -0.08, -1], fc: [[0.2, 0.5, 0.3], [0.9, 1.4, 1.1], [0.9, 1.4, 1.1], [0.9, 1.4, 1.1]] },   // перезарядка: указательный снят со спуска
+};
+const BOLT_RO = { p: [0.05, -0.035, 0], f: [-0.25, 0.9, -0.35], n: [-0.95, -0.1, -0.2], curl: 0.45, idx: 0.4, inset: [0.12, 0.03], thumb: 0.4, td: [-0.3, 0.8, -0.4] };   // раскрытая кисть у рукояти: тянется к ней и отпускает
+const BOLT_R = { p: [0.01, -0.03, 0], f: [-0.7, 0.45, -0.55], n: [-0.5, -0.6, 0.35], curl: 1.0, idx: 0.9, inset: [0.105, 0.03], thumb: 0.8, td: [-0.6, 0.1, -0.9] };   // кисть на рукояти затвора AWP
 const GRIP_R = {
   // pFar — в покое (база дальше от лица) кисть ниже по рукояти: костяшки не торчат из-под ствольной коробки, как в CounterFlame
   ak: { idx: 1.1, pFar: [0, -0.025, 0.009] },   // указательный на спуске, согнут (кисть близко к камере — иначе палец торчит снизу вдоль ствольной коробки)
+  // AWP: кисть справа на рукояти под прикладом, слева видна только подушечка указательного в спусковой скобе
+  bolt: { p: [0.004, -0.02, -0.004], f: [0.25, 0.35, -0.9], n: [-0.88, -0.1, -0.45], curl: 0.95, idx: 1.0, inset: [0.07, 0.03], thumb: 0.1, td: [-0.55, 0, -1], fc: [[0.75, 1.2, 0.7], [0.9, 1.4, 1.1], [0.9, 1.4, 1.1], [0.9, 1.4, 1.1]], spread: [0, 0, 0, 0] },
 };
 // плечо (смещение от позы привязки) и точка, куда смотрит локоть (pole), в системе камеры
 const ARM = {
@@ -1127,9 +1205,10 @@ export class ViewAnim {
       if (kind === 'usps') c = uspsReload(opts.empty);
       else if (isPistol(kind)) c = pistolReload(opts.empty);
       else if (kind === 'pump') c = shotgunReload(Math.max(1, opts.n || 1), opts.empty);
-      else c = kind === 'ak' ? akReload() : rifleReload(kind, opts.empty);
+      else c = kind === 'ak' ? akReload() : kind === 'bolt' ? awpReload(opts.dur) : rifleReload(kind, opts.empty);
       c.dur = c.dur || opts.dur;
-    } else if (name === 'inspect') c = kind === 'ak' ? akInspect() : kind === 'usps' ? uspsInspect() : inspectClip(kind);
+    } else if (name === 'inspect') c = kind === 'ak' ? akInspect() : kind === 'usps' ? uspsInspect() : kind === 'bolt' ? awpInspect() : inspectClip(kind);
+    else if (name === 'cycle') c = kind === 'bolt' ? awpCycle() : null;
     else if (name === 'draw') c = drawClip(kind, opts);
     if (!c) return 0;
     // АК теперь в настоящем размере ближе к камере: смещения старых клипов уменьшаем, чтобы на экране движение было прежним
@@ -1202,7 +1281,8 @@ export class ViewAnim {
         if (P.Bolt && (c.bolt || c.boltRot)) {
           const r = c.boltRot ? keyed(c.boltRot, t, [0])[0] : 0, s = c.bolt ? keyed(c.bolt, t, [0])[0] : 0;
           P.Bolt.o.position.set(P.Bolt.p.x, P.Bolt.p.y, P.Bolt.p.z + 0.1 * s);
-          P.Bolt.o.quaternion.copy(P.Bolt.q).multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), -1.1 * r));
+          if (P.Shroud) P.Shroud.o.position.z = P.Shroud.p.z + 0.1 * s;
+          P.Bolt.o.quaternion.copy(P.Bolt.q).multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), 0.8 * r));
         }
       }
     }
@@ -1275,7 +1355,7 @@ export class ViewAnim {
     let lhK = c ? keyedTarget(c.lh, t) : { a: 'grip', b: 'grip', u: 0 };
     // правая рука на болте после выстрела снайперки (болт двигает animateWeapon)
     let rhT = this.blend(this.targetR(rhK.a), this.targetR(rhK.b), rhK.u);
-    if (I.kind === 'bolt' && !c && I.P.Bolt) {
+    if (I.kind === 'bolt' && !c && I.P.Bolt && vr) {   // на ПК затвор и руку ведёт клип (awpCycle)
       const ang = 2 * Math.acos(Math.min(1, Math.abs(I.P.Bolt.q.clone().invert().multiply(I.P.Bolt.o.quaternion).w)));
       const w = Math.min(1, ang / 0.5);
       if (w > 0.001) rhT = this.blend(rhT, this.targetR('bolt'), w);
@@ -1385,10 +1465,12 @@ export class ViewAnim {
       T.p.add(V(0, -0.075, 0.02).applyQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())));
       return T;
     }
-    if (name === 'bolt' && I.P.Bolt && I.boltBox) {
+    if ((name === 'bolt' || name === 'boltO') && I.P.Bolt && I.boltBox) {
       const b = I.boltBox;
       const p = this.info.gun.worldToLocal(I.P.Bolt.o.localToWorld(V(b.max.x - 0.006, b.getCenter(_v).y, b.max.z - 0.01)));
-      return this.gunTarget(p.toArray(), [-0.25, 0.75, -0.6], [-0.75, -0.55, 0], 0.55, 0.5, [0.075, 0.02]);
+      // шарик рукояти между большим и указательным: ладонь справа от винтовки смотрит на неё, тыльная сторона вправо
+      const g = name === 'boltO' ? window.__bo || BOLT_RO : window.__bt || BOLT_R, T = this.gunTarget([p.x + g.p[0], p.y + g.p[1], p.z + g.p[2]], g.f, g.n, g.curl, g.idx, g.inset, g.thumb, g.td);
+      T.fc = g.fc; T.spread = g.spread; return T;
     }
     const p = this.markerPos('GripRight', [0, -0.12, 0.1]);
     if (I.kind === 'usps') {
@@ -1396,7 +1478,7 @@ export class ViewAnim {
       T.fc = g.fc; T.spread = g.spread; T.fr = g.fr; return T;
     }
     if (isPistol(I.kind)) return this.gunTarget(p, PR.f, [-1, 0, 0], 0.9, PR.idx, [0.07, 0.03], PT[0], PR.td);
-    const g = window.__rg || GRIP_R[I.kind];   // своя постановка правой кисти (отладка — window.__rg)
+    const g = BOLT_RT[name] ? { ...GRIP_R[I.kind], ...(window.__rt2 || BOLT_RT[name]) } : window.__rg || GRIP_R[I.kind];   // своя постановка правой кисти (отладка — window.__rg)
     const fw = g?.pFar && !this.arms?.vr ? this.wm?.vmFar || 0 : 0, pf = (i) => (g.p?.[i] || 0) + (fw ? g.pFar[i] * fw : 0);
     if (g) { const T = this.gunTarget([p[0] + pf(0), p[1] + pf(1), p[2] + pf(2)], g.f || [0, 0.62, -0.78], g.n || [-1, 0, -0.05], g.curl ?? 0.88, g.idx ?? 0.42, g.inset || [0.072, 0.03], g.thumb, g.td); T.fc = g.fc; T.spread = g.spread; return T; }
     return this.gunTarget(p, [0, 0.62, -0.78], [-1, 0, -0.05], 0.88, 0.42, [0.072, 0.03]);
@@ -1426,6 +1508,11 @@ export class ViewAnim {
         const m = I.P.Magazine, b = I.magBox;
         if (!m || !b) break;
         const tap = name === 'tap';
+        if (kind === 'bolt' && !tap) {
+          const h = window.__am || AWP_MAG, q = m.o.getWorldQuaternion(new THREE.Quaternion()), c = b.getCenter(_v);
+          const d = (v) => V(...v).normalize().applyQuaternion(q);
+          return { p: m.o.localToWorld(V(c.x + h.p[0], b.min.y + h.p[1], c.z + h.p[2])), f: d(h.f), n: d(h.n), curl: h.curl, idx: h.idx, inset: h.inset, thumb: h.thumb, td: d(h.td), fc: h.fc, spread: h.spread };
+        }
         const lp = tap ? V(b.getCenter(_v).x, b.min.y - 0.02, b.getCenter(_v3).z) : V(b.min.x - 0.005, b.min.y * 0.4 + b.max.y * 0.6, b.getCenter(_v2).z);
         const g = I.gun, pw = m.o.localToWorld(lp.clone());
         const qm = m.o.getWorldQuaternion(new THREE.Quaternion());
