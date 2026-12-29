@@ -1,6 +1,7 @@
 // Процедурные скины оружия: узор считается в шейдере по координатам модели,
 // поэтому работает на моделях без UV-развёртки и выглядит одинаково у всех игроков.
 import * as THREE from 'three';
+import { IS_MOBILE } from './settings.js?v=202612291857';
 
 export const SKINS = [
   { id: 'default', name: 'Заводской', type: 0, css: 'linear-gradient(135deg,#2b2f33,#14171a)' },
@@ -251,7 +252,7 @@ vec3 kBump(vec3 pos, vec3 n, vec2 dH, float fd){ vec3 sx = dFdx(pos), sy = dFdy(
   #ifndef KOWN
     { vec4 gd = texture2D(uGuide, (vKP.xy - uGBox.xy) * uGBox.zw); kRole = step(0.5, gd.r); kQ = gd.g; kS = gd.b; }
   #endif
-  vec2 kT = vec2(kS / 0.021, clamp((kQ - 0.13) / 0.80, 0.0, 1.0)); vec4 kn = texture2D(uKnot, kT, -0.8); vec2 kDH = vec2(0.0);
+  vec2 kT = vec2(kS / 0.021, clamp((kQ - 0.13) / 0.80, 0.0, 1.0)); vec4 kn = texture2D(uKnot, kT, ${IS_MOBILE ? '0.0' : '-0.8'}); vec2 kDH = vec2(0.0);   // на телефоне — без завышения резкости: иначе плетёнка рябит
   float kAA = max(fwidth(kQ), 0.004), kBand = smoothstep(0.12 - kAA, 0.12 + kAA, kQ) * (1.0 - smoothstep(0.94 - kAA, 0.94 + kAA, kQ));
   float kLine = smoothstep(0.022 + kAA, 0.022, abs(kQ - 0.10)) + smoothstep(0.022 + kAA, 0.022, abs(kQ - 0.965));   // канавки по краям полосы
   float kN = sk_fbm(kP * vec3(0.5, 1.2, 1.0)), kF = sk_noise(kP * vec3(40.0, 3.0, 3.0));
@@ -262,7 +263,7 @@ vec3 kBump(vec3 pos, vec3 n, vec2 dH, float fd){ vec3 sx = dFdx(pos), sy = dFdy(
     vec3 strand = mix(gold, vec3(1.0, 0.74, 0.30), 0.55 * kn.r), deep = mix(uC3, uC0, 0.06);
     kC = mix(gold, mix(deep, strand, kn.g), kBand); kC = mix(kC, uC3, clamp(kLine, 0.0, 1.0) * 0.75);
     kC = mix(kC, vec3(0.98, 0.86, 0.58), 1.0 - smoothstep(0.03, 0.08, max(kQ, 0.0)));                       // подвод кромки светлее
-    kR = mix(0.24 + 0.12 * kN, mix(0.62, 0.27, kn.g), kBand); kM = mix(1.0, mix(0.75, 1.0, kn.g), kBand); kDH = (vec2(texture2D(uKnot, kT + dFdx(kT)).r, texture2D(uKnot, kT + dFdy(kT)).r) - kn.r) * kBand * 0.00032;
+    kR = mix(0.24 + 0.12 * kN, mix(0.62, 0.27, kn.g), kBand); kM = mix(1.0, mix(0.75, 1.0, kn.g), kBand); kDH = (vec2(texture2D(uKnot, kT + dFdx(kT)).r, texture2D(uKnot, kT + dFdy(kT)).r) - texture2D(uKnot, kT).r) * kBand * ${IS_MOBILE ? '0.0' : '0.00032'};
   } else if (kRole < 1.5) {
     float sp = sk_fbm(kP * 3.0 + 9.0); kC = uC1 * (0.72 + 0.62 * kN); kC = mix(kC, uC0 * 0.45, smoothstep(0.62, 0.76, sp) * 0.25);
     kR = 0.56 + 0.18 * (sp - 0.5); kM = 0.12;
@@ -283,7 +284,7 @@ vec3 kBump(vec3 pos, vec3 n, vec2 dH, float fd){ vec3 sx = dFdx(pos), sy = dFdy(
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = kBump(-vViewPosition, normal, kDH, faceDirection);')
       .replace('#include <opaque_fragment>', SOFT_LIGHT + '#include <opaque_fragment>');
   };
-  mat.customProgramCacheKey = () => 'saga' + role + (own ? 'o' : 'g');
+  mat.customProgramCacheKey = () => 'saga3' + role + (own ? 'o' : 'g');
   mat.userData.skinId = 'knife-saga'; sagaMats.set(key, mat); return mat;
 }
 

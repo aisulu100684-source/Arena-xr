@@ -204,15 +204,18 @@ html.touch-play #hud{z-index:7}
 html.touch-play #weapon-bar{top:8px;bottom:auto;gap:4px}
 html.touch-play #weapon-bar div{pointer-events:auto;padding:8px 11px;font-size:13px;white-space:nowrap}
 html.touch-play #weapon-bar div:not(.on) span{display:none}
-html.touch-play #hud-bottom{left:calc(12px + env(safe-area-inset-left));right:auto;bottom:10px;gap:8px}
-html.touch-play #ammo-box{padding:5px 12px}
-html.touch-play #ammo-num{font-size:24px}
+/* здоровье и патроны — столбиком под паузой: внизу экрана руки и оружие (у левши — слева) */
+html.touch-play #hud-bottom{left:calc(12px + env(safe-area-inset-left));right:auto;top:58px;bottom:auto;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px}
+html.touch-play #hp-box{padding:2px 10px;gap:8px;border-radius:8px}
+html.touch-play #hp-num{font-size:18px;min-width:32px}
+html.touch-play #hp-bar{width:56px;height:6px}
+html.touch-play #ammo-box{display:flex;align-items:baseline;gap:8px;padding:2px 10px;border-radius:8px;white-space:nowrap}
+html.touch-play #weapon-name{font-size:12px}
+html.touch-play #ammo-num{font-size:18px}
+html.touch-play #ammo-max{font-size:13px}
 html.touch-play #att-line{display:none}
-html.touch-play #hp-box{padding:6px 12px}
-html.touch-play #hp-num{font-size:22px;min-width:40px}
-html.touch-play #hp-bar{width:70px}
 html.touch-play #score-top{left:calc(66px + env(safe-area-inset-left));top:8px;font-size:12px}
-html.touch-play #killfeed{top:52px;right:130px}
+html.touch-play #killfeed{top:52px;right:calc(174px + env(safe-area-inset-right))}
 html.touch-play #killfeed div{font-size:12px}
 html.touch-play #center-msg{font-size:18px;top:24%}
 html.touch-play #click-to-play{display:none}
@@ -315,11 +318,12 @@ body.bm #bm-board:not(.hidden){display:block}
 /* телефон: кнопки «действие» и «магазин» только в режиме бомбы */
 .t-use,.t-buy{display:none!important}
 #touch.bm .t-use,#touch.bm .t-buy{display:flex!important}
-.t-use{right:calc(112px + env(safe-area-inset-right));bottom:226px;font-size:24px}
+.t-use{right:calc(198px + env(safe-area-inset-right));bottom:182px;font-size:24px}
 .t-buy{left:calc(62px + env(safe-area-inset-left));top:8px;width:44px;height:44px;font-size:18px;border-radius:12px;color:#7fe08a}
-html.touch-play #bm-cash{left:calc(12px + env(safe-area-inset-left));bottom:58px}
+html.touch-play #bm-cash{left:calc(116px + env(safe-area-inset-left));top:14px;bottom:auto}
 html.touch-play #bm-money{font-size:18px}
 html.touch-play #bm-top{top:52px}
+html.touch-play body.bm #center-msg{top:39%;font-size:16px}
 html.touch-play #bm-top b{font-size:18px}
 html.touch-play #bm-round{top:88px}
 html.touch-play #bm-hint{bottom:auto;top:30%;font-size:12px;white-space:normal;max-width:60vw;text-align:center}
