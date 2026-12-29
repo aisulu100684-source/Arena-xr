@@ -5,10 +5,11 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612291646';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612291646';
-import { solveArm } from './avatar.js?v=202612291646';
-import { uspsMech } from './weapons.js?v=202612291646';
+import { assets, loadGLTF } from './assets.js?v=202612291752';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612291752';
+import { solveArm } from './avatar.js?v=202612291752';
+import { Inert } from './smooth.js?v=202612291752';
+import { uspsMech } from './weapons.js?v=202612291752';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -192,6 +193,41 @@ function keyedQ(rows, t, q) {
 }
 const _kq = [0, 0, 0, 1], _kp = [0, 0, 0];
 // Цели руки [[t, 'имя'], ...] → { a, b, u }
+// ключи без остановок: монотонный сплайн — проходит ключ с ходу, если движение идёт дальше в ту же сторону, и не перелетает удержания
+function keyedM(rows, t, out) {
+  const n = rows[0].length - 1, L = rows.length;
+  if (t <= rows[0][0] || L < 2) { for (let i = 0; i < n; i++) out[i] = rows[0][i + 1]; return out; }
+  if (t >= rows[L - 1][0]) { for (let i = 0; i < n; i++) out[i] = rows[L - 1][i + 1]; return out; }
+  let r = 1; while (r < L - 1 && t > rows[r][0]) r++;
+  const a = rows[r - 1], b = rows[r], h = Math.max(1e-4, b[0] - a[0]), u = (t - a[0]) / h, u2 = u * u, u3 = u2 * u;
+  const tan = (k, i) => {
+    if (k <= 0 || k >= L - 1) return 0;
+    const h0 = Math.max(1e-4, rows[k][0] - rows[k - 1][0]), h1 = Math.max(1e-4, rows[k + 1][0] - rows[k][0]), d0 = (rows[k][i] - rows[k - 1][i]) / h0, d1 = (rows[k + 1][i] - rows[k][i]) / h1;
+    if (d0 * d1 <= 0) return 0;
+    const w0 = 2 * h1 + h0, w1 = h1 + 2 * h0; return (w0 + w1) / (w0 / d0 + w1 / d1);
+  };
+  for (let i = 1; i <= n; i++) out[i - 1] = (2 * u3 - 3 * u2 + 1) * a[i] + (u3 - 2 * u2 + u) * h * tan(r - 1, i) + (3 * u2 - 2 * u3) * b[i] + (u3 - u2) * h * tan(r, i);
+  return out;
+}
+// поза оружия в клипе сглажена по времени (окно сужается к концам клипа): σ, с
+const GUN_S = { draw: 0.022, reload: 0.03, inspect: 0.04, cycle: 0.018 }, G7 = [[-2, 0.135], [-1.333, 0.411], [-0.667, 0.801], [0, 1], [0.667, 0.801], [1.333, 0.411], [2, 0.135]];
+const _g6 = [0, 0, 0, 0, 0, 0], _gq = new THREE.Quaternion(), _gst = new Float64Array(10), _gst0 = new Float64Array(10);
+const gAng = () => false, gMax = (i) => i < 3 ? 6 : i < 6 ? 1.5 : 5;
+// рука переходит между целями: веса целей, сглаженные по времени (у цели, где рука держится, вес 1)
+const _bqa = new THREE.Quaternion(), _bqb = new THREE.Quaternion(), _bq = new THREE.Quaternion(), _bv = new THREE.Vector3(), _bm = new THREE.Matrix4(), _bx = new THREE.Vector3(), _by = new THREE.Vector3();
+function handBasis(T, q) {   // поворот кисти по направлению пальцев f и нормали n
+  _bx.crossVectors(T.f, T.n).normalize(); _by.crossVectors(T.n, _bx).normalize();
+  return q.setFromRotationMatrix(_bm.makeBasis(_bx, _by, _bv.copy(T.n).normalize()));
+}
+function targetMix(rows, t, dur) {
+  if (!rows) return [{ n: 'grip', w: 1 }];
+  const out = [], s = Math.min(0.02 / dur, t / 2.2, (1 - t) / 2.2);
+  const add = (n, w) => { if (w <= 0) return; const o = out.find((x) => x.n === n); if (o) o.w += w; else out.push({ n, w }); };
+  let W = 0;
+  for (const [x, g] of s > 1e-5 ? G7 : [[0, 1]]) { const k = keyedTarget(rows, t + x * s); add(k.a, g * (1 - k.u)); add(k.b, g * k.u); W += g; }
+  for (const o of out) o.w /= W;
+  return out;
+}
 function keyedTarget(rows, t) {
   if (t <= rows[0][0]) return { a: rows[0][1], b: rows[0][1], u: 0 };
   for (let r = 1; r < rows.length; r++) if (t <= rows[r][0]) { const a = rows[r - 1], b = rows[r]; return { a: a[1], b: b[1], u: sm((t - a[0]) / Math.max(1e-4, b[0] - a[0])) }; }
@@ -297,7 +333,7 @@ function akReload() {
       [1, ...REST]],
     mag: [[0, 0, 0, 0, 0, 1], [0.1, 0, 0, 0, 0, 1], [0.14, 0, -0.012, 0.004, -0.32, 1], [0.2, 0, -0.1, 0.03, -0.42, 1],
       [0.28, ...POCKET_MAG, -0.3, 1], [0.39, ...POCKET_MAG, -0.3, 1], [0.46, 0, -0.11, -0.01, -0.42, 1], [0.505, 0, -0.022, -0.004, -0.34, 1], [0.53, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 1]],
-    lh: [[0, 'grip'], [0.07, 'mag'], [0.21, 'mag'], [0.28, 'pocket'], [0.39, 'pocket'], [0.45, 'mag'], [0.552, 'mag'], [0.62, 'chOver'], [0.665, 'chTop'], [0.76, 'chTop'], [0.815, 'mag'], [0.88, 'grip'], [1, 'grip']],
+    lh: [[0, 'grip'], [0.07, 'mag'], [0.21, 'mag'], [0.28, 'pocket'], [0.39, 'pocket'], [0.45, 'mag'], [0.552, 'mag'], [0.62, 'chOver'], [0.665, 'chTop'], [0.755, 'chTop'], [0.81, 'chOver'], [0.9, 'grip'], [1, 'grip']],
     rh: [[0, 'grip'], [0.6, 'grip'], [0.65, 'low'], [0.8, 'low'], [0.88, 'grip'], [1, 'grip']],
     ch: [[0, 0], [0.69, 0], [0.72, 0.1], [0.745, 0]],
     ev: [[0.13, 'magout'], [0.26, 'cloth'], [0.53, 'magin'], [0.72, 'rack'], [0.745, 'forward']],
@@ -1372,7 +1408,7 @@ export class ViewAnim {
   // данные о модели: детали, точки на магазине и затворе (в их собственной системе)
   bind(wm) {
     if (this.wm === wm) return;
-    this.wm = wm; this.info = null;
+    this.wm = wm; this.info = null; this.inert?.reset(); this.lastH = this.cutHands = null; this.pc = null;
     if (!wm || wm.melee) { this.info = wm ? { melee: true } : null; return; }
     if (wm.c4) { this.info = { c4: true }; return; }   // бомба: руки держат брикет с боков (поза — в pose)
     const body = wm.inner.children[0];
@@ -1400,7 +1436,7 @@ export class ViewAnim {
       else if (isPistol(kind)) c = pistolReload(opts.empty);
       else if (kind === 'pump') c = pumpReload(Math.max(1, opts.n || 1), opts.empty);
       else c = kind === 'ak' ? akReload() : kind === 'bolt' ? awpReload(opts.dur) : magReload(kind, opts.empty);
-      c.dur = c.dur || opts.dur;
+      c.dur = c.dur || opts.dur || 2;
     } else if (name === 'inspect') c = kind === 'ak' ? akInspect() : kind === 'usps' ? uspsInspect() : kind === 'bolt' ? awpInspect() : kind === 'hk' ? hkInspect() : kind === 'ar' ? arInspect() : kind === 'pump' ? pumpInspect() : inspectClip(kind);
     else if (name === 'cycle') c = kind === 'bolt' ? awpCycle() : kind === 'pump' ? pumpCycle() : null;
     else if (name === 'draw') c = drawClip(kind, opts);
@@ -1423,21 +1459,49 @@ export class ViewAnim {
     return x * x * (3 - 2 * x);
   }
 
+  // поза оружия в момент t клипа: [поворот x, y, z, сдвиг x, y, z, кватернион] → o (10 чисел)
+  gunRaw(c, t, o) {
+    o.fill(0); o[9] = 1; const g = _g6.fill(0), q = _gq.identity();
+    if (c.gun) (c.spline ? keyedCR : keyedM)(c.gun, t, g);
+    if (c.rot) keyedQ(c.rot, t, q);
+    if (c.abs) {   // поза в системе камеры → сдвиг и поворот поверх покоя
+      const A = c.absT || (c.absT = absTrack(c, this.wm)), p = keyedCR(A.pos, t, _kp); keyedQ(A.rot, t, q);
+      _v.copy(A.piv).applyQuaternion(q); g[3] = p[0] - _v.x - A.hip.x; g[4] = p[1] - _v.y - A.hip.y; g[5] = p[2] - _v.z - A.hip.z;
+      q.multiply(A.ri);
+    }
+    for (let i = 0; i < 6; i++) o[i] = g[i];
+    o[6] = q.x; o[7] = q.y; o[8] = q.z; o[9] = q.w; return o;
+  }
+  gunAt(c, t, o) {
+    const s = Math.min((GUN_S[this.name] || 0.025) / c.dur, t / 2.2, (1 - t) / 2.2);
+    if (s < 1e-5) return this.gunRaw(c, t, o);
+    const r = this.gr || (this.gr = new Float64Array(10)), a = this.ga || (this.ga = new Float64Array(10)); a.fill(0); let W = 0;
+    for (const [x, g] of G7) {
+      this.gunRaw(c, t + x * s, r); const sg = W && a[6] * r[6] + a[7] * r[7] + a[8] * r[8] + a[9] * r[9] < 0 ? -1 : 1;
+      for (let i = 0; i < 10; i++) a[i] += g * r[i] * (i > 5 ? sg : 1); W += g;
+    }
+    for (let i = 0; i < 10; i++) o[i] = a[i] / W;
+    return o;
+  }
+
   // dt — шаг; возвращает смещение позы оружия (для main.js) — до расстановки рук
   step(dt) {
-    const o = this.out.gun; o.fill(0); this.qOn = false;
-    const c = this.clip; if (!c) return o;
-    this.t += dt / c.dur;
-    const t = Math.min(1, this.t);
-    if (c.gun) (c.spline ? keyedCR : keyed)(c.gun, t, o);
-    if (c.rot) { keyedQ(c.rot, t, this.q); this.qOn = true; }
-    if (c.abs) {   // поза в системе камеры → сдвиг и поворот поверх покоя
-      const A = c.absT || (c.absT = absTrack(c, this.wm)), p = keyedCR(A.pos, t, _kp); keyedQ(A.rot, t, this.q); this.qOn = true;
-      _v.copy(A.piv).applyQuaternion(this.q); o[3] = p[0] - _v.x - A.hip.x; o[4] = p[1] - _v.y - A.hip.y; o[5] = p[2] - _v.z - A.hip.z;
-      this.q.multiply(A.ri);
-    }
+    const o = this.out.gun, S = _gst; this.qOn = false;
+    const c = this.clip;
+    if (c) this.t += dt / c.dur;
+    const t = c ? Math.min(1, this.t) : 0;
+    if (c) this.gunAt(c, t, S); else { S.fill(0); S[9] = 1; }
+    // клип сменился или прерван (выстрел во время осмотра, прицел): оружие доходит до новой позы плавно, с набранной скоростью
+    const I = this.inert || (this.inert = new Inert(10, gAng, [6], gMax)), cut = c !== this.pc;
+    if (cut && c && this.name === 'draw') I.reset();
+    if (cut) this.cutHands = this.pc && I.ok > 0 && this.lastH ? { t: 0, L: this.lastH.L, R: this.lastH.R } : null;
+    this.pc = c;
+    I.step(S, dt, cut, this.name === 'cycle' ? 34 : 24, cut && c ? this.gunAt(c, Math.max(0, t - dt / c.dur), _gst0) : S);
+    for (let i = 0; i < 6; i++) o[i] = S[i];
+    if (Math.abs(S[6]) + Math.abs(S[7]) + Math.abs(S[8]) > 1e-6) { this.q.set(S[6], S[7], S[8], S[9]).normalize(); this.qOn = true; }
+    if (!c) return o;
     while (c.ev && this.evI < c.ev.length && c.ev[this.evI][0] <= t) { this.fire(c.ev[this.evI][1]); this.evI++; }
-    if (this.t >= 1) { this.clip = null; this.name = ''; }
+    if (this.t >= 1) { this.clip = this.pc = null; this.name = ''; }
     return o;
   }
 
@@ -1544,8 +1608,11 @@ export class ViewAnim {
       // левая рука для вида, как в CS2: лежит внизу слева тыльной стороной вверх, пальцы вместе вперёд-вправо, чуть покачивается
       // при ударе и осмотре (и в начале доставания) она быстро уходит вниз за экран, потом плавно возвращается снизу
       const kk = wm.k, hide = kk && (hk ? kk.lhShow < 0.5 : kk.attack >= 0 || kk.inspect >= 0 || kk.draw < 0.72);
-      const LD = this.lhDrop = Math.min(1, Math.max(0, (this.lhDrop ?? 1) + (hide ? dt / (hk && kk.inspect >= 0 && kk.attack < 0 ? 0.24 : 0.09) : -dt / 0.2)));
-      const e = LD * LD * (3 - 2 * LD);
+const lw = hide ? (hk && kk.inspect >= 0 && kk.attack < 0 ? 11 : 26) : 13, lt = hide ? 1 : 0;   // пружина без перелёта
+      let LD = this.lhDrop ?? 1, lv = this.lhV || 0;
+      for (let n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; n > 0; n--) { lv += (lw * lw * (lt - LD) - 2 * lw * lv) * h; LD += lv * h; }
+      this.lhDrop = LD; this.lhV = lv;
+      const e = LD;
       const lh = window.__lh || (hk ? LEFT_KNIFE : LEFT_GUARD), bob = Math.sin(performance.now() / 1000 * 1.6) * 0.003;
       const bx = wm.bobX || 0, by = wm.bobY || 0;
       const lT = offT || this.camTarget([lh[0][0] + bx - 0.05 * e, lh[0][1] + bob + by - 0.3 * e, lh[0][2] + 0.06 * e], lh[1], lh[2], lh[3]);
@@ -1558,16 +1625,27 @@ export class ViewAnim {
       A.shell.visible = false;
       return;
     }
-    const rhK = c ? keyedTarget(c.rh, t) : { a: 'grip', b: 'grip', u: 0 };
-    let lhK = c ? keyedTarget(c.lh, t) : { a: 'grip', b: 'grip', u: 0 };
+    const rhK = targetMix(c?.rh, t, c?.dur), lhK = targetMix(c?.lh, t, c?.dur);
+    const mix = (K, fn) => { let T = fn(K[0].n), W = K[0].w; for (let i = 1; i < K.length; i++) { W += K[i].w; T = this.blend(T, fn(K[i].n), K[i].w / W); } return T; };
+    let rhT = mix(rhK, (n) => this.targetR(n));
     // правая рука на болте после выстрела снайперки (болт двигает animateWeapon)
-    let rhT = this.blend(this.targetR(rhK.a), this.targetR(rhK.b), rhK.u);
     if (I.kind === 'bolt' && !c && I.P.Bolt && vr) {   // на ПК затвор и руку ведёт клип (awpCycle)
       const ang = 2 * Math.acos(Math.min(1, Math.abs(I.P.Bolt.q.clone().invert().multiply(I.P.Bolt.o.quaternion).w)));
       const w = Math.min(1, ang / 0.5);
       if (w > 0.001) rhT = this.blend(rhT, this.targetR('bolt'), w);
     }
-    const lhT = vr && !vr.twoHand ? offT : this.blend(this.targetL(lhK.a), this.targetL(lhK.b), lhK.u);
+    let lhT = vr && !vr.twoHand ? offT : mix(lhK, (n) => this.targetL(n));
+    if (!vr) {   // прерванный клип: кисти идут к новым целям от того места на оружии, где были
+      const CH = this.cutHands, gq = I.gun.getWorldQuaternion(new THREE.Quaternion()), gi = gq.clone().invert();
+      if (CH) {
+        CH.t += dt; const u = Math.min(1, CH.t / 0.2), w = u * u * u * (u * (6 * u - 15) + 10);
+        const wld = (T) => ({ ...T, p: I.gun.localToWorld(T.p.clone()), f: T.f.clone().applyQuaternion(gq), n: T.n.clone().applyQuaternion(gq), td: T.td ? T.td.clone().applyQuaternion(gq) : null });
+        rhT = this.blend(wld(CH.R), rhT, w); lhT = this.blend(wld(CH.L), lhT, w);
+        if (u >= 1) this.cutHands = null;
+      }
+      const loc = (T) => ({ ...T, p: I.gun.worldToLocal(T.p.clone()), f: T.f.clone().applyQuaternion(gi), n: T.n.clone().applyQuaternion(gi), td: T.td ? T.td.clone().applyQuaternion(gi) : null });
+      this.lastH = { L: loc(lhT), R: loc(rhT) };
+    }
     // плечо и направление локтя у оружия (ARM: { L: { sh, pole }, R: {...} } в системе камеры), отладка — window.__garm
     // действует, пока кисть на хвате (с магазином, у кармана и т. п. — обычные плечо и локоть)
     // у некоторых целей своё плечо и локоть (левая кисть у рукоятки затвора — CH_POSE[…].arm)
@@ -1576,10 +1654,10 @@ export class ViewAnim {
     const armOf = (side, name) => name === 'grip' ? arm?.[side] : vr || side !== 'L' ? null : LH[name] ? (window['__lh_' + name] || LH[name]).arm : OPEN_K[name] ? (window.__open || OPEN_L).arm
       : name === 'cradle' ? (window.__cradle || CRADLE_L[I.kind] || CRADLE_L.ak).arm : CH_POSE[name] ? (window['__' + name] || CH_POSE[name][I.kind])?.arm : null;
     const armSet = (H, side, k, sh0, pole0) => {
-      const a = armOf(side, k.a), b = armOf(side, k.b), wa = a ? 1 - k.u : 0, wb = b ? k.u : 0;
-      if (wa + wb <= 0) return pole0;
-      const s0 = sh0 || V(), sh = s0.clone().multiplyScalar(1 - wa - wb), pl = pole0.clone().multiplyScalar(1 - wa - wb);
-      for (const [x, w] of [[a, wa], [b, wb]]) if (w > 0) {
+      const L = k.map((x) => [armOf(side, x.n), x.w]).filter((x) => x[0]), wa = L.reduce((v, x) => v + x[1], 0);
+      if (wa <= 0) return pole0;
+      const s0 = sh0 || V(), sh = s0.clone().multiplyScalar(1 - wa), pl = pole0.clone().multiplyScalar(1 - wa);
+      for (const [x, w] of L) {
         sh.addScaledVector(x.sh ? V(...x.sh) : s0, w);
         pl.addScaledVector(x.pole ? cam.localToWorld(V(...x.pole)) : pole0, w);
       }
@@ -1629,10 +1707,14 @@ export class ViewAnim {
 
   blend(a, b, u) {
     if (u <= 0) return a; if (u >= 1) return b;
+    // поворот кисти — по дуге (кватернионом): при почти противоположных направлениях смесь векторов проскакивала бы рывком
+    const qa = handBasis(a, _bqa), qb = handBasis(b, _bqb), q = _bq.copy(qa).slerp(qb, u), ia = qa.invert(), ib = qb.invert();
+    const turn = (x, y) => x.clone().applyQuaternion(ia).lerp(_bv.copy(y).applyQuaternion(ib), u).normalize().applyQuaternion(q);
+    const f = turn(a.f, b.f), n = turn(a.n, b.n);
     return {
-      p: a.p.clone().lerp(b.p, u), f: a.f.clone().lerp(b.f, u).normalize(), n: a.n.clone().lerp(b.n, u).normalize(),
+      p: a.p.clone().lerp(b.p, u), f, n,
       thumb: thumbOf(a) + (thumbOf(b) - thumbOf(a)) * u,
-      td: a.td && b.td ? a.td.clone().lerp(b.td, u).normalize() : (u < 0.5 ? a.td : b.td),
+      td: a.td && b.td ? turn(a.td, b.td) : (u < 0.5 ? a.td : b.td),
       curl: a.curl + (b.curl - a.curl) * u, idx: (a.idx ?? a.curl) + ((b.idx ?? b.curl) - (a.idx ?? a.curl)) * u,
       inset: [(a.inset?.[0] ?? 0.075) * (1 - u) + (b.inset?.[0] ?? 0.075) * u, (a.inset?.[1] ?? 0.032) * (1 - u) + (b.inset?.[1] ?? 0.032) * u],
       // свой сгиб пальцев (сведение, сгиб по фалангам, поворот) — плавно к общему хвату другой цели

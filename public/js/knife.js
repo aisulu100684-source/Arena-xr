@@ -2,9 +2,10 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612291646';
-import { KNIFE_CLIPS, stepKnife } from './knifeanim.js?v=202612291646';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeSagaMaterial, SKIN_BY_ID } from './skins.js?v=202612291646';
+import { assets } from './assets.js?v=202612291752';
+import { KNIFE_CLIPS, stepKnife, warmKnife } from './knifeanim.js?v=202612291752';
+import { bake, read, Inert } from './smooth.js?v=202612291752';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeSagaMaterial, SKIN_BY_ID } from './skins.js?v=202612291752';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.006;      // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -264,8 +265,6 @@ export function knifeDraw(km) { km.k.draw = 0; km.k.inspect = -1; km.k.attack = 
 export function knifeInspect(km) { if (km.k.attack < 0) { km.k.inspect = 0; } }
 export function knifeAttack(km, heavy) {
   const k = km.k; k.attack = 0; k.heavy = heavy; k.inspect = -1; if (!heavy) k.alt = !k.alt;
-  // новый удар начинается с того места, где рука сейчас (если до этого шла анимация по ключам)
-  k.from = k.lastOk && k.lastP ? { ...k.lastP, q: k.lastP.q.clone() } : null;
 }
 export const KNIFE_POSE = [0.45, 0.55, 0.35, -1.2];
 export const ATTACK_TIME = { light: 0.42, heavy: 0.95 };
@@ -317,25 +316,56 @@ function keyedPose(K, t) {
 }
 // в позе покоя нож сдвинут в кулаке так, чтобы кольцо было надето на указательный палец (вес — как у хвата покоя)
 function placeSpin(k) { if (k.shiftIdle) k.spin.position.copy(k.spinBase).addScaledVector(k.shiftIdle, k.handW ?? 1); }
-const _qf = new THREE.Quaternion(), BLEND = 0.08;
-function animateKeyed(km, K, t) {
-  const k = km.k, H = k.hip0;
-  const s = keyedPose(K, t);
-  // плавный переход из предыдущей позы (удар из удара или из осмотра)
-  const f = k.from;
-  if (f && t < BLEND) {
-    const w = ease(t / BLEND), d = ((s.spin - f.spin + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-    s.q = _qf.copy(f.q).slerp(s.q, w); s.x = lerp(f.x, s.x, w); s.y = lerp(f.y, s.y, w); s.z = lerp(f.z, s.z, w);
-    s.roll = lerp(f.roll, s.roll, w); s.curl = lerp(f.curl, s.curl, w); s.spin = s.spin - d * (1 - w);
-  } else if (f) k.from = null;
-  const L = k.lastP || (k.lastP = { q: new THREE.Quaternion() });
-  L.q.copy(s.q); L.x = s.x; L.y = s.y; L.z = s.z; L.roll = s.roll; L.spin = s.spin; L.curl = s.curl; k.lastOk = true;
-  k.ts = 0; k.tb = 0; k.curl = s.curl; k.handQ = s.hq; k.thumbK = s.th; k.handOff = s.ho; k.fSpread = s.sp; k.fIdx = s.ix; k.fCurls = s.fc; k.ringAt = s.ra; k.thumbH = s.td; k.thumbHW = s.tdw; k.fRoll = s.fr; k.armBend = s.ab; k.ringOfs = s.ro;
-  // хват покоя (handF) плавно уходит после первого ключа и возвращается к последнему, если они — поза покоя
+// поза ключей → 49 чисел (пропуски заполнены тем, чем их и так заменяет viewarms): сглаживаем и смешиваем все суставы сразу
+const KN = 49, _kp = new Float64Array(KN), _kp0 = new Float64Array(KN), _kq = new THREE.Quaternion(), _khq = new THREE.Quaternion(), _khs = new THREE.Vector3(), _ktd = new THREE.Vector3();
+const handWAt = (k, K, t) => {   // хват покоя (handF) плавно уходит после первого ключа и возвращается к последнему, если они — поза покоя
   const n = K.length, P = k.pose, isIdle = (r) => P && Math.abs(r[1] - P[0]) + Math.abs(r[2] - P[1]) + Math.abs(r[3] - P[2]) < 1e-3;
-  k.handW = isIdle(K[0]) && t < K[1][0] ? 1 - ease(t / K[1][0]) : isIdle(K[n - 1]) && t > K[n - 2][0] ? ease((t - K[n - 2][0]) / (K[n - 1][0] - K[n - 2][0])) : 0;
+  return isIdle(K[0]) && t < K[1][0] ? 1 - ease(t / K[1][0]) : isIdle(K[n - 1]) && t > K[n - 2][0] ? ease((t - K[n - 2][0]) / (K[n - 1][0] - K[n - 2][0])) : 0;
+};
+function flatPose(k, K, t, o) {
+  const s = keyedPose(K, t), q = s.q, h = s.hq, ix = s.ix ?? s.curl * (0.89 + ((k.idxIdle ?? 0.89) - 0.89) * handWAt(k, K, t));
+  o[0] = q.x; o[1] = q.y; o[2] = q.z; o[3] = q.w; o[4] = s.x; o[5] = s.y; o[6] = s.z; o[7] = s.roll; o[8] = s.spin; o[9] = s.curl;
+  o[10] = h ? h.x : 0; o[11] = h ? h.y : 0; o[12] = h ? h.z : 0; o[13] = h ? h.w : 1;
+  o[14] = s.th ?? Math.min(1, s.curl * 0.9); o[15] = s.ho;
+  o[16] = s.hs ? s.hs.x : 0; o[17] = s.hs ? s.hs.y : 0; o[18] = s.hs ? s.hs.z : 0;
+  for (let f = 0; f < 4; f++) {
+    o[19 + f] = spreadOf(s.sp, f); const c = segOf(s.fc ? s.fc[f] : f === 0 ? ix : s.curl); o[24 + f * 3] = c[0]; o[25 + f * 3] = c[1]; o[26 + f * 3] = c[2]; o[41 + f] = s.fr ? s.fr[f] : 0;
+  }
+  o[23] = ix; o[36] = s.ra; o[37] = s.td ? s.td.x * s.tdw : 0; o[38] = s.td ? s.td.y * s.tdw : 0; o[39] = s.td ? s.td.z * s.tdw : 0; o[40] = s.tdw; o[45] = s.ab;
+  for (let i = 0; i < 3; i++) o[46 + i] = s.ro ? s.ro[i] : 0;
+  return o;
+}
+const KLAG = (i) => i < 4 ? 0.01 : i < 10 ? 0 : i >= 24 && i < 36 ? 0.006 + 0.008 * Math.floor((i - 24) / 3) : i >= 41 && i < 45 ? 0.006 + 0.008 * (i - 41) : 0;
+function trackOf(k, K) {
+  if (K.bk) return K.bk;
+  const S = K === k.keys.insp ? 0.04 : K === k.keys.draw ? 0.026 : 0.012, L = S < 0.02 ? 0.35 : 1, D = K[K.length - 1][0], pv = new Float64Array(KN);
+  let first = true;
+  return (K.bk = bake((t, o) => {   // знак кватернионов — без скачков от ключа к ключу
+    flatPose(k, K, t, o);
+    if (!first) for (const q of [0, 10]) if (o[q] * pv[q] + o[q + 1] * pv[q + 1] + o[q + 2] * pv[q + 2] + o[q + 3] * pv[q + 3] < 0) for (let i = q; i < q + 4; i++) o[i] = -o[i];
+    first = false; pv.set(o);
+  }, D, KN, () => S, (i) => KLAG(i) * L));
+}
+const kAng = (i) => i === 8, kVmax = (i) => i < 4 ? 9 : i < 7 ? 1.6 : i === 8 ? 14 : i < 14 ? 8 : i < 19 && i > 14 ? 0.3 : i >= 46 ? 0.2 : 8;
+function animateKeyed(km, K, t, dt = 0) {
+  const k = km.k, H = k.hip0, T = trackOf(k, K), o = read(T, t, _kp), kind = K === k.keys.insp ? 14 : K === k.keys.draw ? 18 : 27;
+  // плавный переход из предыдущей позы (удар из удара или из осмотра) — с той скоростью, с какой рука шла
+  const cut = K !== k.kRows || t < k.kT - 1e-4, I = k.inert || (k.inert = new Inert(KN, kAng, [0, 10], kVmax));
+  if (!k.kRows || (cut && K === k.keys.draw)) I.reset();
+  k.kRows = K; k.kT = t;
+  I.step(o, dt, cut, kind, cut ? read(T, Math.max(0, t - dt), _kp0) : o);
+  const tw = Math.max(0, Math.min(1, o[40])), s = { q: _kq.set(o[0], o[1], o[2], o[3]).normalize(), x: o[4], y: o[5], z: o[6], roll: o[7], spin: o[8], curl: o[9], hq: _khq.set(o[10], o[11], o[12], o[13]).normalize(), th: o[14], ho: o[15],
+    hs: _khs.set(o[16], o[17], o[18]), sp: [o[19], o[20], o[21], o[22]], ix: o[23], fc: [0, 1, 2, 3].map((f) => [o[24 + f * 3], o[25 + f * 3], o[26 + f * 3]]), ra: o[36],
+    td: tw > 1e-3 ? _ktd.set(o[37], o[38], o[39]).normalize() : null, tdw: tw, fr: [o[41], o[42], o[43], o[44]], ab: o[45], ro: [o[46], o[47], o[48]] };
+  k.lastOk = true;
+  k.ts = 0; k.tb = 0; k.curl = s.curl; k.handQ = s.hq; k.thumbK = s.th; k.handOff = s.ho; k.fSpread = s.sp; k.fIdx = s.ix; k.fCurls = s.fc; k.ringAt = s.ra; k.thumbH = s.td; k.thumbHW = s.tdw; k.fRoll = s.fr; k.armBend = s.ab; k.ringOfs = s.ro;
+  // веса хвата покоя и кольца тоже не прыгают при смене клипа
+  const hw = handWAt(k, K, t), rw = K === k.keys.insp ? 1 - hw : 0;
+  if (cut) { k.hwO = I.ok > 1 ? (k.handL ?? hw) - hw : 0; k.rwO = I.ok > 1 ? (k.ringL ?? rw) - rw : 0; k.cutT = 0; } else k.cutT += dt;
+  const fd = (1 + kind * k.cutT) * Math.exp(-kind * k.cutT);
+  k.handW = k.handL = hw + k.hwO * fd;
   // осмотр: кольцо всё время надето на указательный палец (нож вращается вокруг него) — нож подтягивается к пальцу в viewarms
-  k.ringW = K === k.keys.insp ? 1 - k.handW : 0;
+  k.ringW = k.ringL = rw + k.rwO * fd;
   k.spin.quaternion.setFromAxisAngle(k.spinAxis, s.spin + k.spin0).premultiply(_qRoll.setFromAxisAngle(_xAxis, s.roll));
   k.hold.rotation.set(0, 0, 0);
   placeSpin(k);
@@ -354,6 +384,11 @@ export function animateKnife(km, dt, screen = false) {
   // на экране ПК — анимации, как в CS2, где ведёт кисть (knifeanim.js); керамбит — свои ключи ниже, VR — прежняя поза
   const C = screen && !k.keys && KNIFE_CLIPS[km.cfg.model || 'butterfly'];
   k.hk2 = !!C;
+  if (screen && !k.warm) {   // дорожки остальных клипов — заранее, по одной, чтобы первый осмотр не подтормозил
+    k.warm = true;
+    if (C) warmKnife(C);
+    else if (k.keys) Object.values(k.keys).filter((K) => Array.isArray(K) && Array.isArray(K[0]) && !K.bk).forEach((K, i) => setTimeout(() => trackOf(k, K), 30 * (i + 1)));
+  }
   if (C) {
     const o = stepKnife(km, C, dt);
     h.rotation.set(0, 0, 0);
@@ -367,22 +402,22 @@ export function animateKnife(km, dt, screen = false) {
   h.scale.setScalar(1); h.position.set(0, 0, 0);
   // ножи с ключевыми кадрами (керамбит): доставание и осмотр как в CS2, покой — своя поза
   k.curl = k.curl0;   // сжатие кулака в покое (null — обычное)
-  k.handW = 1; k.lastOk = false; k.handQ = null; k.thumbK = null; k.handOff = 0; k.fSpread = 0; k.fIdx = null; k.fCurls = null; k.ringW = 0; k.ringAt = null; k.thumbH = null; k.thumbHW = 0; k.fRoll = null; k.armBend = 0; k.ringOfs = null;
+  k.handW = k.handL = 1; k.ringL = 0; k.lastOk = false; k.handQ = null; k.thumbK = null; k.handOff = 0; k.fSpread = 0; k.fIdx = null; k.fCurls = null; k.ringW = 0; k.ringAt = null; k.thumbH = null; k.thumbHW = 0; k.fRoll = null; k.armBend = 0; k.ringOfs = null;
   if (k.keys) {
     if (k.draw < 1 && k.keys.draw) {
       k.draw = Math.min(1, k.draw + dt / k.keys.draw[k.keys.draw.length - 1][0]);
-      return animateKeyed(km, k.keys.draw, k.draw * k.keys.draw[k.keys.draw.length - 1][0]);
+      return animateKeyed(km, k.keys.draw, k.draw * k.keys.draw[k.keys.draw.length - 1][0], dt);
     }
     // удары как в CS2: лёгкие чередуются (справа налево и обратно), тяжёлый — рука ныряет и вскидывается вверх
     const AK = k.attack >= 0 ? k.keys[k.heavy ? 'heavy' : k.alt ? 'a1' : 'a2'] : null;
     if (AK) {
       k.attack += dt; const T = AK[AK.length - 1][0];
-      if (k.attack < T) return animateKeyed(km, AK, k.attack);
-      k.attack = -1; k.from = null;
+      if (k.attack < T) return animateKeyed(km, AK, k.attack, dt);
+      k.attack = -1;
     }
     if (k.inspect >= 0 && k.attack < 0 && k.keys.insp) {
       k.inspect += dt; const T = k.keys.insp[k.keys.insp.length - 1][0];
-      if (k.inspect < T) return animateKeyed(km, k.keys.insp, k.inspect);
+      if (k.inspect < T) return animateKeyed(km, k.keys.insp, k.inspect, dt);
       k.inspect = -1;
     }
   }

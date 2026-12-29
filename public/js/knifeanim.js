@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bake, read, Inert } from './smooth.js?v=202612291752';
 
 // Ножи на экране ПК, как в CS2: ведёт кисть, нож — в ней. Позы сняты с кадров роликов CS2 (покой, осмотр с двух сторон, раскрытая ладонь,
 // удары, замах сверху), движение между ними — своё. Всё в системе камеры: X вправо, Y вверх, −Z вперёд, метры.
@@ -50,13 +51,13 @@ const at = (t, ...o) => Object.assign({ t }, ...o);
 const mv = (P, d, x = {}) => ({ ...P, p: P.p.map((v, i) => v + d[i]), ...x });
 
 // --- удары (общие; у тяжёлых ножей размах чуть больше): лёгкие — справа налево и обратно, тяжёлый — рука вскидывается и бьёт сверху ---
-const SLASH1 = [at(0, IDLE), at(0.045, { p: [0.255, -0.07, -0.4], b: [0.1, 0.72, -0.68], f: [0.3, 0.35, -0.88], h: 'firm', e: [0.3, -0.6, 0.74], lh: 0 }),
+const SLASH1 = [at(0, IDLE), at(0.055, { p: [0.255, -0.07, -0.4], b: [0.1, 0.72, -0.68], f: [0.3, 0.35, -0.88], h: 'firm', e: [0.3, -0.6, 0.74], lh: 0 }),
   at(0.125, { p: [-0.02, -0.045, -0.52], b: [0.25, 0.72, -0.65], f: [-0.62, 0.15, -0.77], e: [0.42, -0.5, 0.75] }), at(0.18, { p: [-0.16, -0.075, -0.5], b: [0.6, 0.76, -0.25], f: [-0.86, 0.2, -0.47], e: [0.5, -0.45, 0.74] }),
-  at(0.25, { p: [-0.17, -0.12, -0.47], b: [0.55, 0.8, -0.1] }), at(0.34, { p: [0.06, -0.21, -0.45], b: [-0.35, 0.75, -0.5], f: [-0.1, 0.55, -0.8], h: 'fist', e: [0.3, -0.6, 0.72], lh: 1 }), at(0.46, IDLE)];
-const SLASH2 = [at(0, IDLE), at(0.05, { p: [-0.06, -0.12, -0.44], b: [-0.72, 0.4, -0.55], f: [-0.35, 0.25, -0.9], h: 'firm', e: [0.45, -0.5, 0.74], lh: 0 }),
+  at(0.25, { p: [-0.17, -0.12, -0.47], b: [0.55, 0.8, -0.1] }), at(0.35, { p: [0.06, -0.21, -0.45], b: [-0.35, 0.75, -0.5], f: [-0.1, 0.55, -0.8], h: 'fist', e: [0.3, -0.6, 0.72], lh: 1 }), at(0.54, IDLE)];
+const SLASH2 = [at(0, IDLE), at(0.058, { p: [-0.06, -0.12, -0.44], b: [-0.72, 0.4, -0.55], f: [-0.35, 0.25, -0.9], h: 'firm', e: [0.45, -0.5, 0.74], lh: 0 }),
   at(0.125, { p: [0.09, -0.055, -0.54], b: [-0.5, 0.36, -0.78], f: [0.15, 0.2, -0.97], e: [0.35, -0.5, 0.79] }), at(0.18, { p: [0.23, -0.07, -0.48], b: [-0.12, 0.4, -0.9], f: [0.6, 0.2, -0.77], e: [0.2, -0.55, 0.81] }),
-  at(0.25, { p: [0.265, -0.11, -0.44], b: [-0.1, 0.5, -0.85] }), at(0.35, { p: [0.21, -0.17, -0.45], b: [-0.7, 0.5, -0.45], f: [0.2, 0.65, -0.73], h: 'fist', e: [0.2, -0.6, 0.77], lh: 1 }), at(0.46, IDLE)];
-const STAB = [at(0, IDLE), at(0.07, { p: [0.2, -0.02, -0.39], b: [-0.6, 0.35, -0.7], f: [0.0, 0.85, -0.52], h: 'firm', e: [0.12, -0.8, 0.58], lh: 0 }), at(0.15, { p: [0.17, 0.055, -0.4], b: [-0.5, -0.5, -0.7], f: [-0.35, 0.8, -0.48], e: [0.12, -0.88, 0.46] }),
+  at(0.25, { p: [0.265, -0.11, -0.44], b: [-0.1, 0.5, -0.85] }), at(0.35, { p: [0.21, -0.17, -0.45], b: [-0.7, 0.5, -0.45], f: [0.2, 0.65, -0.73], h: 'fist', e: [0.2, -0.6, 0.77], lh: 1 }), at(0.54, IDLE)];
+const STAB = [at(0, IDLE), at(0.085, { p: [0.2, -0.02, -0.39], b: [-0.6, 0.35, -0.7], f: [0.0, 0.85, -0.52], h: 'firm', e: [0.12, -0.8, 0.58], lh: 0 }), at(0.15, { p: [0.17, 0.055, -0.4], b: [-0.5, -0.5, -0.7], f: [-0.35, 0.8, -0.48], e: [0.12, -0.88, 0.46] }),
   at(0.235, { p: [0.06, -0.025, -0.62], b: [-0.45, -0.38, -0.8], f: [-0.3, 0.55, -0.78], e: [0.3, -0.62, 0.72] }), at(0.33, { p: [0.052, -0.045, -0.615], b: [-0.43, -0.42, -0.8] }), at(0.5, { p: [0.13, -0.1, -0.46], b: [-0.55, -0.05, -0.8], f: [-0.1, 0.75, -0.65], e: [0.2, -0.7, 0.68] }),
   at(0.72, { p: [0.165, -0.152, -0.46], b: [-0.9, 0.36, -0.25], f: [0.1, 0.72, -0.68], h: 'fist', e: IDLE.e, lh: 1 }), at(0.98, IDLE)];
 
@@ -158,47 +159,59 @@ function sample(T, t, out) {
   return out;
 }
 
-const _s = new Float64Array(N), _q0 = new THREE.Quaternion(), _qk = new THREE.Quaternion(), _qr = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _p = _v(), _o = _v(), _x = new THREE.Vector3(1, 0, 0), _y = new THREE.Vector3(0, 1, 0), _z = new THREE.Vector3(0, 0, 1);
+const _s0 = new Float64Array(N), _eu = new THREE.Euler(), _s = new Float64Array(N), _q0 = new THREE.Quaternion(), _qk = new THREE.Quaternion(), _qr = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _p = _v(), _o = _v(), _x = new THREE.Vector3(1, 0, 0), _y = new THREE.Vector3(0, 1, 0), _z = new THREE.Vector3(0, 0, 1);
 const BASE = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1)));   // нож в кисти: клинок к большому пальцу, лезвие к костяшкам
 const relQ = (th, ro, fi, q) => q.copy(_qr.setFromAxisAngle(_z, th)).multiply(BASE).multiply(_qr.setFromAxisAngle(_y, fi)).multiply(_qr.setFromAxisAngle(_x, ro));
 const smooth = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
-const BLEND = 0.09;
+// сглаживание дорожки: удары — чуть, доставание — средне, осмотр — мягко; механика (клинок, рукояти балисонга) щёлкает резко
+// запаздывание: ведёт предплечье и точка хвата, за ними кисть, потом пальцы по очереди от указательного к мизинцу
+const TUNE = { draw: [0.028, 1], insp: [0.045, 1], hit: [0.013, 0.4], idle: [0, 0] };
+const LAG = (i) => i < 3 ? 0 : i < 7 ? 0.012 : i < 10 ? 0 : i < 16 ? 0.012 : i < 20 ? 0.012 : i === 20 ? 0 : i < 33 ? 0.012 + 0.009 * Math.floor((i - 21) / 3) : 0.014;
+function track(rows, kind) {
+  if (rows.bk) return rows.bk;
+  const [S, L] = TUNE[kind], T = table(rows);
+  // удар: рука не срывается с места мгновенно, а разгоняется за ~2 кадра
+  const D = T[T.length - 1][0], go = kind === 'hit' ? (t) => t * t / (t + 0.022 * (1 - t / D) ** 2 + 1e-9) : (t) => t;
+  return (rows.bk = bake((t, o) => sample(T, go(t), o), D, N, (i) => i >= 16 && i <= 18 ? Math.min(S, 0.009) : i === 20 ? 0 : S, (i) => LAG(i) * L));
+}
+/** Готовит дорожки клипов заранее, по одной за раз, — чтобы первый осмотр или удар не подтормозил. */
+export function warmKnife(C) {
+  const L = [['draw', C.draw], ['hit', C.a1], ['hit', C.a2], ['hit', C.heavy], ['insp', C.insp]].filter(([, r]) => r && !r.bk);
+  const next = () => { const x = L.shift(); if (!x) return; track(x[1], x[0]); setTimeout(next, 30); };
+  if (L.length) setTimeout(next, 30);
+}
+const isAng = (i) => i === 10 || i === 11 || i === 16 || i === 17, VMAX = (i) => i < 3 ? 1.6 : i < 7 ? 9 : i === 10 || i === 11 ? 14 : i >= 13 && i < 16 ? 0.4 : i >= 16 && i < 21 ? 0 : 8;
 
 /** Шаг анимации ножа. k — состояние (km.k). Возвращает { px, py, pz, q } — сдвиг от km.hip и поворот группы; кисть — в k.hk (в системе группы). */
 export function stepKnife(km, C, dt) {
   const k = km.k, dbg = window.__knife;
-  let rows = C.idle, t = 0;
+  let rows = C.idle, t = 0, kind = 'idle';
   const end = (R) => R[R.length - 1].t;
-  if (k.draw < 1) { rows = C.draw; const T = end(rows); k.draw = Math.min(1, k.draw + dt / T); t = k.draw * T; }
+  if (k.draw < 1) { rows = C.draw; kind = 'draw'; const T = end(rows); k.draw = Math.min(1, k.draw + dt / T); t = k.draw * T; }
   if (k.attack >= 0) {
     k.attack += dt; const R = k.heavy ? C.heavy : k.alt ? C.a1 : C.a2;
-    if (k.attack < end(R)) { rows = R; t = k.attack; } else k.attack = -1;
+    if (k.attack < end(R)) { rows = R; kind = 'hit'; t = k.attack; } else k.attack = -1;
   } else if (k.inspect >= 0 && k.draw >= 1) {
     k.inspect += dt;
-    if (k.inspect < end(C.insp)) { rows = C.insp; t = k.inspect; } else k.inspect = -1;
+    if (k.inspect < end(C.insp)) { rows = C.insp; kind = 'insp'; t = k.inspect; } else k.inspect = -1;
   }
-  if (dbg) { rows = dbg.rows; t = dbg.t || 0; }
+  if (dbg) { rows = dbg.rows; kind = 'idle'; t = dbg.t || 0; }
   k.drawT = end(C.draw);
-  const s = sample(table(rows), t, _s);
-  // новый клип начинается с того места, где рука сейчас (удар из удара или из осмотра)
-  const tp = rows === k.rows ? k.tPrev : -1; k.tPrev = t;
+  const get = (x, o) => dbg || kind === 'idle' ? sample(table(rows), x, o) : read(track(rows, kind), x, o);
+  const s = get(t, _s);
+  // новый клип (или тот же удар ещё раз) начинается с того места и с той скоростью, где рука сейчас
+  const again = rows === k.rows && t < k.tPrev - 1e-4, cut = rows !== k.rows || again, tp = cut ? -1 : k.tPrev; k.tPrev = t;
   if (rows.snd && !dbg) for (const x of rows.snd) if (x > tp && x <= t) k.clicks = (k.clicks || 0) + 1;
-  if (rows !== k.rows) { k.from = k.rows && rows !== C.draw && !dbg ? Float64Array.from(k.last) : null; k.fromT = 0; k.rows = rows; }
-  if (k.from) {
-    k.fromT += dt; const w = smooth(k.fromT / BLEND), f = k.from;
-    if (w >= 1) k.from = null;
-    else {
-      const sg = f[3] * s[3] + f[4] * s[4] + f[5] * s[5] + f[6] * s[6] < 0 ? -1 : 1;
-      for (let i = 0; i < N; i++) {
-        let a = f[i]; if (i >= 3 && i < 7) a *= sg;
-        if (i === 10 || i === 11 || i === 16 || i === 17) { while (a - s[i] > PI) a -= 2 * PI; while (a - s[i] < -PI) a += 2 * PI; }   // лишние обороты не раскручиваем
-        s[i] = a + (s[i] - a) * w;
-      }
-    }
-  }
-  (k.last || (k.last = new Float64Array(N))).set(s);
+  const I = k.inert || (k.inert = new Inert(N, isAng, [3], VMAX));
+  if (!k.rows || dbg || (cut && kind === 'draw')) I.reset();
+  k.rows = rows;
+  I.step(s, dt, cut, kind === 'hit' ? 27 : kind === 'insp' ? 14 : 18, cut ? get(Math.max(0, t - dt), _s0) : s);
+  s[33] = Math.max(0, s[33]);
   // дыхание
   const br = k.t, q = _q0.set(s[3], s[4], s[5], s[6]).normalize();
+  // живая рука: едва заметно поворачивается с дыханием, пальцы чуть перехватывают рукоять
+  q.premultiply(_qr.setFromEuler(_eu.set(0.007 * Math.sin(br * 2.1 - 0.5) + 0.003 * Math.sin(br * 0.83), 0.006 * Math.sin(br * 1.05 - 0.4), 0.005 * Math.sin(br * 1.37))));
+  for (let f = 0; f < 4; f++) s[22 + f * 3] += 0.018 * Math.sin(br * 1.27 - f * 0.55) * Math.max(0, Math.sin(br * 0.41));
   _p.set(s[0] + Math.sin(br * 1.05) * 0.0012, s[1] + Math.sin(br * 2.1) * 0.002, s[2]);
   // нож в кисти: сдвиг o и поворот вокруг точки pv на рукояти (для оборотов на указательном)
   relQ(s[10], s[11], s[12], _qi);
