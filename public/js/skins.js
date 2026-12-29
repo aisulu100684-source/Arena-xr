@@ -38,6 +38,7 @@ export const SKINS = [
   { id: 'm870-raider', name: 'Рейдер', art: 'real/shotgun', bump: 1.0 },
   { id: 'knife-amber', name: 'Янтарь', only: 'knife', type: 12, c: ['#7a2a04', '#ff9a1f', '#ffe08a', '#2a0d02'], rough: 0.08, css: 'radial-gradient(circle at 35% 35%,#ffe08a,#ff9a1f 35%,#7a2a04 75%,#2a0d02)' },
   { id: 'knife-damask', name: 'Полночный дамаск', only: 'knife', type: 13, c: ['#10131f', '#6f7fd8', '#d9e2f5', '#8a3fb0'], rough: 0.25, css: 'repeating-radial-gradient(ellipse at 20% 120%,#10131f 0 4px,#6f7fd8 5px 6px,#10131f 7px 11px,#8a3fb0 12px 13px)' },
+  { id: 'knife-saga', name: 'Сага', only: 'knife', type: 14, c: ['#eab632', '#26321a', '#a0601f', '#3a1c08'], css: 'url(assets/skins/knife-saga_t.webp) center/cover' },
 ];
 for (const s of SKINS) if (s.art) { s.type = 0; s.css = `url(assets/skins/${s.id}_t.webp) center/cover`; }
 /** Скины, которые подходят оружию: общие + расписанные под его модель (model — 'real/ak' и т.п.). */
@@ -200,6 +201,88 @@ export function makeTexturedSkinMaterial(skinId, src, envMap) {
   mat.userData.skinId = skin.id;
   texCache.set(key, mat);
   return mat;
+}
+
+// ---------- «Сага» (только ножи): золотой клинок с плетёнкой вдоль лезвия, тёмно-зелёная рукоять, накладки под янтарное дерево ----------
+// Своим моделям положение на спуске (0 — кромка, 1 — линия спусков) записано в uv1; для остальных ножей карта считается здесь
+// из guide: edge — кромка, grind — верх узора, handle — контур рукояти (мм в плоскости ножа, от острия).
+const guides = new Map();
+function guideTexture(id, g) {
+  if (guides.has(id)) return guides.get(id);
+  const W = 512, H = 160, xs = [...g.edge, ...g.grind, ...g.handle].map(p => p[0]), ys = [...g.edge, ...g.grind, ...g.handle].map(p => p[1]);
+  const x0 = Math.min(...xs) - 4, x1 = Math.max(...xs) + 4, y0 = Math.min(...ys) - 4, y1 = Math.max(...ys) + 4, d = new Float32Array(W * H * 4);
+  const near = (P, x, y) => { let b = 1e9, bs = 0, s = 0; for (let i = 0; i + 1 < P.length; i++) { const [ax, ay] = P[i], ex = P[i + 1][0] - ax, ey = P[i + 1][1] - ay, l = Math.hypot(ex, ey), t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (l * l))), q = Math.hypot(x - ax - ex * t, y - ay - ey * t); if (q < b) { b = q; bs = s + l * t; } s += l; } return [b, bs]; };
+  const inside = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
+  const band = [...g.edge, ...[...g.grind].reverse()];
+  for (let j = 0, o = 0; j < H; j++) for (let i = 0; i < W; i++, o += 4) {
+    const x = x0 + (i + 0.5) / W * (x1 - x0), y = y0 + (j + 0.5) / H * (y1 - y0), [e, s] = near(g.edge, x, y), [q] = near(g.grind, x, y);
+    d[o] = inside(g.handle, x, y) ? 1 : 0; d[o + 1] = inside(band, x, y) ? e / (e + q + 1e-6) : e < 1.2 && e < q ? 0 : 1 + Math.min(q, 8) / 8; d[o + 2] = (g.arc ? s : x) / 1000; d[o + 3] = 1;
+  }
+  const half = new Uint16Array(d.length); for (let i = 0; i < d.length; i++) half[i] = THREE.DataUtils.toHalfFloat(d[i]);
+  const t = new THREE.DataTexture(half, W, H, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  const r = { t, box: new THREE.Vector4(x0 / 1000, y0 / 1000, 1000 / (x1 - x0), 1000 / (y1 - y0)) }; guides.set(id, r); return r;
+}
+let knotTex = null;
+const sagaMats = new Map();
+/** Материал «Саги» для детали ножа: knife — { id, guide, own }, m — матрица детали в плоскость ножа (для чужих моделей). */
+export function makeSagaMaterial(mesh, envMap, knife, m) {
+  const src = mesh.material, key = [knife.id, mesh.geometry.uuid, src.uuid, envMap ? 1 : 0].join('|');
+  if (sagaMats.has(key)) return sagaMats.get(key);
+  if (!knotTex) { knotTex = new THREE.TextureLoader().load('assets/skins/knot.webp' + (VER !== 'dev' ? '?v=' + VER : '')); knotTex.wrapS = THREE.RepeatWrapping; knotTex.anisotropy = 8; }
+  const own = !!knife.own, mat = own ? src.clone() : new THREE.MeshStandardMaterial({ normalMap: src.normalMap, normalScale: src.normalScale?.clone(), aoMap: src.aoMap, map: src.map, side: src.side });
+  mat.name = src.name; mat.color.set(0xffffff); mat.metalness = mat.roughness = 1; mat.envMap = envMap; mat.envMapIntensity = 0.95;
+  const c = SKIN_BY_ID['knife-saga'].c.map(h => new THREE.Color(h)), role = src.name === 'Blade' ? 0 : /^(Inlay|Cord)$/.test(src.name) ? 2 : 1;
+  const g = own ? null : guideTexture(knife.id, knife.guide);
+  const uniforms = { uKnot: { value: knotTex }, uC0: { value: c[0] }, uC1: { value: c[1] }, uC2: { value: c[2] }, uC3: { value: c[3] }, uKM: { value: m || new THREE.Matrix4() }, uGuide: { value: g?.t || null }, uGBox: { value: g?.box || new THREE.Vector4() } };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms); sh.defines = { ...(sh.defines || {}), KROLE: role, ...(own ? { KOWN: 1 } : {}) };
+    sh.vertexShader = 'uniform mat4 uKM; varying vec3 vKP; varying float vKQ;\n#ifdef KOWN\n attribute vec2 uv1;\n#endif\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  vKP = (uKM * vec4(position, 1.0)).xyz; vKQ = 0.0;
+  #ifdef KOWN
+    vKQ = uv1.x * 3.0 - 1.0;
+  #endif`);
+    sh.fragmentShader = 'uniform sampler2D uKnot, uGuide; uniform vec4 uGBox; varying vec3 vKP; varying float vKQ;\n' + NOISE.replace('varying vec3 vSkinPos;', '').replace('uniform float uSkinTime;', '').replace('uniform float uSkinScale;', '') + `
+vec3 kBump(vec3 pos, vec3 n, vec2 dH, float fd){ vec3 sx = dFdx(pos), sy = dFdy(pos), r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * fd; vec3 g = sign(det) * (dH.x * r1 + dH.y * r2); return normalize(abs(det) * n - g); }
+` + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  float kRole = float(KROLE), kQ = vKQ, kS = vKP.x; vec3 kP = vKP * 100.0;
+  #ifndef KOWN
+    { vec4 gd = texture2D(uGuide, (vKP.xy - uGBox.xy) * uGBox.zw); kRole = step(0.5, gd.r); kQ = gd.g; kS = gd.b; }
+  #endif
+  vec2 kT = vec2(kS / 0.021, clamp((kQ - 0.13) / 0.80, 0.0, 1.0)); vec4 kn = texture2D(uKnot, kT); vec2 kDH = vec2(0.0);
+  float kAA = max(fwidth(kQ), 0.004), kBand = smoothstep(0.12 - kAA, 0.12 + kAA, kQ) * (1.0 - smoothstep(0.94 - kAA, 0.94 + kAA, kQ));
+  float kLine = smoothstep(0.022 + kAA, 0.022, abs(kQ - 0.10)) + smoothstep(0.022 + kAA, 0.022, abs(kQ - 0.965));   // канавки по краям полосы
+  float kN = sk_fbm(kP * vec3(0.5, 1.2, 1.0)), kF = sk_noise(kP * vec3(40.0, 3.0, 3.0));
+  vec3 kC; float kR, kM;
+  float kSrc = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  if (kRole < 0.5) {
+    vec3 gold = uC0 * (0.86 + 0.30 * kN) * (0.95 + 0.10 * kF);
+    vec3 strand = mix(gold, vec3(1.0, 0.76, 0.30), 0.40 * kn.r), deep = mix(uC3, uC0, 0.22);
+    kC = mix(gold, mix(deep, strand, kn.g), kBand); kC = mix(kC, uC3, clamp(kLine, 0.0, 1.0) * 0.75);
+    kC = mix(kC, vec3(0.98, 0.86, 0.58), 1.0 - smoothstep(0.03, 0.08, max(kQ, 0.0)));                       // подвод кромки светлее
+    kR = mix(0.24 + 0.12 * kN, mix(0.62, 0.27, kn.g), kBand); kM = mix(1.0, mix(0.75, 1.0, kn.g), kBand); kDH = (vec2(texture2D(uKnot, kT + dFdx(kT)).r, texture2D(uKnot, kT + dFdy(kT)).r) - kn.r) * kBand * 0.00032;
+  } else if (kRole < 1.5) {
+    float sp = sk_fbm(kP * 3.0 + 9.0); kC = uC1 * (0.72 + 0.62 * kN); kC = mix(kC, uC0 * 0.45, smoothstep(0.62, 0.76, sp) * 0.25);
+    kR = 0.50 + 0.18 * (sp - 0.5); kM = 0.35;
+    #ifdef KOWN
+      float wr = texture2D(metalnessMap, vMetalnessMapUv).b; wr = smoothstep(0.80, 0.98, wr); kC = mix(kC, uC0 * 0.85, wr); kR = mix(kR, 0.3, wr); kM = mix(kM, 1.0, wr);   // стёртые рёбра и больстеры — латунь
+    #else
+      kC *= clamp(0.55 + kSrc * 4.0, 0.6, 1.25);
+    #endif
+  } else {
+    float w1 = sk_fbm(kP * vec3(0.55, 1.6, 0.8) + 3.0), w2 = sin((kP.y * 2.6 + w1 * 13.0 + kP.x * 0.35) * 2.4) * 0.5 + 0.5, vn = smoothstep(0.05, 0.0, abs(sk_fbm(kP * vec3(0.9, 2.2, 1.0)) - 0.47));
+    kC = mix(uC2 * 0.55, uC2 * 1.25, 0.25 + 0.55 * w2 * kN * 1.6); kC = mix(kC, uC3, vn * 0.4); kR = 0.42 + 0.2 * w1; kM = 0.0;
+    #ifdef KOWN
+      kC *= clamp(0.45 + kSrc * 4.5, 0.45, 1.15);
+    #endif
+  }
+  diffuseColor.rgb = kC;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = kR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = kM;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = kBump(-vViewPosition, normal, kDH, faceDirection);')
+      .replace('#include <opaque_fragment>', SOFT_LIGHT + '#include <opaque_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'saga' + role + (own ? 'o' : 'g');
+  mat.userData.skinId = 'knife-saga'; sagaMats.set(key, mat); return mat;
 }
 
 // ---------- авторские скины: рисунок проецируется на модель сбоку ----------

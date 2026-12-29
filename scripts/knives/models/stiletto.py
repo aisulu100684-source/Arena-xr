@@ -35,7 +35,7 @@ IN = lambda x, y, d: np.full_like(x, 1.95)
 def pair(node, mat, sh, f, pt, **k):
     n = len(P); P.append(Part(node, mat, sh, f, pt, back=IN, **k)); P.append(Part(node, mat, sh, lambda x, y, d: -IN(x, y, d), pt, back=lambda x, y, d: -f(x, y, d), share=n, **k))
 pair('body', 'Metal', bolA, lambda x, y, d: prof(x, y, d) + .5, bA, rings=(.4, 1.1, 2.2), res=3.5, step=1, inset=.6, smooth=60)
-pair('body', 'Handle', wood, prof, wd, rings=(.5, 1.6, 3.2), res=5, step=1.6, inset=.8, smooth=60)
+pair('body', 'Inlay', wood, prof, wd, rings=(.5, 1.6, 3.2), res=5, step=1.6, inset=.8, smooth=60)
 pair('body', 'Metal', bolB, lambda x, y, d: prof(x, y, d) + .5, bB, rings=(.4, 1.1, 2.2), res=3.5, step=1, inset=.6, smooth=60)
 # проставка по спинке, усики, кнопка, ползунок
 P.append(Part('body', 'Metal', poly(topL(-10, -146) + [(x, y - 3) for x, y in topL(-10, -146)][::-1]), lambda x, y, d: np.full_like(x, 2.0), nickel(65), res=8, step=4, inset=1))

@@ -27,7 +27,7 @@ def mic(c):   # микарта: слои ткани
     o = dict(c=lerp(col(s, '#40443f'), col(s, '#61665f'), np.clip(l * .45 + f * .6 - .05, 0, 1)[..., None]) * (1 + (g - .5) * .2 + w * .04)[..., None], r=.66 + (g - .5) * .14, m=0.0, h=w * .02 + (g - .5) * .03 + l * .03, ao=1.0); o = shade(o, np.exp(-c.d / .7), .5)
     for q in ((70.2, 7.0), (85.6, 6.6)): (x, y), = px(q); d = np.hypot(c.x - x, c.y - y); o = shade(o, np.exp(-np.maximum(d - 3.0, 0) / .6), .6); o = over(o, *screw(c, x, y, 3.0, 'slot', '#6d7276'))
     return o
-P.append(Part('body', 'Handle', hs, HH, mic, rings=(.8, 2.4, 5, 8), res=5, step=1.6, inset=1.2, smooth=60))
+P.append(Part('body', 'Inlay', hs, HH, mic, rings=(.8, 2.4, 5, 8), res=5, step=1.6, inset=1.2, smooth=60))
 # затыльник
 pm = poly(np.vstack([spl(px((92.4, 3.8, 1), (95, 3.5), (97.2, 3.6), (98.2, 5.4), (98.4, 6.6, 1), (99.8, 7.0), (99.8, 9.0), (98.6, 9.4, 1), (98.9, 12), (98.6, 13.8), (97, 14.2), (95.4, 13.4), (94.8, 11.8), (93.6, 10.8), (92.4, 10.6, 1), (92.4, 3.8)))])).buffer(-.4).buffer(.4)
 P.append(Part('body', 'Metal', pm, lambda x, y, d: 8.6 * np.sqrt(np.clip(1 - (1 - np.clip(d / 6, 0, 1)) ** 2.4, .12, 1)), lambda c: coated(c, '#2b2d30', .4, .8, 141, 1.1, 60), rings=(.6, 2, 4), res=4, step=1.2, inset=.8))

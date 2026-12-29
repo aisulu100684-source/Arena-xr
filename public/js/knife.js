@@ -2,9 +2,9 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612291542';
-import { KNIFE_CLIPS, stepKnife } from './knifeanim.js?v=202612291542';
-import { makeSkinMaterial, makeTexturedSkinMaterial, SKIN_BY_ID } from './skins.js?v=202612291542';
+import { assets } from './assets.js?v=202612291546';
+import { KNIFE_CLIPS, stepKnife } from './knifeanim.js?v=202612291546';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeSagaMaterial, SKIN_BY_ID } from './skins.js?v=202612291546';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.006;      // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -34,7 +34,9 @@ function handleMaterial(skin, env) {
 const pinMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 1, roughness: 0.3 });
 
 /** Материал детали нашей модели ножа (Blade, Handle, Inlay, Pin…) — заводской или со скином. */
-function knifeMaterial(src, skin, env) {
+function knifeMaterial(mesh, skin, env) {
+  const src = mesh.material;
+  if (skin === 'knife-saga' && src.name !== 'Pin') return makeSagaMaterial(mesh, env, { id: 'own', own: true });
   if (skin && src.name !== 'Pin') return makeTexturedSkinMaterial(skin, src, env);
   const m = src.clone(); m.envMap = env; m.envMapIntensity = 0.72; return m;
 }
@@ -139,6 +141,19 @@ export const KNIVES = {
 export const KNIFE_IDS = Object.keys(KNIVES);
 export const knifeName = (cfg) => (KNIVES[cfg?.model] || KNIVES.butterfly).name;
 
+// где у готовых моделей лезвие и рукоять, мм в плоскости ножа: кромка и верх спусков — от острия (для скина «Сага»)
+const GUIDES = {
+  karambit: { arc: true, edge: [[-94.5, -43], [-90, -32], [-83, -22], [-70, -9.5], [-60, -4], [-48, 1], [-35, 3.5], [-24, 4]], grind: [[-94, -40], [-90, -20], [-80, -1.5], [-66, 9], [-52, 14.5], [-40, 16.5], [-31, 13], [-26, 6]], handle: [[-37, 40], [-37, 30], [-43, 25], [-42, 20], [-35, 18.5], [-28, 14.5], [-23.5, 8], [-21.5, 0], [-14, -8], [100, -8], [100, 48], [0, 48]] },
+  extrema: { edge: [[185, 4], [170.5, -10], [143, -12.4], [80, -13.4], [24, -13.4]], grind: [[183, 4], [170, 1.8], [143, 4], [60, 4.4], [30, 4.4], [24, -4]], handle: [[5, 45], [5, -35], [-160, -35], [-160, 45]] },
+  m9bayonet: { edge: [[173, -19], [160, -26], [145, -29.6], [127, -30.6], [100, -27.4], [70, -22.6], [40, -18], [10, -13.2], [2, -12]], grind: [[170, -19], [140, -18], [112, -16], [84, -12], [45, -6], [8, 0], [2, -6]], handle: [[-11.5, 70], [-16.5, 20], [-19.5, -8], [-22, -40], [-170, -40], [-170, 70]] },
+  huntsman: { edge: [[159, 17], [143, -7], [122, -14.5], [98, -20], [70, -23], [62, -16.5], [50, -15.2], [6, -15.8]], grind: [[155, 16], [140, 8], [120, 5], [60, 4.6], [10, 4.4], [6, -4]], handle: [[-3, 24], [-1.5, 0], [-3, -18], [-20, -45], [-160, -50], [-160, 40], [-20, 26]] },
+  machete: { edge: [[338, -20], [300, -19], [270, -18], [100, -16], [-8, -14]], grind: [[334, -8], [318, 2], [280, 6], [150, 5], [0, 3], [-8, -6]], handle: [[-11.7, 40], [-11.7, -30], [-140, -30], [-140, 40]] },
+};
+function guideMatrix(kd, q, ks, g, gripLocal, model, mesh) {   // деталь -> плоскость ножа (у керамбита — плоскость самой модели)
+  const m = new THREE.Matrix4(); for (let o = mesh; o && o !== model; o = o.parent) { o.updateMatrix(); m.premultiply(o.matrix); }
+  if (!kd.raw) m.premultiply(new THREE.Matrix4().compose(gripLocal.clone().sub(g), q, new THREE.Vector3(ks, ks, ks)));
+  return m;
+}
 function buildModelKnife(kd, cfg, opts, stats, src) {
   const env = opts.envMap || null;
   const group = new THREE.Group(); group.name = 'weapon-knife';
@@ -157,7 +172,7 @@ function buildModelKnife(kd, cfg, opts, stats, src) {
     if (!o.isMesh) return;
     o.castShadow = true;
     let m = o.material;
-    if (kd.own) { o.material = knifeMaterial(m, skin, env); return; }
+    if (kd.own) { o.material = knifeMaterial(o, skin, env); return; }
     const mo = kd.mats?.[m.name];
     if (kd.dark) m = new THREE.MeshStandardMaterial({ color: 0x34383e, metalness: 0.85, roughness: 0.32, roughnessMap: brushedTexture() });
     else if (mo) m = new THREE.MeshStandardMaterial({ color: mo[0], metalness: mo[1], roughness: mo[2], roughnessMap: mo[1] > 0.5 ? brushedTexture() : null });
@@ -165,7 +180,7 @@ function buildModelKnife(kd, cfg, opts, stats, src) {
     else if (kd.mr) { m = m.clone(); m.metalness = kd.mr[0]; m.roughness = kd.mr[1]; }
     else { m = m.clone(); m.metalness = Math.max(m.metalness, 0.55); m.roughness = Math.min(m.roughness, 0.45); }
     m.envMap = env; m.envMapIntensity = 1.1;
-    o.material = skin ? makeTexturedSkinMaterial(skin, m, env) : m;
+    o.material = skin === 'knife-saga' ? makeSagaMaterial(Object.assign(o, { material: m }), env, { id: kd.file, guide: GUIDES[kd.file] }, guideMatrix(kd, q, ks, g, gripLocal, model, o)) : skin ? makeTexturedSkinMaterial(skin, m, env) : m;
   });
   const fb = kd.draw === 'flip' && model.getObjectByName('blade'), fold = fb ? (u) => { fb.rotation.z = -Math.PI * u; } : null;   // стилет: клинок складывается в рукоять, 0 — раскрыт
   // вращение при доставании: вокруг кольца (керамбит) или вокруг точки хвата
@@ -211,7 +226,7 @@ export function buildKnife(id, cfg, opts, stats) {
   const hold = new THREE.Group(); inner.add(hold);              // система ладони: держим безопасную рукоять
   const part = (name, parent) => {
     const o = lib?.getObjectByName(name)?.clone(true); if (!o) return;
-    o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.material = knifeMaterial(m.material, skin, env); } }); parent.add(o); return o;
+    o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.material = knifeMaterial(m, skin, env); } }); parent.add(o); return o;
   };
   const safe = new THREE.Group(); safe.position.set(0, PIV, 0); hold.add(safe); part('safe', safe);
   const bladePivot = new THREE.Group(); bladePivot.position.set(0, PIV, 0); hold.add(bladePivot);
