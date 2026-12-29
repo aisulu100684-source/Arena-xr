@@ -5,10 +5,10 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612281408';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612281408';
-import { solveArm } from './avatar.js?v=202612281408';
-import { uspsMech } from './weapons.js?v=202612281408';
+import { assets, loadGLTF } from './assets.js?v=202612290450';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612290450';
+import { solveArm } from './avatar.js?v=202612290450';
+import { uspsMech } from './weapons.js?v=202612290450';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -463,7 +463,7 @@ function uspsDraw(empty) {
       [0.9574, 0.0008, -0.0044, 0.0565, -0.0008, -0.0029, -0.0223],
       [0.9787, -0, -0.0014, 0.0288, -0.0003, -0.0009, -0.0147],
       [1, 0, 0, 0, 0, 0, 0]],
-    lh: [[0, 'rackFist'], [k(2.14), 'rackFist'], [k(2.23), 'pocket'], [k(2.27), 'pocket'], [k(2.43), 'grip'], [1, 'grip']],
+    lh: [[0, 'rackFist'], [k(2.14), 'rackFist'], [k(2.23), 'uspsLet'], [k(2.32), 'uspsOffD'], [k(2.36), 'uspsOffD'], [k(2.43), 'uspsUpD'], [k(2.53), 'grip'], [1, 'grip']],
     rh: [[0, 'grip'], [1, 'grip']],
     slide: [[0, 0], [k(1.97), 0], [k(2.05), 1], [k(2.09), 1], [k(2.115), 0], [1, 0]],
     ev: [[k(1.99), 'rack'], [k(2.115), 'forward'], [k(2.4), 'cloth']],
@@ -494,7 +494,7 @@ function uspsReload(empty) {
   const T0 = 25.5, D = 2.18, k = (t) => +((t - T0) / D).toFixed(4);
   return {
     real: true, spline: true, dur: D, ...USPS_RELOAD_N,
-    lh: [[0, 'grip'], [k(25.56), 'grip'], [k(25.74), 'pocket'], [k(26.12), 'pocket'], [k(26.27), 'uspsMag'], [k(26.44), 'uspsMag'], [k(26.52), 'uspsLow'], [k(26.61), 'uspsUp'], [k(26.71), 'uspsRack'], [k(26.82), 'uspsRack'], [k(26.92), 'uspsRackT'], [k(27.12), 'uspsRackT'],
+    lh: [[0, 'grip'], [k(25.635), 'grip'], [k(25.78), 'pocket'], [k(26.12), 'pocket'], [k(26.27), 'uspsMag'], [k(26.44), 'uspsMag'], [k(26.52), 'uspsLow'], [k(26.61), 'uspsUp'], [k(26.71), 'uspsRack'], [k(26.82), 'uspsRack'], [k(26.92), 'uspsRackT'], [k(27.12), 'uspsRackT'],
       [k(27.2), 'uspsOff'], [k(27.225), 'uspsOff'], [k(27.29), 'uspsUp'], [k(27.4), 'grip'], [1, 'grip']],
     rh: [[0, 'grip'], [k(25.58), 'grip'], [k(25.78), 'gripS'], [k(27.15), 'gripS'], [k(27.42), 'grip'], [1, 'grip']],
     mag: [[0, 0, 0, 0, 0, 1], [k(25.81), 0, 0, 0, 0, 1], [k(25.852), ...uspsMagOut(0.02), 0, 1], [k(25.885), ...uspsMagOut(0.055), 0, 1], [k(25.919), ...uspsMagOut(0.115), 0, 1], [k(25.953), ...uspsMagOut(0.165), 0, 1], [k(25.958), ...uspsMagOut(0.3), 0, 0],
@@ -1062,7 +1062,7 @@ export const PT = [0, 0];   // сгиб больших пальцев на пи�
 // USP-S (как в CounterFlame): пистолет лежит на двух кистях, обе ниже затвора — сзади видны курок и вся задняя часть рамки.
 // p — сдвиг ладонной точки от метки (GripRight / GripLeft), f — к пальцам, n — нормаль ладони, td — большой палец (система оружия);
 // arm — плечо и локоть (система камеры). Отладка — window.__ur / window.__ul / window.__garm
-export const USPS_R = { p: [0, -0.045, 0], f: [0, 0.55, -0.83], n: [-1, 0, 0], curl: 0.9, idx: 1.1, inset: [0.07, 0.03], thumb: 0, td: [-0.3, 0.1, -1] };
+export const USPS_R = { p: [0.0055, -0.0195, 0.028], f: [0.5, 0.15, -0.84], n: [-0.85, -0.05, -0.52], curl: 0.95, idx: 1.0, inset: [0.064, 0.03], thumb: 0.12, td: [-0.115, 0.08, -1], fc: [[0.9, 1.3, 1.1], 0.95, 0.95, 0.95], spread: [0, 0, 0.08, 0.13] };
 // осмотр и перезарядка, вид сбоку: gripS — плотный хват (кисть высоко под затвором, большой палец вперёд вдоль рамки, указательный в скобе,
 // три пальца огибают рукоять спереди); gripO — хват ослаблен: большой палец вверх вдоль задника, три пальца выпрямлены вперёд
 export const USPS_RS = { p: [0.008, -0.015, 0.012], f: [0.35, 0.3, -0.85], n: [-0.88, 0, -0.48], curl: 0.95, idx: 0.85, inset: [0.07, 0.03], thumb: 0.1, td: [-0.3, 0.22, -1], fc: [[1.0, 0.9, 0.5], 0.95, 0.95, 0.95], spread: [0.08, 0, 0.08, 0.13] };
@@ -1079,8 +1079,12 @@ export const USPS_HAND = {
   uspsRack: { dz: -0.01, off: [-0.054, -0.02, 0.038], f: [-0.06, 0.88, -0.5], n: [0.18, -0.4, -0.9], curl: 1.15, idx: 0.95, inset: [0.07, 0.03], thumb: 0.35, td: [0.8, 0.4, -0.6] },
   uspsRackT: { dz: -0.01, off: [-0.054, -0.02, 0.038], f: [-0.06, 0.88, -0.5], n: [0.18, -0.4, -0.9], curl: 1.15, idx: 0.95, inset: [0.07, 0.03], thumb: 1, td: [0.2, 0.75, -0.8] },   // большой палец прижат к затвору
   uspsOff: { p: [0.098, -0.115, -0.44], f: [-0.05, 0.95, -0.3], n: [0.15, -0.1, -1], curl: 1.05, idx: 0.12, inset: [0.07, 0.03], thumb: 0.5, td: [0.35, 0.25, -1] },
+  // доставание: кулак отпустил затвор и ушёл вниз, раскрылся слева от пистолета, ладонь подходит к рукояти
+  uspsLet: { p: [0.155, -0.178, -0.44], f: [-0.05, 0.95, -0.3], n: [0.15, -0.1, -1], curl: 1.1, idx: 0.8, inset: [0.07, 0.03], thumb: 0.5, td: [0.35, 0.25, -1] },
+  uspsOffD: { p: [0.068, -0.158, -0.48], f: [-0.02, 0.95, -0.3], n: [0.35, -0.1, -0.95], curl: 0.8, idx: 0.1, inset: [0.07, 0.03], thumb: 0.9, td: [0.2, 0.75, -0.8] },
+  uspsUpD: { p: [0.07, -0.16, -0.5], f: [0.15, 0.75, -0.65], n: [0.97, -0.1, -0.2], curl: 0.3, idx: 0.25, inset: [0.06, 0.03], thumb: 0, td: [0.1, 1, 0] },
 };
-export const USPS_L = { p: [-0.012, -0.045, 0.005], f: [0.5, 0.55, -0.68], n: [1, 0.05, 0], curl: 0.88, idx: 0.85, inset: [0.07, 0.032], thumb: 0, td: [-0.1, 0, -1] };
+export const USPS_L = { p: [-0.0225, -0.036, 0.036], f: [0.45, 0.45, -0.78], n: [1, 0.05, 0], curl: 0.9, idx: 0.88, inset: [0.07, 0.032], thumb: 0.2, td: [0.35, 0, -1] };
 export class ViewAnim {
   static PT = PT; static PL = PL; static PR = PR;
   constructor(scene, camera, audio) {
@@ -1457,7 +1461,7 @@ export class ViewAnim {
         const d = I.P.ChargingHandle ? I.P.ChargingHandle.o.position.z - I.P.ChargingHandle.p.z : 0;
         return this.gunTarget([p[0] - 0.012, p[1] + 0.005, p[2] + d], [0.35, 0.35, -0.85], [1, 0.1, 0], 0.6, 0.55, [0.07, 0.025]);
       }
-      case 'uspsLow': case 'uspsUp': case 'uspsOff': {
+      case 'uspsLow': case 'uspsUp': case 'uspsOff': case 'uspsLet': case 'uspsOffD': case 'uspsUpD': {
         // USP-S, перезарядка: свободная левая кисть у камеры (ладонь ушла из-под магазина; раскрытая ладонь слева; соскользнула с затвора)
         const c = (window.__ulh || USPS_HAND)[name], T = this.camTarget(c.p, c.f, c.n, c.curl);
         const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
