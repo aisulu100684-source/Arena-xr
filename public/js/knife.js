@@ -2,9 +2,9 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612291604';
-import { KNIFE_CLIPS, stepKnife } from './knifeanim.js?v=202612291604';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeSagaMaterial, SKIN_BY_ID } from './skins.js?v=202612291604';
+import { assets } from './assets.js?v=202612291620';
+import { KNIFE_CLIPS, stepKnife } from './knifeanim.js?v=202612291620';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeSagaMaterial, SKIN_BY_ID } from './skins.js?v=202612291620';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.006;      // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -357,11 +357,14 @@ export function animateKnife(km, dt, screen = false) {
   if (C) {
     const o = stepKnife(km, C, dt);
     h.rotation.set(0, 0, 0);
+    // размер ножа в руке и место хвата — как в CS2 (vs, go в knifeanim.js): масштаб вокруг ладони, go > 0 — ладонь ближе к торцу рукояти
+    const vs = C.vs || 1; h.scale.setScalar(vs); h.position.set(-0.065 * (1 - vs) + (C.go || 0), C.gy || 0, 0);
     if (k.spin) k.spin.rotation.set(0, 0, 0);
     if (k.fold) k.fold(k.bl); apply(km);
     return o;
   }
   if (k.fold) k.fold(0);
+  h.scale.setScalar(1); h.position.set(0, 0, 0);
   // ножи с ключевыми кадрами (керамбит): доставание и осмотр как в CS2, покой — своя поза
   k.curl = k.curl0;   // сжатие кулака в покое (null — обычное)
   k.handW = 1; k.lastOk = false; k.handQ = null; k.thumbK = null; k.handOff = 0; k.fSpread = 0; k.fIdx = null; k.fCurls = null; k.ringW = 0; k.ringAt = null; k.thumbH = null; k.thumbHW = 0; k.fRoll = null; k.armBend = 0; k.ringOfs = null;

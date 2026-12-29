@@ -5,10 +5,10 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612291604';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612291604';
-import { solveArm } from './avatar.js?v=202612291604';
-import { uspsMech } from './weapons.js?v=202612291604';
+import { assets, loadGLTF } from './assets.js?v=202612291620';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612291620';
+import { solveArm } from './avatar.js?v=202612291620';
+import { uspsMech } from './weapons.js?v=202612291620';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -1544,7 +1544,7 @@ export class ViewAnim {
       // левая рука для вида, как в CS2: лежит внизу слева тыльной стороной вверх, пальцы вместе вперёд-вправо, чуть покачивается
       // при ударе и осмотре (и в начале доставания) она быстро уходит вниз за экран, потом плавно возвращается снизу
       const kk = wm.k, hide = kk && (hk ? kk.lhShow < 0.5 : kk.attack >= 0 || kk.inspect >= 0 || kk.draw < 0.72);
-      const LD = this.lhDrop = Math.min(1, Math.max(0, (this.lhDrop ?? 1) + (hide ? dt / 0.09 : -dt / 0.2)));
+      const LD = this.lhDrop = Math.min(1, Math.max(0, (this.lhDrop ?? 1) + (hide ? dt / (hk && kk.inspect >= 0 && kk.attack < 0 ? 0.24 : 0.09) : -dt / 0.2)));
       const e = LD * LD * (3 - 2 * LD);
       const lh = window.__lh || (hk ? LEFT_KNIFE : LEFT_GUARD), bob = Math.sin(performance.now() / 1000 * 1.6) * 0.003;
       const bx = wm.bobX || 0, by = wm.bobY || 0;
