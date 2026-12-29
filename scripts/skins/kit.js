@@ -12,9 +12,9 @@ const vnoise = (x, y, s = 0) => { const i = Math.floor(x), j = Math.floor(y); le
 const fbm = (x, y, o = 4, s = 0) => { let a = 0.5, r = 0, n = 0; for (let i = 0; i < o; i++) { r += a * vnoise(x, y, s + i * 17); n += a; x = x * 2.03 + 11.3; y = y * 2.03 + 5.7; a *= 0.5; } return r / n; };
 
 class Kit {
-  constructor(h, seed = 1) {
-    this.w = W; this.h = h; this.rnd = rng(seed);
-    for (const k of ['C', 'R', 'M', 'H', 'A']) { const c = document.createElement('canvas'); c.width = W; c.height = h; this[k] = c.getContext('2d', { willReadFrequently: true }); this[k].lineCap = this[k].lineJoin = 'round'; }
+  constructor(h, seed = 1, w = W) {
+    this.w = w; this.h = h; this.rnd = rng(seed);
+    for (const k of ['C', 'R', 'M', 'H', 'A']) { const c = document.createElement('canvas'); c.width = w; c.height = h; this[k] = c.getContext('2d', { willReadFrequently: true }); this[k].lineCap = this[k].lineJoin = 'round'; }
   }
   r(a = 0, b = 1) { return a + (b - a) * this.rnd(); }
   // нарисовать контур сразу во все слои: c — цвет/градиент, r/m/z — шероховатость, металл, высота (0..1), w — толщина линии (без неё — заливка)
@@ -28,10 +28,10 @@ class Kit {
     };
     go(this.C, o.c); go(this.R, o.r); go(this.M, o.m); go(this.H, o.z);
   }
-  base(c, r = 0.5, m = 0, z = 0.5) { const q = new Path2D(); q.rect(0, 0, W, this.h); this.p(q, { c, r, m, z }); }
+  base(c, r = 0.5, m = 0, z = 0.5) { const q = new Path2D(); q.rect(0, 0, this.w, this.h); this.p(q, { c, r, m, z }); }
   // попиксельно: f(x, y, [r,g,b], u) -> { c, r, m, z } (что не вернули — не меняется); step — шаг для быстрых черновиков
   px(f, box) {
-    const [x0, y0, x1, y1] = box || [0, 0, W, this.h], w = x1 - x0, h = y1 - y0, L = ['C', 'R', 'M', 'H'].map(k => this[k].getImageData(x0, y0, w, h));
+    const [x0, y0, x1, y1] = box || [0, 0, this.w, this.h], w = x1 - x0, h = y1 - y0, L = ['C', 'R', 'M', 'H'].map(k => this[k].getImageData(x0, y0, w, h));
     const cur = [0, 0, 0];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4; cur[0] = L[0].data[i]; cur[1] = L[0].data[i + 1]; cur[2] = L[0].data[i + 2];
@@ -47,11 +47,11 @@ class Kit {
   age({ grain = 0.05, blot = 0.08, rough = 0.1, scratches = 60, col = '#d8d4cc' } = {}) {
     const s = this.rnd() * 999 | 0;
     this.px((x, y, c, i, L) => { const n = 1 + (fbm(x / 90, y / 90, 4, s) - 0.5) * 2 * blot + (h2(x, y, s) - 0.5) * grain; const q = L[1].data[i] / 255; return { c: [Math.min(255, c[0] * n), Math.min(255, c[1] * n), Math.min(255, c[2] * n)], r: q < 0.06 ? q : clamp(q + (fbm(x / 40, y / 40, 4, s + 5) - 0.5) * 2 * rough, 0.07, 1) }; });
-    for (let k = 0; k < scratches; k++) { const x = this.r(0, W), y = this.r(0, this.h), a = this.r(-0.5, 0.5) + (this.rnd() < 0.2 ? 1.3 : 0), l = this.r(8, 60); const q = new Path2D(); q.moveTo(x, y); q.quadraticCurveTo(x + Math.cos(a) * l / 2 + this.r(-3, 3), y + Math.sin(a) * l / 2 + this.r(-3, 3), x + Math.cos(a) * l, y + Math.sin(a) * l); this.p(q, { c: hex(col), r: 0.4, z: 0.42, w: this.r(0.5, 1.2), a: this.r(0.08, 0.35) }); }
+    for (let k = 0; k < scratches; k++) { const x = this.r(0, this.w), y = this.r(0, this.h), a = this.r(-0.5, 0.5) + (this.rnd() < 0.2 ? 1.3 : 0), l = this.r(8, 60); const q = new Path2D(); q.moveTo(x, y); q.quadraticCurveTo(x + Math.cos(a) * l / 2 + this.r(-3, 3), y + Math.sin(a) * l / 2 + this.r(-3, 3), x + Math.cos(a) * l, y + Math.sin(a) * l); this.p(q, { c: hex(col), r: 0.4, z: 0.42, w: this.r(0.5, 1.2), a: this.r(0.08, 0.35) }); }
   }
   out() {
     const g = this.C; g.globalCompositeOperation = 'destination-in'; g.drawImage(this.A.canvas, 0, 0); g.globalCompositeOperation = 'source-over';
-    const c = document.createElement('canvas'); c.width = W; c.height = this.h; const q = c.getContext('2d'), D = q.createImageData(W, this.h), [R, M, H] = ['R', 'M', 'H'].map(k => this[k].getImageData(0, 0, W, this.h).data);
+    const c = document.createElement('canvas'); c.width = this.w; c.height = this.h; const q = c.getContext('2d'), D = q.createImageData(this.w, this.h), [R, M, H] = ['R', 'M', 'H'].map(k => this[k].getImageData(0, 0, this.w, this.h).data);
     for (let i = 0; i < D.data.length; i += 4) { D.data[i] = R[i]; D.data[i + 1] = M[i]; D.data[i + 2] = H[i]; D.data[i + 3] = 255; }
     q.putImageData(D, 0, 0); return { art: g.canvas, mask: c };
   }

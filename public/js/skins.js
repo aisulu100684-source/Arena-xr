@@ -26,6 +26,7 @@ export const SKINS = [
   { id: 'm4-circuit', name: 'Микросхема', art: 'real/m4', bump: 1.0, glow: 1.6 },
   { id: 'awp-aurora', name: 'Северное сияние', art: 'real/awp', bump: 0.6, glow: 0.35 },
   { id: 'awp-koi', name: 'Карпы кои', art: 'real/awp', bump: 0.8 },
+  { id: 'awp-fjord', name: 'Фьорд', art: 'real/awp', bump: 1.3, full: true },
   { id: 'deagle-scroll', name: 'Золотая вязь', art: 'real/deagle', bump: 1.4 },
   { id: 'deagle-canyon', name: 'Каньон', art: 'real/deagle', bump: 1.2 },
   { id: 'usp-city', name: 'Ночной город', art: 'real/usps', bump: 0.5, glow: 1.5 },
@@ -322,6 +323,11 @@ export const ART_BOX = {
   'real/deagle': [-0.0521, -0.1514, 0.2179, 0.0023], 'real/usps': [-0.026, -0.145, 0.3278, 0.0022], 'real/pistol': [-0.0392, -0.1486, 0.1784, 0],
   'real/smg': [-0.4106, -0.2851, 0.235, -0.011], 'real/shotgun': [-0.3852, -0.2038, 0.42, 0],
 };
+// скины с full: true красят оружие целиком (ствол, прицел, магазин…), рисунок занимает больший прямоугольник.
+// Детали, которые сбоку закрывают друг друга, берут рисунок из свободного места: off — сдвиг в долях картинки;
+// cyl — круглая деталь: рисунок наматывается вокруг оси [высота оси, где в картинке середина (доля), половина высоты полосы (доля), предельный радиус].
+const FULL = { 'real/awp': { box: [-0.2583, -0.1885, 0.9225, 0.0345], skip: /^(Lens|Weapon\.002)$/, parts: {
+  Scope: { cyl: [0, 1 - 120 / 774, 97 / 774, 0.0285] }, Weapon: { cyl: [-0.0535, 1 - 680 / 774, 60 / 774, 1], off: [2425 / 4096, 0] }, 'Weapon.001': { off: [0, 400 / 774] }, 'Weapon.008': { off: [700 / 4096, 470 / 774] }, 'Weapon.006': { off: [-2400 / 4096, 225 / 774], wrap: 0.25 }, 'Weapon.007': { off: [-2100 / 4096, 200 / 774] } } } };
 // Светлая краска под ярким солнцем не должна «гореть» и давать ореол: яркость выше 0.4 плавно сжимается к 0.8 (свечение неона не трогаем).
 const SOFT_LIGHT = `{ vec3 lc = outgoingLight - totalEmissiveRadiance; float lm = max(lc.r, max(lc.g, lc.b)), ov = max(lm - 0.4, 0.0);
     outgoingLight = totalEmissiveRadiance + lc * ((lm - ov + ov / (1.0 + ov / 0.4)) / max(lm, 1e-4)); }\n`;
@@ -329,29 +335,34 @@ const artMats = new Map();
 /** Материал росписи для детали mesh модели name или null, если деталь не красится. */
 export function makeArtMaterial(skinId, name, mesh, envMap, half) {
   const skin = SKIN_BY_ID[skinId], src = mesh.material;
-  if (NO_ART.test(mesh.name) || !(ART_MATS[name] || /^(Weapon|Cover)(\.\d+)?$/).test(src.name)) return null;
+  const full = skin.full && FULL[name], part = full?.parts[src.name] || {};
+  if (full ? full.skip.test(src.name) : NO_ART.test(mesh.name) || !(ART_MATS[name] || /^(Weapon|Cover)(\.\d+)?$/).test(src.name)) return null;
   const key = [skinId, mesh.uuid, envMap ? 1 : 0, half ? 1 : 0].join('|');
   if (artMats.has(key)) return artMats.get(key);
-  const [x0, y0, x1, y1] = ART_BOX[name], L = x1 - x0, H = y1 - y0, tx = artTextures(skinId, half);
+  const [x0, y0, x1, y1] = full ? full.box : ART_BOX[name], L = x1 - x0, H = y1 - y0, tx = artTextures(skinId, half);
   // положение вершины в модели -> координаты рисунка: дуло слева, приклад справа
   const m = new THREE.Matrix4().set(-1 / L, 0, 0, x1 / L, 0, 1 / H, 0, -y0 / H, 0, 0, 1, 0, 0, 0, 0, 1).multiply(mesh.matrixWorld);
   // поперёк модели: середина и половина толщины детали — чтобы завернуть рисунок с бока на верх, низ и торцы
   const bb = (mesh.geometry.boundingBox || (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox)).clone().applyMatrix4(mesh.matrixWorld);
-  const wrap = new THREE.Vector4((bb.min.z + bb.max.z) / 2, (bb.max.z - bb.min.z) / 2, 1 / L, 1 / H);
+  const wrap = new THREE.Vector4((bb.min.z + bb.max.z) / 2, (bb.max.z - bb.min.z) / 2, (part.wrap ?? 1) / L, (part.wrap ?? 1) / H);
   const mat = src.clone(); mat.envMap = envMap; mat.envMapIntensity = 0.9;
-  const uniforms = { uArt: { value: tx.art }, uArtM: { value: tx.mask }, uArtMat: { value: m }, uArtRot: { value: new THREE.Matrix3().setFromMatrix4(mesh.matrixWorld) }, uArtWrap: { value: wrap }, uArtBump: { value: skin.bump ?? 1 }, uArtGlow: { value: skin.glow ?? 0 } };
+  const uniforms = { uArt: { value: tx.art }, uArtM: { value: tx.mask }, uArtMat: { value: m }, uArtRot: { value: new THREE.Matrix3().setFromMatrix4(mesh.matrixWorld) }, uArtWrap: { value: wrap }, uArtBump: { value: skin.bump ?? 1 }, uArtGlow: { value: skin.glow ?? 0 },
+    uArtOff: { value: new THREE.Vector2(...(part.off || [0, 0])) }, uArtCyl: { value: new THREE.Vector4(...(part.cyl || [0, 0, 0, 0])) }, uArtBox: { value: new THREE.Vector2(H, y0) } };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = 'uniform mat4 uArtMat; uniform mat3 uArtRot; uniform vec4 uArtWrap;\nvarying vec3 vArtP, vArtN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vArtP = (uArtMat * vec4(position, 1.0)).xyz; vArtP.z = max(0.0, uArtWrap.y - abs(vArtP.z - uArtWrap.x)); vArtN = uArtRot * normal;');
-    sh.fragmentShader = `uniform sampler2D uArt, uArtM; uniform float uArtBump, uArtGlow; uniform vec4 uArtWrap; varying vec3 vArtP, vArtN;
+    sh.vertexShader = 'uniform mat4 uArtMat; uniform mat3 uArtRot;\nvarying vec3 vArtP, vArtN; varying float vArtZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vArtP = (uArtMat * vec4(position, 1.0)).xyz; vArtZ = vArtP.z; vArtN = uArtRot * normal;');
+    sh.fragmentShader = `uniform sampler2D uArt, uArtM; uniform float uArtBump, uArtGlow; uniform vec4 uArtWrap, uArtCyl; uniform vec2 uArtOff, uArtBox; varying vec3 vArtP, vArtN; varying float vArtZ;
 vec3 artBump(vec3 pos, vec3 n, vec2 dH, float fd){ vec3 sx = normalize(dFdx(pos)), sy = normalize(dFdy(pos)); vec3 r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * fd; vec3 g = sign(det) * (dH.x * r1 + dH.y * r2); return normalize(abs(det) * n - g); }
 ` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
   vec3 artN = normalize(vArtN);
   // на гранях, смотрящих вверх/вниз и вперёд/назад, проекция сбоку дала бы полосы: продолжаем рисунок от края бока к середине
-  vec2 artW = smoothstep(vec2(0.6), vec2(0.85), abs(artN.yx)) * sign(artN.yx) * vArtP.z;
+  vec2 artW = smoothstep(vec2(0.6), vec2(0.85), abs(artN.yx)) * sign(artN.yx) * max(0.0, uArtWrap.y - abs(vArtZ - uArtWrap.x));
   vec2 vArt = vArtP.xy + vec2(artW.y * uArtWrap.z, -artW.x * uArtWrap.w);
-  vec4 artC = texture2D(uArt, vArt); artC.a *= texture2D(uArt, vArtP.xy).a; vec3 artM = texture2D(uArtM, vArt).rgb;
+  vArt += uArtOff;
+  vec2 artQ = vec2(vArtP.y * uArtBox.x + uArtBox.y - uArtCyl.x, abs(vArtZ));   // круглые детали: угол вокруг оси вместо высоты
+  if (uArtCyl.z > 0.0 && length(artQ) < uArtCyl.w) vArt = vec2(uArtOff.x > 0.0 ? min(vArtP.x, uArtOff.x) : vArtP.x, uArtCyl.y + atan(artQ.x, artQ.y) * 0.63662 * uArtCyl.z);
+  vec4 artC = texture2D(uArt, vArt); artC.a *= texture2D(uArt, vArtP.xy + uArtOff).a; vec3 artM = texture2D(uArtM, vArt).rgb;
   artC.a *= step(0.0, vArt.x) * step(vArt.x, 1.0);
   const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
   float artL = dot(diffuseColor.rgb, LW), artB = dot(texture2D(map, vMapUv, 5.0).rgb, LW);
