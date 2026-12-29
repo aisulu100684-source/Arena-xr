@@ -6,22 +6,22 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612291752';
-import { TouchControls } from './touch.js?v=202612291752';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612291752';
-import { World, MAPS } from './world.js?v=202612291752';
-import { Player } from './player.js?v=202612291752';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel } from './weapons.js?v=202612291752';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612291752';
-import { skinTime, trimArt } from './skins.js?v=202612291752';
-import { ViewAnim } from './viewarms.js?v=202612291752';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612291752';
-import { Bot } from './bots.js?v=202612291752';
-import { FX, Audio } from './fx.js?v=202612291752';
-import { HUD } from './hud.js?v=202612291752';
-import { Net } from './net.js?v=202612291752';
-import { initUI, toast } from './ui.js?v=202612291752';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612291752';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612291825';
+import { TouchControls } from './touch.js?v=202612291825';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612291825';
+import { World, MAPS } from './world.js?v=202612291825';
+import { Player } from './player.js?v=202612291825';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel } from './weapons.js?v=202612291825';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612291825';
+import { skinTime, trimArt } from './skins.js?v=202612291825';
+import { ViewAnim } from './viewarms.js?v=202612291825';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612291825';
+import { Bot } from './bots.js?v=202612291825';
+import { FX, Audio } from './fx.js?v=202612291825';
+import { HUD } from './hud.js?v=202612291825';
+import { Net } from './net.js?v=202612291825';
+import { initUI, toast } from './ui.js?v=202612291825';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612291825';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -805,17 +805,17 @@ function startReload() {
   hud.setAmmo(W.ammo[id], w.mag, true);
 }
 
-function fire(now, heavy = false) {
+function fire(now, heavy = false, pressed = true) {   // pressed — кнопку только что нажали (а не держат)
   const id = curId(), w = WEAPONS[id], wm = curModel(), st = wm.stats;
   if (w.bomb) return;   // с бомбой в руках ЛКМ — закладка (bomb.js)
   if (w.melee) return meleeAttack(now, heavy);
-  // дробовик можно прервать выстрелом, если уже заряжен хоть один патрон
-  if (W.reloadT > 0 && id === 'shotgun' && W.ammo[id] > 0 && now >= W.nextShot && player.alive) { W.reloadT = 0; vanim?.stop('reload'); hud.setAmmo(W.ammo[id], w.mag, false); }
+  // перезарядку дробовика можно прервать новым нажатием, если заряжен хоть один патрон (удержание её не прерывает)
+  if (pressed && W.reloadT > 0 && id === 'shotgun' && W.ammo[id] > 0 && now >= W.nextShot && player.alive) { W.reloadT = 0; vanim?.stop('reload'); hud.setAmmo(W.ammo[id], w.mag, false); }
   if (W.reloadT > 0 || now < W.nextShot || !player.alive) return;
   W.inspectT = -1; wm.anim.fire = 0; vanim?.stop('inspect');
   if (W.ammo[id] <= 0) { audio.empty(); W.nextShot = now + 0.25; startReload(); return; }
   // в очереди следующий выстрел — от срока прошлого, а не от кадра: ровно 600 выстр/мин при любом FPS (30 патронов за 2.9 с, как в видео)
-  W.ammo[id]--; W.nextShot = (w.auto && now - W.nextShot < 0.05 ? W.nextShot : now) + 60 / w.rpm; W.shootT = 0.35;
+  W.ammo[id]--; W.nextShot = (now - W.nextShot < 0.05 ? W.nextShot : now) + 60 / w.rpm; W.shootT = 0.35;
   hud.setAmmo(W.ammo[id], w.mag, false);
   // откуда и куда летит пуля: ровно в центр прицела — по камере этого кадра (раньше бралась камера прошлого кадра,
   // и при быстром повороте мыши пуля уходила вбок), без случайного разброса; у дробовика — постоянный узор дроби
@@ -1240,12 +1240,13 @@ function updateGame(dt, now) {
   if (adsTarget) { W.inspectT = -1; vanim?.stop('inspect'); }
   W.ads += (adsTarget - W.ads) * (1 - Math.exp(-dt * 12 * (st.mobility + 0.1)));
   if (player.alive) {
+    if (w.bomb) W.holdOff = inp.fire; else if (!inp.fire) W.holdOff = false;   // заложил бомбу с зажатой кнопкой — оружие не стреляет, пока её не отпустят
     const pressed = state.vr ? inp.firePressed : (inp.fire && !W.lastTrigger);
     if (w.melee) {
       if (!state.vr) { if (inp.ads) fire(now, true); else if (inp.fire) fire(now, false); }
       else if (inp.firePressed) vrStab(wm, now);
       if (W.melee && now >= W.melee.at) { resolveMelee(W.melee.heavy); W.melee = null; }
-    } else if (inp.fire && (w.auto || pressed)) fire(now);
+    } else if (inp.fire && !W.holdOff) fire(now, false, pressed);   // любое оружие стреляет, пока кнопка зажата, — в своём темпе
     W.lastTrigger = inp.fire;
   }
   W.shootT = Math.max(0, W.shootT - dt);
