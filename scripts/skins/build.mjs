@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 const dir = path.dirname(new URL(import.meta.url).pathname), out = path.join(dir, '../../public/assets/skins'), url = process.env.URL || 'http://localhost:3000/';
 const { chromium } = createRequire(import.meta.url)(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
-const only = process.argv.slice(2), src = ['kit', 'ak', 'm4', 'awp', 'norse', 'deagle', 'usp', 'm1911', 'mp5', 'm870'].map(f => fs.readFileSync(path.join(dir, f + '.js'), 'utf8')).join('\n');
+const only = process.argv.slice(2), src = ['kit', 'ak', 'm4', 'awp', 'norse', 'empress', 'deagle', 'usp', 'm1911', 'mp5', 'm870'].map(f => fs.readFileSync(path.join(dir, f + '.js'), 'utf8')).join('\n');
 fs.mkdirSync(out, { recursive: true });
 // что показать на миниатюре: центр и ширина кадра в долях длины модели (0 — дуло)
 const VIEW = { ak: ['ak', null, 0.56, 0.62], m4: ['m4', null, 0.56, 0.62], awp: ['sniper', null, 0.7, 0.62], deagle: ['pistol', 'deagle', 0.52, 1], usp: ['pistol', 'usp', 0.62, 0.78], m1911: ['pistol', 'm1911', 0.52, 1], mp5: ['smg', null, 0.46, 0.66], m870: ['shotgun', null, 0.72, 0.6] };

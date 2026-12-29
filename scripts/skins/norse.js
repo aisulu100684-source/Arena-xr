@@ -39,6 +39,16 @@ function knotfield(inside, [x0, y0, x1, y1], cell, seed, { brk = 0.24, warp = 0.
     out.push(L); } }
   return out;
 }
+// линии тока плавного случайного поля на равном расстоянии sep друг от друга
+function streams([x0, y0, x1, y1], sep, sd, { amp = 1.25, sx = 78, sy = 64, k = 7.5, len = 75, min = 14, inside = () => true, n = 1500 } = {}) {
+  const R = rng(sd), G = new Map(), gk = (x, y) => Math.floor(x / sep) + ',' + Math.floor(y / sep), all = [];
+  const near = (x, y, me, d) => { const a = Math.floor(x / sep), b = Math.floor(y / sep); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of G.get((a + i) + ',' + (b + j)) || []) if (p[2] !== me && (p[0] - x) ** 2 + (p[1] - y) ** 2 < d * d) return true; return false; };
+  const ang = (x, y) => Math.sin((x - x0) / 62 + sd) * amp + (fbm(x / sx, y / sy, 2, sd) - 0.5) * k, st = Math.min(2.5, sep / 4);
+  for (let id = 0; id < n; id++) { const X = lerp(x0, x1, R()), Y = lerp(y0, y1, R()); if (!inside(X, Y) || near(X, Y, id, sep)) continue;
+    const half = (dir) => { let x = X, y = Y; const o = []; for (let i = 0; i < len; i++) { const a = ang(x, y); x += Math.cos(a) * st * dir; y += Math.sin(a) * st * dir; if (x < x0 || x > x1 || y < y0 - 8 || y > y1 + 8 || !inside(x, y) || near(x, y, id, sep * 0.72)) break; o.push([x, y]); } return o; };
+    const L = [...half(-1).reverse(), [X, Y], ...half(1)]; if (L.length < min) continue; for (const [x, y] of L) { const q = gk(x, y); (G.get(q) || G.set(q, []).get(q)).push([x, y, id]); } all.push(L); }
+  return all;
+}
 const inPoly = (pts) => (x, y) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) if ((pts[i][1] > y) !== (pts[j][1] > y) && x < (pts[j][0] - pts[i][0]) * (y - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) c = !c; return c; };
 const shrink = (f, d) => (x, y) => f(x, y) && f(x - d, y) && f(x + d, y) && f(x, y - d) && f(x, y + d);
 const RUNES = { f: [[0, 0, 0, 10], [0, 4, 5, 1], [0, 7, 5, 4]], u: [[0, 0, 0, 10], [0, 0, 5, 3], [5, 3, 5, 10]], a: [[0, 0, 0, 10], [0, 0, 5, 3], [0, 4, 5, 7]], r: [[0, 0, 0, 10], [0, 0, 5, 2.5], [5, 2.5, 0, 5], [0, 5, 5, 10]], e: [[0, 0, 0, 10], [0, 0, 2.5, 3], [2.5, 3, 5, 0], [5, 0, 5, 10]], n: [[2.5, 0, 2.5, 10], [0, 3.5, 5, 6.5]], x: [[0, 0, 5, 10], [5, 0, 0, 10]], t: [[2.5, 0, 2.5, 10], [2.5, 0, 0, 3], [2.5, 0, 5, 3]], h: [[0, 0, 0, 10], [5, 0, 5, 10], [0, 3.5, 5, 6.5]] };
@@ -81,14 +91,9 @@ ART['awp-fjord'] = () => {
   // --- кость: резьба ---
   const ivRect = (x, y, a, b, t = 0.66) => k.px((X, Y) => { const n = fbm(X / 120, Y / 60, 4, 5), g = fbm(X / 9, Y / 3.2, 3, 7); return { c: ivr(t + (n - 0.5) * 0.3 + (g - 0.5) * 0.1), r: 0.5, m: 0.04, z: 0.5 }; }, [x, y, x + a, y + b]);
   // резные волны: линии тока плавного поля на равном расстоянии, концы сужаются, часть закручена
-  const waves = (x0, y0, x1, y1, sep, wd, sd, amp = 1.25) => { const R = rng(sd), G = new Map(), gk = (x, y) => (x / sep | 0) + ',' + (y / sep | 0), all = [];
-    const near = (x, y, me, d) => { const a = x / sep | 0, b = y / sep | 0; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of G.get((a + i) + ',' + (b + j)) || []) if (p[2] !== me && (p[0] - x) ** 2 + (p[1] - y) ** 2 < d * d) return true; return false; };
-    const ang = (x, y) => Math.sin((x - x0) / 62 + sd) * amp + (fbm(x / 78, y / 64, 2, sd) - 0.5) * 7.5;
-    const seeds = []; for (let i = 0; i < 1500; i++) seeds.push([lerp(x0, x1, R()), lerp(y0, y1, R())]);
-    seeds.forEach(([sx, sy], id) => { if (near(sx, sy, id, sep)) return; const half = (dir) => { let x = sx, y = sy; const o = []; for (let n = 0; n < 75; n++) { const a = ang(x, y); x += Math.cos(a) * 2.5 * dir; y += Math.sin(a) * 2.5 * dir; if (x < x0 || x > x1 || y < y0 - 8 || y > y1 + 8 || near(x, y, id, sep * 0.72)) break; o.push([x, y]); } return o; };
-      const L = [...half(-1).reverse(), [sx, sy], ...half(1)]; if (L.length < 14) return; for (const [x, y] of L) { const q = gk(x, y); (G.get(q) || G.set(q, []).get(q)).push([x, y, id]); } all.push(L); });
-    for (const L of all) { const f = clamp(L.length / 45, 0.55, 1), W1 = t => wd * f * Math.sin(Math.PI * clamp(t * 0.93 + 0.04)) ** 0.55; k.p(ribbon(L, W1), { c: IV[0], w: 4.5, r: 0.75, z: 0.25 }); }
-    for (const L of all) { const f = clamp(L.length / 45, 0.55, 1), W1 = (s) => t => s * wd * f * Math.sin(Math.PI * clamp(t * 0.93 + 0.04)) ** 0.55; k.p(ribbon(L, W1(1)), { c: IV[2], r: 0.45, z: 0.66 }); k.p(ribbon(L, W1(0.55)), { c: IV[3], r: 0.38, z: 0.85, blur: 1 }); } };
+  const waves = (x0, y0, x1, y1, sep, wd, sd, amp = 1.25) => { const all = streams([x0, y0, x1, y1], sep, sd, { amp }), F = L => clamp(L.length / 45, 0.55, 1), W1 = (L, s) => t => s * wd * F(L) * Math.sin(Math.PI * clamp(t * 0.93 + 0.04)) ** 0.55;
+    for (const L of all) k.p(ribbon(L, W1(L, 1)), { c: IV[0], w: 4.5, r: 0.75, z: 0.25 });
+    for (const L of all) { k.p(ribbon(L, W1(L, 1)), { c: IV[2], r: 0.45, z: 0.66 }); k.p(ribbon(L, W1(L, 0.55)), { c: IV[3], r: 0.38, z: 0.85, blur: 1 }); } };
   // прицел: середина y 120, полуширина 97
   k.p(rect(2130, 0, 1050, 262), { c: ivr(0.5), r: 0.5, m: 0.04, z: 0.5 }); ivRect(2130, 0, 1050, 262, 0.5);
   waves(2170, 23, 2500, 217, 19, 6.2, 3); waves(2852, 23, 3086, 217, 18, 5.8, 9);

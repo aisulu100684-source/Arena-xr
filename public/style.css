@@ -63,7 +63,7 @@ h3{font-size:15px;margin:18px 0 8px;color:var(--acc2);font-weight:600}
 .slot{margin:10px 0}
 .slot-name{font-size:13px;color:var(--muted);margin-bottom:5px}
 #stats{display:grid;gap:5px;margin:10px 0 6px}
-.stat{display:grid;grid-template-columns:110px minmax(0,1fr) 44px;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.stat{display:grid;grid-template-columns:124px minmax(0,1fr) 44px;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
 .stat .bar{height:6px;background:#1b222c;border-radius:3px;overflow:hidden}
 .stat .bar i{display:block;height:100%;background:var(--acc)}
 .stat .bar i.plus{background:var(--green)}
@@ -72,7 +72,7 @@ h3{font-size:15px;margin:18px 0 8px;color:var(--acc2);font-weight:600}
 .skin{border:2px solid transparent;border-radius:10px;padding:0;overflow:hidden;background:#141a22;min-height:0;display:flex;flex-direction:column}
 .skin i{display:block;height:46px}
 .skin span{font-size:12px;padding:5px 4px;text-align:center}
-.own-skins{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.own-skins{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
 .skin.own i{height:80px}
 .skin.on{border-color:var(--acc)}
 

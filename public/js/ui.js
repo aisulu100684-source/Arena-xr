@@ -1,11 +1,11 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612291554';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612291554';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612291554';
-import { skinsFor } from './skins.js?v=202612291554';
-import { GLOVES } from './charmat.js?v=202612291554';
-import { MAPS } from './world.js?v=202612291554';
-import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612291554';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612291602';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612291602';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612291602';
+import { skinsFor } from './skins.js?v=202612291602';
+import { GLOVES } from './charmat.js?v=202612291602';
+import { MAPS } from './world.js?v=202612291602';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612291602';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -150,7 +150,7 @@ export function initUI(app) {
     $('slots').insertAdjacentHTML('beforeend', `<div class="slot"><div class="slot-name">Перчатки</div><div class="chips gloves">` +
       GLOVES.map(g => `<button data-glove="${g.id}" class="${(lo.gloves || 'default') === g.id ? 'on' : ''}"><i style="background:${g.css}"></i>${esc(g.name)}</button>`).join('') + '</div></div>');
     const skinBtn = (s) => `<button class="skin ${s.art || s.only ? 'own' : ''} ${cfg.skin === s.id ? 'on' : ''}" data-skin="${s.id}"><i style="background:${s.css}"></i><span>${esc(s.name)}</span></button>`;
-    // сверху — два авторских скина этого оружия, ниже общие
+    // сверху — авторские скины этого оружия, ниже общие
     const fit = skinsFor(current, w.model), own = fit.filter(s => s.art || s.only);
     $('skins').innerHTML = `<div class="own-skins">${own.map(skinBtn).join('')}</div>` + fit.filter(s => !own.includes(s)).map(skinBtn).join('');
     app.previewWeapon(current);

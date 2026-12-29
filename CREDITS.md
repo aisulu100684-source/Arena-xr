@@ -19,7 +19,7 @@
 | Коллизии | three-mesh-bvh (Garrett Johnson) | MIT | https://github.com/gkjohnson/three-mesh-bvh |
 | Онлайн без сервера (WebRTC + Nostr) | Trystero (Dan Motzenbecker), @noble/secp256k1 (Paul Miller) | MIT | https://github.com/dmotz/trystero |
 
-18 авторских скинов (по два на AK-47, M4A1, AWP, Desert Eagle, USP-S, M1911, MP5, M870 и ножи) нарисованы для этого проекта кодом: `scripts/skins`, сборка — `node scripts/skins/build.mjs`. Чужие рисунки и скины из других игр не использованы.
+21 авторский скин (по три на AK-47, AWP и ножи, по два на M4A1, Desert Eagle, USP-S, M1911, MP5 и M870) нарисован для этого проекта кодом: `scripts/skins`, сборка — `node scripts/skins/build.mjs` (плетёнка скина «Сага» — `scripts/skins/knot.py`). Чужие рисунки и скины из других игр не использованы.
 
 Нож-бабочка (модель и анимации), скины, шейдер камуфляжа солдат, коллиматор, лазер, синтезированные звуки (выстрелы, перезарядка, шаги), эффекты и весь код игры написаны специально для этого проекта.
 
