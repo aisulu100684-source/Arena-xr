@@ -5,10 +5,10 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612291322';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612291322';
-import { solveArm } from './avatar.js?v=202612291322';
-import { uspsMech } from './weapons.js?v=202612291322';
+import { assets, loadGLTF } from './assets.js?v=202612291352';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612291352';
+import { solveArm } from './avatar.js?v=202612291352';
+import { uspsMech } from './weapons.js?v=202612291352';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -188,7 +188,7 @@ function keyedQ(rows, t, q) {
   const o = keyedCR(rows, t, _kq); const n = Math.hypot(o[0], o[1], o[2], o[3]) || 1;
   return q.set(o[0] / n, o[1] / n, o[2] / n, o[3] / n);
 }
-const _kq = [0, 0, 0, 1];
+const _kq = [0, 0, 0, 1], _kp = [0, 0, 0];
 // Цели руки [[t, 'имя'], ...] → { a, b, u }
 function keyedTarget(rows, t) {
   if (t <= rows[0][0]) return { a: rows[0][1], b: rows[0][1], u: 0 };
@@ -206,6 +206,21 @@ function keyedTarget(rows, t) {
 const POCKET_MAG = [-0.16, -0.48, 0.18];
 const REST = [0, 0, 0, 0, 0, 0];
 
+// Клип в системе камеры: c.abs = { c: опорная точка оружия, rows: [[t, x, y, z, рыск, тангаж, крен] | [t, 'R'], ...] } —
+// где стоит опорная точка и как повёрнуто оружие (порядок YXZ: рыск вокруг вертикали камеры, + — ствол влево; тангаж — ствол вверх;
+// крен вокруг ствола, + — верх влево). 'R' — поза покоя, сдвиг от неё: [t, 'R', dx, dy, dz, рыск, тангаж, крен].
+// Большие повороты идут кватернионами, поэтому осмотр не «кувыркается».
+function absTrack(c, wm) {
+  const hr = wm.hipRot || [0, 0, 0], rq = new THREE.Quaternion().setFromEuler(new THREE.Euler(hr[0], 0.035 + hr[1], hr[2] - 0.03));
+  const piv = V(...c.abs.c), rp = piv.clone().applyQuaternion(rq).add(wm.hip), e = new THREE.Euler(), pos = [], rot = []; let last = null;
+  for (const r of c.abs.rows) {
+    const rest = r[1] === 'R', v = rest ? [r[2] || 0, r[3] || 0, r[4] || 0, r[5] || 0, r[6] || 0, r[7] || 0] : r.slice(1);
+    const q = new THREE.Quaternion().setFromEuler(e.set(v[4], v[3], v[5], 'YXZ')); if (rest) q.multiply(rq);
+    if (last && last.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w); last = q;
+    pos.push(rest ? [r[0], rp.x + v[0], rp.y + v[1], rp.z + v[2]] : [r[0], v[0], v[1], v[2]]); rot.push([r[0], q.x, q.y, q.z, q.w]);
+  }
+  return { pos, rot, piv, ri: rq.clone().invert(), hip: wm.hip.clone() };
+}
 function rifleReload(kind, empty) {
   // kind: 'ar' (M4: магазин выпадает, кнопка затворной задержки), 'ak' (магазин вынимают рукой с качанием, рукоятка справа),
   //       'hk' (MP5: взвести рукоятку слева в конце), 'bolt' (M40: болт правой рукой)
@@ -672,7 +687,160 @@ function awpDraw() {
   };
 }
 
+// ---------------------------------------------------------------------------
+// MP5, M4 и дробовик — как в CS2: позы оружия решены по кадрам роликов (мушка, целик, магазин, спусковая скоба), движение между ними — своё.
+// Строки abs — [сек, ...] (время переводится в доли клипа), опорная точка — у спускового крючка.
+const secK = (dur, rows) => rows.map((r) => [+(r[0] / dur).toFixed(4), ...r.slice(1)]);
+const HK_C = [0, -0.09, 0.05], AR_C = [0, -0.08, -0.03], PUMP_C = [0, -0.04, 0];
+const plus = (a, d) => a.map((v, i) => v + (d[i] || 0));
+const HK_SLAP = [0.169, -0.106, -0.41, 0.3, 0.25, -0.1];   // ствол вверх-влево, рукоятка затвора открыта для удара ладонью
+const HK_LOAD = [0.135, -0.085, -0.4, 0.36, 0.36, -0.12], AR_LOAD = [0.135, -0.075, -0.42, 0.4, 0.4, -0.12];
+// доставание MP5: рукоятка стоит на задержке — левая ладонь бьёт по ней сверху («HK slap»), затвор уходит вперёд
+function hkDraw() {
+  const D = 1.12, K = (r) => secK(D, r), S = HK_SLAP;
+  return {
+    dur: D, ready: 0.92, abs: { c: HK_C, rows: K([[0, 'R', 0.05, -0.2, 0.03, 0.25, -0.55, 0.35], [0.14, ...plus(S, [-0.01, -0.06, 0.01, 0, -0.16, 0.12])], [0.3, ...plus(S, [0, 0.004, 0, 0.02, 0.03])], [0.46, ...S],
+      [0.55, ...plus(S, [0.004, -0.02, 0.006, -0.03, -0.1, -0.05])], [0.64, ...plus(S, [0.002, 0.004, 0, 0.01, 0.02, 0.02])], [0.86, 'R', 0, 0.004, -0.004, 0.02, 0.015, 0.01], [0.98, 'R', 0, -0.002, 0.002, -0.004, -0.004], [D, 'R']]) },
+    lh: K([[0, 'pocket'], [0.08, 'pocket'], [0.3, 'hkUp'], [0.45, 'hkUp2'], [0.54, 'hkSlap'], [0.58, 'hkSlap'], [0.67, 'hkLow'], [0.86, 'grip'], [D, 'grip']]), rh: [[0, 'grip'], [1, 'grip']],
+    ch: K([[0, 0.07], [0.53, 0.07], [0.57, 0], [D, 0]]), chUp: K([[0, 1], [0.51, 1], [0.54, 0], [D, 0]]), ev: K([[0.04, 'cloth'], [0.54, 'tap'], [0.56, 'forward']]),
+  };
+}
+// осмотр MP5: левым боком к камере (рука отпускает цевьё), медленно задирает ствол, потом правым боком вверх — магазин смотрит вправо
+const HK_A = [0.118, -0.118, -0.68, 1.4, 0.0, 0.0], HK_A2 = [0.15, -0.093, -0.63, 1.24, 0.19, -0.04], HK_B = [0.1, -0.09, -0.542, -0.0565, 0.546, 1.497];
+function hkInspect() {
+  const D = 5.1, K = (r) => secK(D, r);
+  return {
+    dur: D, abs: { c: HK_C, rows: K([[0, 'R'], [0.1, 'R', 0.002, -0.006, 0.006, -0.03, -0.02, 0.02], [0.3, 0.12, -0.115, -0.56, 0.85, -0.02, 0.05], [0.52, ...plus(HK_A, [0.004, 0.004, 0, 0.05, 0.015])], [0.78, ...HK_A], [1.4, ...plus(HK_A, [0.006, 0.004, 0.006, -0.03, 0.03, -0.01])],
+      [2.3, ...HK_A2], [2.55, ...plus(HK_A2, [0.002, 0.004, 0.004, -0.05, 0.03, 0.05])], [2.78, 0.125, -0.092, -0.585, 0.6, 0.42, 0.8], [3.02, ...plus(HK_B, [0, 0.004, 0, 0, 0.03, 0.05])], [3.25, ...HK_B], [4.1, ...plus(HK_B, [-0.006, 0.006, 0.012, -0.05, 0.03, -0.06])],
+      [4.36, 0.11, -0.1, -0.46, 0.04, 0.33, 0.85], [4.66, 'R', 0, 0.006, -0.004, 0.02, 0.025, 0.02], [4.86, 'R', 0, -0.002, 0.002, 0, -0.005], [D, 'R']]) },
+    lh: K([[0, 'grip'], [0.1, 'grip'], [0.36, 'hkOff'], [0.5, 'pocket'], [4.2, 'pocket'], [4.6, 'grip'], [D, 'grip']]), rh: [[0, 'grip'], [1, 'grip']],
+    ev: K([[0.12, 'cloth'], [2.55, 'cloth'], [4.25, 'cloth'], [4.6, 'tap']]),
+  };
+}
+// перезарядка с магазином (MP5 и M4): ствол вверх-влево, рука уносит магазин вниз-влево, приносит новый, хлопок по донцу;
+// после пустого MP5 — рукоятку сперва ставят на задержку, в конце бьют по ней ладонью, у M4 — нажимают кнопку затворной задержки
+function magReload(kind, empty) {
+  const hk = kind === 'hk', D = hk ? (empty ? 3.0 : 2.45) : (empty ? 2.75 : 2.4), K = (r) => secK(D, r), L = hk ? HK_LOAD : AR_LOAD, C = hk ? HK_C : AR_C, o = hk && empty ? 0.3 : 0;
+  const rows = [[0, 'R'], [0.1, 'R', 0, -0.006, 0.004, 0, -0.02, 0.02], [0.36, ...plus(L, [0, 0.006, 0, 0.02, 0.03, 0.02])], [0.52, ...L]];
+  if (o) rows.push([0.68, ...plus(L, [0.002, -0.002, 0.012, 0, -0.02])]);
+  rows.push([0.62 + o, ...plus(L, [0.002, -0.006, 0.002, 0, -0.03, 0.03])], [0.8 + o, ...plus(L, [-0.002, 0.005, 0, 0.015, 0.02, -0.03])], [1.25 + o, ...plus(L, [0, 0, 0.004, 0.03, -0.01, -0.07])], [1.52 + o, ...L],
+    [1.6 + o, ...plus(L, [0, 0.009, 0, 0, 0.035])], [1.68 + o, ...plus(L, [0, 0.001, 0, 0, 0.004])], [1.77 + o, ...plus(L, [0, 0.012, 0, 0.005, 0.045, -0.02])], [1.88 + o, ...plus(L, [0, -0.002, 0, 0, -0.01])]);
+  const lh = [[0, 'grip'], [0.12, 'grip']], ev = [[0.08, 'cloth']]; let ch, chUp;
+  if (o) { lh.push([0.3, 'hkPull'], [0.62, 'hkPull'], [0.68, 'hkOff']); ch = [[0, 0], [0.34, 0], [0.52, 0.07], [2.55, 0.07], [2.59, 0]]; chUp = [[0, 0], [0.52, 0], [0.6, 1], [2.53, 1], [2.56, 0]]; ev.push([0.42, 'rack']); }
+  lh.push([0.44 + o, 'mag'], [0.92 + o, 'mag'], [1.04 + o, 'pocket'], [1.14 + o, 'pocket'], [1.26 + o, 'mag'], [1.63 + o, 'mag'], [1.7 + o, 'magLow'], [1.76 + o, 'tap'], [1.8 + o, 'tap']);
+  ev.push([0.58 + o, 'magout'], [1.02 + o, 'cloth'], [1.6 + o, 'magin'], [1.76 + o, 'tap']);
+  if (o) {   // удар по рукоятке
+    rows.push([2.3, ...HK_SLAP], [2.48, ...plus(HK_SLAP, [0, 0.003, 0, 0.01, 0.015])], [2.57, ...plus(HK_SLAP, [0.004, -0.02, 0.006, -0.03, -0.1, -0.05])], [2.65, ...plus(HK_SLAP, [0.002, 0.003, 0, 0.01, 0.01, 0.02])], [2.84, 'R', 0, 0.004, -0.003, 0.015, 0.012, 0.01]);
+    lh.push([2.32, 'hkUp'], [2.48, 'hkUp2'], [2.56, 'hkSlap'], [2.6, 'hkSlap'], [2.68, 'hkLow'], [2.85, 'grip']); ev.push([2.56, 'tap'], [2.58, 'forward']);
+  } else if (!hk && empty) {
+    rows.push([2.06, ...plus(L, [0, -0.002, 0, 0, 0, -0.06])], [2.13, ...plus(L, [0.006, -0.002, 0.002, 0.03, -0.01, 0.02])], [2.22, ...L], [2.52, 'R', 0, 0.004, -0.003, 0.015, 0.012, 0.01]);
+    lh.push([2.04, 'arCatch'], [2.14, 'arCatch'], [2.24, 'magLow'], [2.5, 'grip']); ev.push([2.1, 'forward']);
+  } else { rows.push([D - 0.24, 'R', 0, 0.004, -0.003, 0.015, 0.012, 0.01]); lh.push([1.92 + o, 'magLow'], [D - 0.22, 'grip']); }
+  rows.push([D, 'R']); lh.push([D, 'grip']);
+  return {
+    dur: D, abs: { c: C, rows: K(rows) }, lh: K(lh), rh: [[0, 'grip'], [1, 'grip']], ev: K(ev), ...(ch ? { ch: K([...ch, [D, 0]]), chUp: K([...chUp, [D, 0]]) } : {}),
+    mag: K([[0, 0, 0, 0, 0, 1], [0.52 + o, 0, 0, 0, 0, 1], [0.62 + o, 0, -0.018, 0.003, hk ? -0.16 : 0, 1], [0.74 + o, -0.02, -0.11, 0.03, hk ? -0.3 : 0.05, 1], [0.98 + o, -0.2, -0.5, 0.16, 0.2, 1], [1.16 + o, -0.2, -0.5, 0.16, 0.2, 1],
+      [1.38 + o, -0.012, -0.1, 0.01, hk ? -0.26 : 0.06, 1], [1.5 + o, 0, -0.04, 0.002, hk ? -0.12 : 0.02, 1], [1.6 + o, 0, -0.004, 0, 0, 1], [1.76 + o, 0, -0.004, 0, 0, 1], [1.79 + o, 0, 0, 0, 0, 1], [D, 0, 0, 0, 0, 1]]),
+  };
+}
+// осмотр M4: левым боком (рука отпускает цевьё), затем ближе и ствол круто вверх — раскрытая левая кисть рядом с магазином
+const AR_A = [0.055, -0.1, -0.6, 0.98, 0.12, -0.06], AR_B = [0.131, -0.04, -0.4, 0.42, 0.47, -0.16];
+function arInspect() {
+  const D = 5.2, K = (r) => secK(D, r);
+  return {
+    dur: D, abs: { c: AR_C, rows: K([[0, 'R'], [0.1, 'R', 0.002, -0.006, 0.006, -0.03, -0.02, 0.02], [0.32, 0.09, -0.105, -0.5, 0.6, 0.06, 0.02], [0.54, ...plus(AR_A, [0.002, 0.004, 0, 0.04, 0.02])], [0.8, ...AR_A], [1.6, ...plus(AR_A, [0.004, 0.004, 0.004, -0.03, 0.03, -0.01])], [2.4, ...plus(AR_A, [0.002, 0, 0.01, 0.02, -0.02, 0.01])],
+      [2.65, 0.09, -0.08, -0.52, 0.78, 0.26, -0.1], [2.98, ...plus(AR_B, [0, 0.005, 0, -0.02, 0.03])], [3.25, ...AR_B], [4.15, ...plus(AR_B, [-0.004, 0.004, 0.006, 0.05, -0.03, -0.03])], [4.45, 0.13, -0.075, -0.4, 0.2, 0.24, -0.04], [4.72, 'R', 0, 0.005, -0.004, 0.015, 0.02, 0.01], [4.95, 'R', 0, -0.002, 0.002, 0, -0.005], [D, 'R']]) },
+    lh: K([[0, 'grip'], [0.1, 'grip'], [0.36, 'hkOff'], [0.5, 'pocket'], [2.6, 'pocket'], [3.0, 'arOpen'], [3.6, 'arOpen2'], [4.1, 'arOpen'], [4.3, 'hkOff'], [4.66, 'grip'], [D, 'grip']]), rh: [[0, 'grip'], [1, 'grip']],
+    ev: K([[0.12, 'cloth'], [2.6, 'cloth'], [4.3, 'cloth'], [4.66, 'tap']]),
+  };
+}
+function arDraw() {
+  const D = 1.05, K = (r) => secK(D, r), S = [0.13, -0.085, -0.5, 0.3, 0.17, 0.06];
+  return {
+    dur: D, ready: 0.88, abs: { c: AR_C, rows: K([[0, 'R', 0.05, -0.2, 0.03, 0.25, -0.55, 0.35], [0.14, ...plus(S, [-0.01, -0.06, 0.01, 0, -0.16, 0.1])], [0.3, ...S], [0.42, ...plus(S, [0, -0.002, 0.016, 0, -0.02])], [0.5, ...plus(S, [0, 0.002, -0.008, 0, 0.01])], [0.78, 'R', 0, 0.004, -0.004, 0.02, 0.015, 0.01], [0.92, 'R', 0, -0.002, 0.002, -0.004, -0.004], [D, 'R']]) },
+    lh: K([[0, 'pocket'], [0.06, 'pocket'], [0.28, 'arCh'], [0.44, 'arCh'], [0.53, 'chAway'], [0.8, 'grip'], [D, 'grip']]), rh: [[0, 'grip'], [1, 'grip']],
+    ch: K([[0, 0], [0.3, 0], [0.42, 0.055], [0.45, 0.055], [0.49, 0], [D, 0]]), ev: K([[0.04, 'cloth'], [0.38, 'rack'], [0.48, 'forward']]),
+  };
+}
+// дробовик: выстрел — резкий подскок, затем цевьё на себя (ствол уходит вверх-влево с креном) и вперёд
+function pumpCycle() {
+  const D = 0.84, K = (r) => secK(D, r);
+  return {
+    dur: D, abs: { c: PUMP_C, rows: K([[0, 'R'], [0.03, 'R', 0.002, 0.01, 0.062, 0.01, 0.085, -0.03], [0.09, 'R', 0.003, 0.016, 0.036, 0.015, 0.1, -0.02], [0.18, 'R', 0, 0.004, 0.006, 0.04, 0.045, 0.06], [0.27, 'R', -0.006, -0.002, 0, 0.09, 0.05, 0.17],
+      [0.38, 'R', -0.004, -0.01, 0.03, 0.1, 0.085, 0.22], [0.44, 'R', -0.004, -0.009, 0.024, 0.1, 0.08, 0.22], [0.54, 'R', -0.004, 0, -0.018, 0.075, 0.03, 0.15], [0.68, 'R', 0, 0.002, -0.004, 0.015, -0.006, 0.02], [D, 'R']]) },
+    lh: [[0, 'grip'], [1, 'grip']], rh: [[0, 'grip'], [1, 'grip']],
+    pump: K([[0, 0], [0.25, 0], [0.38, 1], [0.43, 1], [0.54, 0], [D, 0]]), ev: K([[0.3, 'rack'], [0.36, 'eject'], [0.52, 'forward']]),
+  };
+}
+function pumpDraw() {
+  const D = 1.0, K = (r) => secK(D, r);
+  return {
+    dur: D, ready: 0.82, abs: { c: PUMP_C, rows: K([[0, 'R', 0.05, -0.22, 0.03, 0.2, -0.5, 0.35], [0.16, 'R', 0.006, -0.05, -0.005, 0.14, 0.04, 0.26], [0.3, 'R', -0.004, 0.008, -0.01, 0.13, 0.12, 0.2], [0.43, 'R', -0.004, -0.004, 0.026, 0.13, 0.15, 0.22], [0.48, 'R', -0.004, -0.004, 0.02, 0.13, 0.145, 0.22],
+      [0.59, 'R', -0.004, 0.004, -0.02, 0.09, 0.07, 0.14], [0.78, 'R', 0, 0.003, -0.002, 0.01, 0.004, 0.01], [D, 'R']]) },
+    lh: K([[0, 'pocket'], [0.04, 'pocket'], [0.24, 'grip'], [D, 'grip']]), rh: [[0, 'grip'], [1, 'grip']],
+    pump: K([[0, 0], [0.3, 0], [0.43, 1], [0.48, 1], [0.59, 0], [D, 0]]), ev: K([[0.03, 'cloth'], [0.36, 'rack'], [0.57, 'forward']]),
+  };
+}
+// осмотр дробовика: левым боком к камере (кисть снизу, большой палец на ближнем боку), перекат верхом к камере и дальше — видно окно выброса, цевьё сверху
+const SG_A = [0.115, -0.105, -0.7, 1.08, -0.04, 0.08], SG_T = [0.1, -0.12, -0.62, 0.95, -0.06, 0.95], SG_B = [0.105, -0.135, -0.53, 0.84, 0.03, 2.0];
+function pumpInspect() {
+  const D = 5.4, K = (r) => secK(D, r);
+  return {
+    dur: D, abs: { c: PUMP_C, rows: K([[0, 'R'], [0.1, 'R', 0.002, -0.006, 0.006, -0.03, -0.02, 0.02], [0.34, 0.12, -0.115, -0.58, 0.55, -0.03, 0.06], [0.58, ...plus(SG_A, [0.002, 0.004, 0, 0.05, 0.015])], [0.85, ...SG_A], [1.9, ...plus(SG_A, [0.004, 0.003, 0.012, -0.05, 0.02, 0.04])],
+      [2.25, ...plus(SG_T, [0, 0.003, 0, 0.02, 0.01, -0.12])], [2.6, ...SG_T], [2.85, ...plus(SG_T, [0, 0, 0.02, -0.02, 0.02, 0.3])], [3.15, ...plus(SG_B, [0, 0.003, 0, 0, 0.01, 0.05])], [3.4, ...SG_B], [4.35, ...plus(SG_B, [-0.003, 0.004, 0.012, -0.05, 0.02, -0.08])],
+      [4.62, 0.115, -0.125, -0.48, 0.35, 0, 0.9], [4.92, 'R', 0, 0.005, -0.004, 0.015, 0.015, 0.03], [5.12, 'R', 0, -0.002, 0.002, 0, -0.004], [D, 'R']]) },
+    lh: K([[0, 'grip'], [0.12, 'grip'], [0.52, 'sgA'], [1.95, 'sgA'], [2.5, 'sgT'], [2.7, 'sgT'], [3.15, 'sgB'], [4.35, 'sgB'], [4.85, 'grip'], [D, 'grip']]), rh: [[0, 'grip'], [1, 'grip']],
+    ev: K([[0.14, 'cloth'], [2.0, 'cloth'], [2.8, 'cloth'], [4.45, 'cloth'], [4.88, 'tap']]),
+  };
+}
+// перезарядка дробовика: ружьё боком, низ коробки к левой руке; патроны по одному снизу в окно, каждый досылается большим пальцем; после пустого — цевьё
+function pumpReload(n, empty) {
+  const lead = 0.5, per = 0.47, tail = empty ? 0.8 : 0.42, D = lead + per * n + tail, K = (r) => secK(D, r), S = [0.16, -0.085, -0.47, 0.5, 0.2, -0.3];
+  const rows = [[0, 'R'], [0.1, 'R', 0, -0.006, 0.004, 0, -0.02, 0.02], [0.36, ...plus(S, [0, 0.005, 0, 0.02, 0.02, -0.03])], [lead, ...S]], lh = [[0, 'grip'], [0.12, 'grip'], [0.4, 'sgShell']], shell = [[0, 0]], ev = [[0.08, 'cloth']];
+  for (let i = 0; i < n; i++) {
+    const s = lead + per * i, j = i % 2 ? 1 : -1;
+    lh.push([s + 0.02, 'sgShell'], [s + 0.2, 'sgPort'], [s + 0.3, 'sgPortIn'], [s + 0.34, 'sgPortIn']);
+    shell.push([s, 0], [s + 0.01, 1], [s + 0.29, 1], [s + 0.3, 0]);
+    rows.push([s + 0.2, ...plus(S, [0, -0.002, 0, 0, -0.008])], [s + 0.3, ...plus(S, [0.001 * j, 0.008, -0.005, 0.006 * j, 0.024, 0.012 * j])], [s + 0.42, ...S]);
+    if (i < n - 1) lh.push([s + per, 'sgShell']);
+    ev.push([s + 0.29, 'shell']);
+  }
+  const e = lead + per * n; lh.push([e + 0.16, 'grip']);
+  if (empty) {
+    rows.push([e + 0.14, 'R', -0.004, 0.002, -0.004, 0.11, 0.06, 0.12], [e + 0.32, 'R', -0.004, -0.006, 0.028, 0.12, 0.1, 0.21], [e + 0.37, 'R', -0.004, -0.006, 0.022, 0.12, 0.095, 0.21], [e + 0.48, 'R', -0.004, 0.002, -0.018, 0.08, 0.04, 0.13], [e + 0.63, 'R', 0, 0.002, -0.003, 0.012, -0.004, 0.015]);
+    ev.push([e + 0.25, 'rack'], [e + 0.46, 'forward']);
+  } else rows.push([e + 0.24, 'R', 0, 0.004, -0.003, 0.015, 0.012, 0.01]);
+  rows.push([D, 'R']); lh.push([D, 'grip']); shell.push([D, 0]);
+  return { dur: D, abs: { c: PUMP_C, rows: K(rows) }, lh: K(lh), rh: [[0, 'grip'], [1, 'grip']], shell: K(shell), ev: K(ev), ...(empty ? { pump: K([[0, 0], [e + 0.18, 0], [e + 0.32, 1], [e + 0.37, 1], [e + 0.48, 0], [D, 0]]) } : {}) };
+}
+// левая кисть этих клипов. g — точка в системе оружия (или part — деталь, mag — низ магазина), off — сдвиг в системе камеры;
+// f, n, td — направления: cam — в системе камеры, иначе в системе оружия; cp — точка сразу в системе камеры; arm — плечо и локоть (камера)
+const LOW_ARM = { sh: [0.08, -0.12, -0.22], pole: [-0.35, -1.5, -0.6] };
+const LH = {
+  hkUp: { cp: [0.005, 0.012, -0.44], cam: 1, f: [0.12, 0.97, -0.2], n: [0.35, -0.12, -0.93], td: [0.9, 0.4, -0.1], thumb: 0.15, fc: [[0.05, 0.12, 0.08], [0.02, 0.1, 0.08], [0.05, 0.14, 0.1], [0.12, 0.2, 0.12]], inset: [0.085, 0.02] },
+  hkUp2: { cp: [0.0, 0.04, -0.43], cam: 1, f: [0.05, 0.99, 0.08], n: [0.35, 0.03, -0.93], td: [0.9, 0.4, -0.1], thumb: 0.15, fc: [[0.02, 0.1, 0.06], [0, 0.08, 0.06], [0.02, 0.1, 0.08], [0.08, 0.16, 0.1]], inset: [0.085, 0.02] },
+  hkSlap: { g: [-0.036, -0.036, -0.15], cam: 1, f: [0.5, 0.45, -0.74], n: [0.45, -0.88, -0.15], td: [0.7, 0.4, 0.6], thumb: 0.2, fc: [[0.12, 0.2, 0.12], [0.1, 0.2, 0.12], [0.12, 0.22, 0.14], [0.18, 0.25, 0.15]], inset: [0.085, 0.022] },
+  hkLow: { g: [-0.05, -0.12, -0.14], cam: 1, f: [0.45, 0.4, -0.8], n: [0.75, 0.2, 0.5], thumb: 0.3, curl: 0.45, idx: 0.4, inset: [0.075, 0.032] },
+  hkOff: { g: [-0.06, -0.17, -0.12], cam: 1, f: [0.3, 0.7, -0.65], n: [0.85, 0.4, 0.2], thumb: 0.3, curl: 0.5, idx: 0.45, inset: [0.075, 0.032] },
+  hkPull: { part: 'ChargingHandle', p: [-0.016, 0.006, -0.012], f: [0.55, 0.5, -0.67], n: [0.62, -0.1, 0.78], td: [0.5, 0.6, -0.4], thumb: 0.6, curl: 0.75, idx: 0.7, inset: [0.1, 0.026] },
+  magLow: { mag: 1, off: [-0.03, -0.075, 0.02], cam: 1, f: [0.35, 0.75, -0.55], n: [0.4, 0.85, -0.3], thumb: 0.3, curl: 0.35, idx: 0.3, inset: [0.08, 0.025] },
+  arCh: { part: 'ChargingHandle', p: [-0.004, 0.006, 0.03], cam: 1, f: [0.68, 0.5, -0.54], n: [0.42, -0.72, -0.55], td: [0.75, -0.35, -0.3], thumb: 0.55, fc: [[0.75, 1.0, 0.6], [0.95, 1.15, 0.7], [1.15, 1.25, 0.8], [1.25, 1.3, 0.8]], inset: [0.098, 0.028], arm: LOW_ARM },
+  arCatch: { g: [-0.03, -0.085, -0.03], cam: 1, f: [0.3, 0.72, -0.62], n: [0.93, -0.1, 0.33], td: [0.35, 0.75, 0.5], thumb: 0.2, fc: [[0.15, 0.25, 0.15], [0.2, 0.3, 0.2], [0.28, 0.35, 0.22], [0.35, 0.4, 0.25]], inset: [0.075, 0.024], arm: LOW_ARM },
+  chAway: { cam: 1, part: 'ChargingHandle', p: [-0.06, 0.0, 0.03], f: [0.75, 0.35, -0.55], n: [0.45, -0.6, -0.6], thumb: 0.3, curl: 0.6, idx: 0.5, inset: [0.085, 0.028], arm: LOW_ARM },
+  arOpen: { cp: [0.0, -0.105, -0.46], cam: 1, f: [-0.05, 0.96, -0.25], n: [0.93, 0.02, -0.3], td: [0.45, 0.85, 0.25], thumb: 0.1, fc: [[0.15, 0.25, 0.15], [0.25, 0.35, 0.2], [0.35, 0.42, 0.25], [0.45, 0.45, 0.28]], inset: [0.08, 0.02], arm: LOW_ARM },
+  arOpen2: { cp: [0.003, -0.1, -0.455], cam: 1, f: [0.0, 0.97, -0.24], n: [0.93, 0.05, -0.28], td: [0.4, 0.88, 0.25], thumb: 0.05, fc: [[0.08, 0.18, 0.1], [0.16, 0.28, 0.16], [0.28, 0.38, 0.22], [0.4, 0.42, 0.26]], inset: [0.08, 0.02], arm: LOW_ARM },
+  sgA: { pump: 1, g: [0, -0.07, -0.33], cam: 1, off: [0, -0.012, 0.004], f: [0.05, 0.62, -0.78], n: [0, 0.82, 0.57], td: [-0.12, 0.97, 0.2], thumb: 0.12, curl: 0.75, idx: 0.7, inset: [0.075, 0.034], arm: LOW_ARM },
+  sgT: { pump: 1, g: [-0.02, -0.045, -0.33], cam: 1, off: [0, -0.02, 0.004], f: [0.05, 0.62, -0.78], n: [0, 0.82, 0.57], td: [-0.12, 0.97, 0.2], thumb: 0.12, curl: 0.7, idx: 0.65, inset: [0.075, 0.034], arm: LOW_ARM },
+  sgB: { pump: 1, g: [0.02, -0.03, -0.33], cam: 1, off: [0, -0.02, 0.004], f: [0.1, 0.66, -0.75], n: [0.02, 0.8, 0.6], td: [-0.5, 0.85, 0.15], thumb: 0.15, curl: 0.6, idx: 0.5, inset: [0.075, 0.034], arm: LOW_ARM },
+  sgShell: { g: [-0.03, -0.27, 0.0], cam: 1, f: [0.35, 0.72, -0.6], n: [0.45, 0.7, 0.5], td: [0.3, 0.9, 0.1], thumb: 0.45, curl: 0.62, idx: 0.5, inset: [0.095, 0.03], arm: LOW_ARM },
+  sgPort: { g: [-0.004, -0.098, -0.015], f: [0.12, 0.45, -0.88], n: [0.25, 0.93, 0.28], td: [0.2, 0.75, -0.6], thumb: 0.3, curl: 0.6, idx: 0.42, inset: [0.098, 0.03], arm: LOW_ARM },
+  sgPortIn: { g: [-0.004, -0.086, -0.055], f: [0.12, 0.45, -0.88], n: [0.25, 0.93, 0.28], td: [0.2, 0.75, -0.6], thumb: 0.15, curl: 0.62, idx: 0.45, inset: [0.098, 0.03], arm: LOW_ARM },
+};
+
 function drawClip(kind, opts = {}) {
+  if (kind === 'hk') return hkDraw();
+  if (kind === 'ar') return arDraw();
+  if (kind === 'pump') return pumpDraw();
   if (kind === 'bolt') return awpDraw();
   if (kind === 'ak') return akDraw();
   if (kind === 'usps') return uspsDraw(opts.empty);
@@ -681,7 +849,6 @@ function drawClip(kind, opts = {}) {
     gun: [[0, -0.9, 0.35, 0.5, 0.05, -0.22, 0.06], [0.55, 0.06, -0.02, -0.04, 0, 0.004, 0], [0.8, -0.015, 0, 0.01, 0, -0.002, 0], [1, ...REST]],
     lh: [[0, 'grip'], [1, 'grip']], rh: [[0, 'grip'], [1, 'grip']], ev: [],
   };
-  if (kind === 'ar' || kind === 'hk') { c.lh = [[0, 'pocket'], [0.5, 'grip'], [1, 'grip']]; }
   return c;
 }
 
@@ -696,6 +863,10 @@ const GRIP_L = {
   ak: { p: [0.0077, -0.0171, -0.0505], f: [0.5325, 0.1647, -0.8303], n: [-0.549, 0.8138, -0.1906], curl: 0.9, idx: 0.85, inset: [0.07, 0.034], thumb: 0.15, td: [0.2579, 0.527, -0.8098] },
   // AWP (как в CS2): ладонь под цевьём сразу за сошками, большой палец вдоль левого борта, предплечье вниз-влево
   bolt: { p: [-0.0069, -0.0216, 0.066], f: [0.3313, 0.4769, -0.8141], n: [0.3979, 0.9151, 0.0649], curl: 0.98, idx: 0.98, inset: [0.07, 0.034], thumb: 0, td: [0.2472, 0.5389, -0.8053], fc: [[1.4901, 1.1439, 0.8392], [-0.0895, 0.6466, 0.8286], [0.3829, 1.2245, 1.2242], [1.0464, 1.2292, 0.9744]], spread: [-0.1696, -0.1228, 0.0027, -0.0001] },   // пальцы лежат на цевье, не заходя внутрь (подобрано по расстоянию до поверхности модели)
+  // MP5 и дробовик (как в CS2): кисть снизу-слева под цевьём, тыльной стороной к камере, пальцы уходят под него; подобрано по расстоянию до модели — не заходит внутрь
+  hk: { p: [-0.0217, -0.0032, 0.0018], f: [0.3159, 0.3547, -0.88], n: [0.5813, 0.8134, -0.0198], curl: 0.9, idx: 0.9, inset: [0.07, 0.034], thumb: 0, td: [0.3514, 0.4327, -0.8302], fc: [[1.3872, 1.1124, 0.859], [-0.25, 0.7871, 0.9866], [0.5484, 0.8274, 1.1256], [1.1838, 0.8612, 1.3]], spread: [-0.0289, 0.0171, -0.0332, 0.0714] },
+  ar: { p: [-0.0275, -0.0208, 0.0244], f: [0.4502, 0.2069, -0.8686], n: [0.6045, 0.7943, -0.0611], curl: 0.9, idx: 0.9, inset: [0.07, 0.034], thumb: 0, td: [0.3141, 0.4585, -0.8313], fc: [[1.5, 1.1355, 0], [0.1164, 0.6292, 0.14], [0.6772, 0.5986, 0.2451], [1.2031, 0.6423, 0.3125]], spread: [-0.0646, -0.1494, -0.0314, 0.0099] },
+  pump: { p: [-0.0207, -0.0183, -0.0021], f: [0.3394, 0.3168, -0.8857], n: [0.585, 0.8008, -0.1286], curl: 0.9, idx: 0.9, inset: [0.07, 0.034], thumb: 0, td: [0.2908, 0.4876, -0.8232], fc: [[1.3504, 0.9031, 1.1157], [0.0298, 0, 0.986], [0.5686, 0.6616, 0.8949], [1.1942, 0.9165, 0.8422]], spread: [-0.1757, -0.2155, -0.0304, 0.1782] },
 };
 // правая кисть на пистолетной рукояти: { p, f, n, curl, idx, inset, thumb, td, fc }
 const AWP_MAG = { p: [-0.0156, -0.0269, -0.013], f: [0.5933, 0.4912, -0.6378], n: [0.6546, 0.2316, 0.7196], curl: 0.6, idx: 0.6, inset: [0.085, 0.03], thumb: 0.1364, td: [0.9246, 0.3057, -0.2272], fc: [[-0.0243, 0.8816, 1.2644], [0.618, 1.2905, 1.267], [1.0836, 1.2418, 1.1302], [0.9657, 1.2232, 1.0675]], spread: [0.1971, -0.0283, 0.1926, 0.0003] };   // левая кисть держит магазин AWP снизу-слева (от середины нижнего края)
@@ -716,11 +887,18 @@ const GRIP_R = {
   ak: { idx: 1.1, pFar: [0, -0.025, 0.009] },   // указательный на спуске, согнут (кисть близко к камере — иначе палец торчит снизу вдоль ствольной коробки)
   // AWP: кисть справа на рукояти под прикладом, слева видна только подушечка указательного в спусковой скобе
   bolt: { p: [0.0086, -0.0184, -0.0011], f: [0.0246, 0.1659, -0.9858], n: [-0.9819, -0.0414, -0.1849], curl: 0.95, idx: 1, inset: [0.07, 0.03], thumb: 0.7032, td: [-0.8416, 0.0865, -0.5332], fc: [[1.0959, 0.9715, 0.6849], [1.1614, 1.2748, 0.4755], [0.8776, 1.75, 1.276], [1.2925, 1.325, 0.7626]], spread: [0.0318, 0.0226, -0.0005, -0.0357] },   // большой палец — в отверстии приклада
+  // дробовик: ладонь справа на шейке приклада, большой палец лежит поперёк неё сверху — самая заметная часть хвата в CS2
+  pump: { p: [0.0365, 0.0448, -0.0426], f: [-0.1656, -0.4875, -0.8573], n: [-0.8715, -0.49, -0.0169], curl: 1, idx: 0.75, inset: [0.07, 0.03], thumb: 1.1792, td: [-0.8219, 0.0982, -0.5612], fc: [[1.0691, 0.9366, 0.7134], [1.0616, 0.9357, 0.7652], [1.2535, 1.1196, 1.0422], [1.1922, 0.876, 0.9718]], spread: [0.0039, 0.0027, -0.0318, 0.0136] },
+  hk: { p: [0.0116, -0.0104, 0.0098], f: [0.0875, 0.199, -0.9761], n: [-0.9949, -0.0385, -0.0934], curl: 0.95, idx: 0.9, inset: [0.07, 0.03], thumb: 0.2672, td: [-0.4434, 0.5265, -0.7254], fc: [[0.7501, 0.7592, 1.1697], [0.7565, 0.8804, 1.1056], [0.9856, 1.0755, 1.209], [1.5, 0.9752, 0.878]], spread: [0.0149, 0.0044, -0.0016, -0.0507] },
+  ar: { p: [0.0101, -0.0049, 0.0016], f: [0.0653, 0.282, -0.9572], n: [-0.9979, 0.0343, -0.0543], curl: 0.95, idx: 0.9, inset: [0.07, 0.03], thumb: 0.55, td: [-0.5, -0.05, -0.86], fc: [[0.25, 0.75, 0.6], [0.5268, 0.9861, 0.7395], [0.7809, 1.1945, 0.788], [1.0477, 1.4204, 0.8267]], spread: [0.0014, -0.0011, 0, 0.0025] },
 };
 // плечо (смещение от позы привязки) и точка, куда смотрит локоть (pole), в системе камеры
 const ARM = {
   // АК: локоть внизу слева — предплечье уходит из-под кисти вниз-влево, как в видео
   ak: { L: { sh: [0.04, -0.1013, -0.2525], pole: [-0.45, -1.309, -0.703] } },
+  hk: { L: { sh: [0.04, -0.1, -0.25], pole: [-0.45, -1.3, -0.7] } },
+  pump: { L: { sh: [0.04, -0.1, -0.25], pole: [-0.45, -1.3, -0.7] } },
+  ar: { L: { sh: [0.04, -0.1, -0.25], pole: [-0.45, -1.3, -0.7] } },
 };
 // левая кисть у рукоятки затвора (перезарядка АК, как в видео): ладонная точка p — смещение от рукоятки, f, n — в системе оружия;
 // arm — плечо и локоть (в системе камеры), пока кисть там: предплечье уходит влево-вниз почти в плоскости экрана
@@ -938,7 +1116,7 @@ export class ViewArms {
     const dist = sh.distanceTo(wrist), over = dist - la * 0.96;
     if (over > 0) {
       // в VR рука обязана дотянуться до контроллера — плечо может уехать дальше
-      const dirW = V().subVectors(wrist, sh).normalize().multiplyScalar(Math.min(over, this.vr ? 0.5 : 0.16));
+      const dirW = V().subVectors(wrist, sh).normalize().multiplyScalar(Math.min(over, this.vr ? 0.5 : this.far ? 0.4 : 0.16));
       const parentInv = H.upper.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
       const scl = H.upper.parent.getWorldScale(V());
       dirW.applyQuaternion(parentInv).divide(scl);
@@ -1191,6 +1369,7 @@ export class ViewAnim {
     const body = wm.inner.children[0];
     const gun = body.getObjectByName('Gun') || body;
     const M = {}; body.traverse((o) => { if (o.name.startsWith('M_')) M[o.name.slice(2)] = o; });
+    this.far = false;
     wm.group.updateMatrixWorld(true);
     const P = wm.parts || {};
     const localBox = (o) => {
@@ -1200,7 +1379,7 @@ export class ViewAnim {
       return b.isEmpty() ? null : b;
     };
     const magBox = localBox(P.Magazine?.o), slideBox = localBox(P.Slide?.o), boltBox = localBox(P.Bolt?.o);
-    this.info = { gun, M, P, kind: wm.vkind || KIND[wm.id] || 'ar', magBox, slideBox, boltBox, gunQ: new THREE.Quaternion() };
+    this.info = { wmg: wm.group, gun, M, P, kind: wm.vkind || KIND[wm.id] || 'ar', magBox, slideBox, boltBox, gunQ: new THREE.Quaternion() };
   }
 
   play(name, opts = {}) {
@@ -1210,11 +1389,11 @@ export class ViewAnim {
     if (name === 'reload') {
       if (kind === 'usps') c = uspsReload(opts.empty);
       else if (isPistol(kind)) c = pistolReload(opts.empty);
-      else if (kind === 'pump') c = shotgunReload(Math.max(1, opts.n || 1), opts.empty);
-      else c = kind === 'ak' ? akReload() : kind === 'bolt' ? awpReload(opts.dur) : rifleReload(kind, opts.empty);
+      else if (kind === 'pump') c = pumpReload(Math.max(1, opts.n || 1), opts.empty);
+      else c = kind === 'ak' ? akReload() : kind === 'bolt' ? awpReload(opts.dur) : magReload(kind, opts.empty);
       c.dur = c.dur || opts.dur;
-    } else if (name === 'inspect') c = kind === 'ak' ? akInspect() : kind === 'usps' ? uspsInspect() : kind === 'bolt' ? awpInspect() : inspectClip(kind);
-    else if (name === 'cycle') c = kind === 'bolt' ? awpCycle() : null;
+    } else if (name === 'inspect') c = kind === 'ak' ? akInspect() : kind === 'usps' ? uspsInspect() : kind === 'bolt' ? awpInspect() : kind === 'hk' ? hkInspect() : kind === 'ar' ? arInspect() : kind === 'pump' ? pumpInspect() : inspectClip(kind);
+    else if (name === 'cycle') c = kind === 'bolt' ? awpCycle() : kind === 'pump' ? pumpCycle() : null;
     else if (name === 'draw') c = drawClip(kind, opts);
     if (!c) return 0;
     // АК теперь в настоящем размере ближе к камере: смещения старых клипов уменьшаем, чтобы на экране движение было прежним
@@ -1241,8 +1420,13 @@ export class ViewAnim {
     const c = this.clip; if (!c) return o;
     this.t += dt / c.dur;
     const t = Math.min(1, this.t);
-    (c.spline ? keyedCR : keyed)(c.gun, t, o);
+    if (c.gun) (c.spline ? keyedCR : keyed)(c.gun, t, o);
     if (c.rot) { keyedQ(c.rot, t, this.q); this.qOn = true; }
+    if (c.abs) {   // поза в системе камеры → сдвиг и поворот поверх покоя
+      const A = c.absT || (c.absT = absTrack(c, this.wm)), p = keyedCR(A.pos, t, _kp); keyedQ(A.rot, t, this.q); this.qOn = true;
+      _v.copy(A.piv).applyQuaternion(this.q); o[3] = p[0] - _v.x - A.hip.x; o[4] = p[1] - _v.y - A.hip.y; o[5] = p[2] - _v.z - A.hip.z;
+      this.q.multiply(A.ri);
+    }
     while (c.ev && this.evI < c.ev.length && c.ev[this.evI][0] <= t) { this.fire(c.ev[this.evI][1]); this.evI++; }
     if (this.t >= 1) { this.clip = null; this.name = ''; }
     return o;
@@ -1280,6 +1464,8 @@ export class ViewAnim {
       const part = (name, rows, fn) => { const p = P[name]; if (!p || !rows) return; keyed(rows, t, tmp); fn(p, tmp[0]); };
       if (c) {
         part('ChargingHandle', c.ch, (p, v) => { p.o.position.set(p.p.x, p.p.y, p.p.z + v); });
+        // MP5: рукоятка, отведённая назад, поворачивается вверх в вырез и стоит на задержке (c.chUp 0..1)
+        if (c.chUp && P.ChargingHandle) P.ChargingHandle.o.quaternion.copy(P.ChargingHandle.q).multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), -0.7 * keyed(c.chUp, t, tmp)[0]));
         // USP-S: затвор, курок, ствол с глушителем и рычаг задержки — вместе (c.catch — рычаг задержки 0..1)
         if (I.kind === 'usps') { if (c.slide) uspsMech(P, keyed(c.slide, t, tmp)[0], c.catch ? keyed(c.catch, t, [0])[0] : 0, 9); }
         else part('Slide', c.slide, (p, v) => { p.o.position.set(p.p.x, p.p.y, p.p.z + 0.024 * v); });
@@ -1292,6 +1478,7 @@ export class ViewAnim {
         }
       }
     }
+    this.far = false;
     wm.group.updateMatrixWorld(true);
     if (!A || !A.ok || !A.group.visible) { A && (A.shell.visible = false); return; }
     A.group.updateMatrixWorld(true);
@@ -1371,7 +1558,8 @@ export class ViewAnim {
     // действует, пока кисть на хвате (с магазином, у кармана и т. п. — обычные плечо и локоть)
     // у некоторых целей своё плечо и локоть (левая кисть у рукоятки затвора — CH_POSE[…].arm)
     const arm = vr ? null : window.__garm || ARM[I.kind], shL0 = A.L.shoulder, shR0 = A.R.shoulder;
-    const armOf = (side, name) => name === 'grip' ? arm?.[side] : vr || side !== 'L' ? null : OPEN_K[name] ? (window.__open || OPEN_L).arm
+    this.far = !vr && !!c?.abs;   // осмотр и перезарядка с выносом оружия вперёд: плечо идёт следом, чтобы кисть не отрывалась от рукояти
+    const armOf = (side, name) => name === 'grip' ? arm?.[side] : vr || side !== 'L' ? null : LH[name] ? (window['__lh_' + name] || LH[name]).arm : OPEN_K[name] ? (window.__open || OPEN_L).arm
       : name === 'cradle' ? (window.__cradle || CRADLE_L[I.kind] || CRADLE_L.ak).arm : CH_POSE[name] ? (window['__' + name] || CH_POSE[name][I.kind])?.arm : null;
     const armSet = (H, side, k, sh0, pole0) => {
       const a = armOf(side, k.a), b = armOf(side, k.b), wa = a ? 1 - k.u : 0, wb = b ? k.u : 0;
@@ -1458,6 +1646,12 @@ export class ViewAnim {
     const g = this.info.gun;
     return g.worldToLocal(m.getWorldPosition(V())).toArray();
   }
+  // центр детали в мире (по её вершинам)
+  partCenter(name) {
+    const o = this.info.P[name].o, c = this.info.pc || (this.info.pc = {});
+    if (!c[name]) { const b = new THREE.Box3(), inv = o.matrixWorld.clone().invert(), v = V(); o.traverse((m) => { if (!m.isMesh) return; const a = m.geometry.attributes.position, M = inv.clone().multiply(m.matrixWorld); for (let i = 0; i < a.count; i++) b.expandByPoint(v.fromBufferAttribute(a, i).applyMatrix4(M)); }); c[name] = b.getCenter(V()); }
+    return o.localToWorld(c[name].clone());
+  }
   partPos(name, local) {
     const p = this.info.P[name]; if (!p) return null;
     return this.info.gun.worldToLocal(p.o.localToWorld(V(...local))).toArray();
@@ -1493,6 +1687,17 @@ export class ViewAnim {
   targetL(name) {
     const I = this.info, kind = I.kind;
     const pump = I.P.Pump ? I.P.Pump.o.position.z - I.P.Pump.p.z : 0;
+    const h = window['__lh_' + name] || LH[name];
+    if (h) {
+      const cq = this.camera.getWorldQuaternion(new THREE.Quaternion()), gq = I.gun.getWorldQuaternion(new THREE.Quaternion()), dq = h.cam ? cq : gq, d = (v) => V(...v).normalize().applyQuaternion(dq);
+      let p;
+      if (h.cp) p = this.camera.localToWorld(V(...h.cp));
+      else if (h.mag && I.magBox) p = I.P.Magazine.o.localToWorld(V(I.magBox.getCenter(_v).x, I.magBox.min.y, I.magBox.getCenter(_v3).z));
+      else if (h.part && I.P[h.part]) p = this.partCenter(h.part).add(V(...(h.p || [0, 0, 0])).applyQuaternion(gq));
+      else { const g = h.g || [0, -0.1, -0.1]; p = I.wmg.localToWorld(V(g[0], g[1], g[2] + (h.pump ? pump : 0))); }
+      if (h.off) p.add(V(...h.off).applyQuaternion(cq));
+      return { p, f: d(h.f), n: d(h.n), td: h.td ? d(h.td) : null, curl: h.curl ?? 0.3, idx: h.idx ?? h.curl ?? 0.3, inset: h.inset, thumb: h.thumb, fc: h.fc, spread: h.spread };
+    }
     switch (name) {
       case 'pocket': return this.camTarget([-0.22, -0.62, -0.12], [0.1, 1, -0.4], [1, 0, 0], 0.7);
       case 'open': case 'open2': case 'open3': case 'open4': {

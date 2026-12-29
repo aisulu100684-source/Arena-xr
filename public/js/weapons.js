@@ -1,10 +1,10 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612291322';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612291322';
-import { buildKnife, KNIVES } from './knife.js?v=202612291322';
-import { settings, IS_MOBILE } from './settings.js?v=202612291322';
-import { GLOVE_IDS } from './charmat.js?v=202612291322';
+import { assets } from './assets.js?v=202612291352';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612291352';
+import { buildKnife, KNIVES } from './knife.js?v=202612291352';
+import { settings, IS_MOBILE } from './settings.js?v=202612291352';
+import { GLOVE_IDS } from './charmat.js?v=202612291352';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -21,7 +21,7 @@ export const WEAPONS = {
     name: 'MP5', cls: 'Пистолет-пулемёт', model: 'real/smg', real: true, len: 0.7, att: 0.165,
     dmg: 19, head: 1.8, rpm: 800, auto: true, mag: 30, reload: 1.9, pellets: 1, spread: [0.035, 0.006], recoil: 1.0, range: 35, mobility: 0.97,
     mounts: { optic: 'marker', under: 'marker' }, relief: 0.17,
-    hand: [0.15, -0.15, -0.37], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.1192, -0.2295, -0.268], hipRot: [-0.036, -0.081, 0.11], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
   },
   ak: {
     name: 'AK-47', cls: 'Штурмовая винтовка', model: 'real/ak', real: true, len: 0.88, att: 0.165,
@@ -40,13 +40,13 @@ export const WEAPONS = {
     name: 'M4A1', cls: 'Карабин', model: 'real/m4', real: true, len: 0.84, att: 0.165,
     dmg: 27, head: 2.0, rpm: 760, auto: true, mag: 30, reload: 2.1, pellets: 1, spread: [0.04, 0.003], recoil: 1.2, range: 75, mobility: 0.92,
     mounts: { optic: 'marker', under: 'marker' }, relief: 0.17,
-    hand: [0.15, -0.15, -0.37], slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2', 'scope-3'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.1628, -0.2003, -0.392], hipRot: [0.0145, -0.016, 0.03], slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2', 'scope-3'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
   },
   shotgun: {
     name: 'M870', cls: 'Дробовик', model: 'real/shotgun', real: true, len: 1.03, att: 0.165,
     dmg: 14, head: 1.5, rpm: 70, auto: false, mag: 6, reload: 2.6, pellets: 9, spread: [0.075, 0.055], recoil: 3.2, range: 14, mobility: 0.93,
     mounts: { optic: [0.33, 0.47], under: 'marker' }, relief: 0.2,
-    hand: [0.15, -0.148, -0.37], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.1229, -0.1965, -0.3002], hipRot: [-0.0334, -0.0577, 0.05], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
   },
   sniper: {
     name: 'AWP', cls: 'Снайперская винтовка', model: 'real/awp', real: true, len: 1.18, att: 0.165,
