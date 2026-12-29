@@ -72,6 +72,8 @@ h3{font-size:15px;margin:18px 0 8px;color:var(--acc2);font-weight:600}
 .skin{border:2px solid transparent;border-radius:10px;padding:0;overflow:hidden;background:#141a22;min-height:0;display:flex;flex-direction:column}
 .skin i{display:block;height:46px}
 .skin span{font-size:12px;padding:5px 4px;text-align:center}
+.own-skins{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.skin.own i{height:80px}
 .skin.on{border-color:var(--acc)}
 
 /* настройки */

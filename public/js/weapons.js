@@ -1,10 +1,10 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612291228';
-import { makeSkinMaterial, makeTexturedSkinMaterial } from './skins.js?v=202612291228';
-import { buildKnife, KNIVES } from './knife.js?v=202612291228';
-import { settings } from './settings.js?v=202612291228';
-import { GLOVE_IDS } from './charmat.js?v=202612291228';
+import { assets } from './assets.js?v=202612291322';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612291322';
+import { buildKnife, KNIVES } from './knife.js?v=202612291322';
+import { settings, IS_MOBILE } from './settings.js?v=202612291322';
+import { GLOVE_IDS } from './charmat.js?v=202612291322';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 
@@ -156,11 +156,19 @@ export function validLoadout(l) {
     if (w === 'pistol' && PISTOLS[src.model]) out[w].model = src.model;
     const sl = wdef(w, out[w]).slots;   // у пистолета обвесы — по выбранной модели
     for (const s of ['optic', 'muzzle', 'under', 'side']) if (sl[s].includes(src[s])) out[w][s] = src[s];
-    if (typeof src.skin === 'string') out[w].skin = src.skin;
+    if (Object.hasOwn(SKIN_BY_ID, src.skin)) out[w].skin = src.skin;
+    // у каждой модели пистолета запоминается свой скин
+    if (w === 'pistol' && src.skins && typeof src.skins === 'object') { const m = {}; for (const id of PISTOL_IDS) if (Object.hasOwn(SKIN_BY_ID, src.skins[id])) m[id] = src.skins[id]; out[w].skins = m; }
     if (w === 'knife' && KNIVES[src.model]) out[w].model = src.model;
   }
   out.gloves = l && GLOVE_IDS.includes(l.gloves) ? l.gloves : 'default';
   return out;
+}
+
+/** Меняет модель пистолета в cfg вместе с её скином (роспись чужой модели не подходит). */
+export function setPistolModel(cfg, model) {
+  const skins = { ...cfg.skins, [cfg.model]: cfg.skin }, s = SKIN_BY_ID[skins[model] ?? cfg.skin];
+  return { ...cfg, skins, model, skin: s && skinFits(s, 'pistol', wdef('pistol', { model }).model) ? s.id : 'default' };
 }
 
 // Итоговые характеристики с учётом обвесов
@@ -236,12 +244,20 @@ function partOf(name) {
 // Клонирует модель и назначает материалы скина.
 // У реалистичных моделей скин рисуется поверх их PBR-текстур (нормали и износ сохраняются).
 const SKINNABLE = /^(Weapon|Cover|Scope)(\.\d+)?$/;   // Blender добавляет .001 к одинаковым именам
-function cloneSkinned(name, skin, envMap) {
+function cloneSkinned(name, skin, envMap, half = false) {
   const src = assets.weapons[name];
   const obj = src.clone(true);
+  // авторский скин: роспись только на своей модели, обвесы и чужие модели остаются заводскими
+  const art = SKIN_BY_ID[skin]?.art === name, srcMeshes = [];
+  if (SKIN_BY_ID[skin]?.art) {
+    if (art) { src.traverse((o) => { if (o.isMesh) srcMeshes.push(o); }); src.updateMatrixWorld(true); }
+    else skin = 'default';
+  }
+  let mi = 0;
   obj.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true;
+    if (art) { const am = makeArtMaterial(skin, name, srcMeshes[mi++], envMap, half); if (am) { o.material = am; return; } }
     if (o.material.map) { // текстурированная модель
       o.material = SKINNABLE.test(o.material.name) ? makeTexturedSkinMaterial(skin, o.material, envMap) : texturedPlain(o.material, envMap);
       return;
@@ -370,7 +386,7 @@ export function buildWeapon(id, cfg, opts = {}) {
   inner.scale.setScalar(s);
   group.add(inner);
   const env = opts.envMap || null;
-  const body = cloneSkinned(w.model, cfg.skin, env);
+  const body = cloneSkinned(w.model, cfg.skin, env, !opts.hires && (!!opts.lite || IS_MOBILE));
   inner.add(body);
   // детали, которые двигаются при выстреле и перезарядке
   const parts = {};

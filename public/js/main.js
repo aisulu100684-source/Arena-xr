@@ -6,22 +6,22 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612291228';
-import { TouchControls } from './touch.js?v=202612291228';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612291228';
-import { World, MAPS } from './world.js?v=202612291228';
-import { Player } from './player.js?v=202612291228';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef } from './weapons.js?v=202612291228';
-import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612291228';
-import { skinTime } from './skins.js?v=202612291228';
-import { ViewAnim } from './viewarms.js?v=202612291228';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612291228';
-import { Bot } from './bots.js?v=202612291228';
-import { FX, Audio } from './fx.js?v=202612291228';
-import { HUD } from './hud.js?v=202612291228';
-import { Net } from './net.js?v=202612291228';
-import { initUI, toast } from './ui.js?v=202612291228';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612291228';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612291322';
+import { TouchControls } from './touch.js?v=202612291322';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612291322';
+import { World, MAPS } from './world.js?v=202612291322';
+import { Player } from './player.js?v=202612291322';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel } from './weapons.js?v=202612291322';
+import { knifeName, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612291322';
+import { skinTime, trimArt } from './skins.js?v=202612291322';
+import { ViewAnim } from './viewarms.js?v=202612291322';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612291322';
+import { Bot } from './bots.js?v=202612291322';
+import { FX, Audio } from './fx.js?v=202612291322';
+import { HUD } from './hud.js?v=202612291322';
+import { Net } from './net.js?v=202612291322';
+import { initUI, toast } from './ui.js?v=202612291322';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612291322';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -441,7 +441,7 @@ function equipId(id, silent) {
   if (state.vr) hud.attachGunAmmo(wm);
   if (!silent) audio.click(900, 0.15);
 }
-function effLoadout() { return modePistol ? { ...userLoadout, pistol: { ...userLoadout.pistol, model: modePistol } } : userLoadout; }
+function effLoadout() { return modePistol ? { ...userLoadout, pistol: setPistolModel(userLoadout.pistol, modePistol) } : userLoadout; }
 function setLoadout(lo) {
   userLoadout = validLoadout(lo); loadout = effLoadout();
   applyPistol(loadout); W.ammo.pistol = Math.min(W.ammo.pistol ?? WEAPONS.pistol.mag, WEAPONS.pistol.mag);
@@ -1471,7 +1471,8 @@ function previewWeapon(id) {
   if (!state.assetsReady) { state.arsenalWeapon = id; return; }
   if (arsenal.model) { arsenal.model.group.removeFromParent(); disposeWeapon(arsenal.model); }
   arsenal.id = id;
-  arsenal.model = buildWeapon(id, userLoadout[id], { lite: true, envMap });
+  arsenal.model = buildWeapon(id, userLoadout[id], { lite: true, hires: true, envMap });
+  trimArt([...WEAPON_ORDER.map(w => userLoadout[w].skin), ...WEAPON_ORDER.map(w => loadout[w].skin)]);
   arsenal.pivot?.removeFromParent();
   arsenal.pivot = new THREE.Group(); arsenal.scene.add(arsenal.pivot);
   const g = arsenal.model.group;

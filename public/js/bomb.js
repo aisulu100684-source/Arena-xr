@@ -11,8 +11,8 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/caravan.js).
 import * as THREE from 'three';
-import { WEAPONS, PISTOLS } from './weapons.js?v=202612291228';
-import { SKINS } from './skins.js?v=202612291228';
+import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202612291322';
+import { randomSkin } from './skins.js?v=202612291322';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -150,7 +150,6 @@ export class BombMode {
     for (let k = 0; k < nMine; k++) c.addBot(i++, my, true, diff);
     for (let k = 0; k < nOther; k++) c.addBot(i++, other, false, diff);
     this.ents = [me, ...c.bots];
-    for (const e of this.ents) e.skin = pick(SKINS).id;
     if (!this.obj) {
       this.obj = { c4: buildC4(), marker: markerSprite() };
       this.obj.c4.scale.setScalar(1.15); this.obj.c4.visible = false;
@@ -575,8 +574,9 @@ export class BombMode {
     if (!T && b.inv.primary && !b.kit && b.money >= 400 && Math.random() < 0.7) buy('kit');
   }
   armBot(b) {
-    const id = b.inv.primary || 'pistol';
-    b.arm(id, { optic: id === 'sniper' ? 'builtin' : 'none', muzzle: 'none', under: 'none', side: 'none', skin: b.skin || 'default', model: id === 'pistol' ? b.inv.pistol : undefined });
+    const id = b.inv.primary || 'pistol', model = id === 'pistol' ? b.inv.pistol : undefined, wm = wdef(id, { model }).model;
+    const skin = (b.skins ??= {})[wm] ??= randomSkin(id, wm);   // свой скин на каждый ствол на весь матч
+    b.arm(id, { optic: id === 'sniper' ? 'builtin' : 'none', muzzle: 'none', under: 'none', side: 'none', skin, model });
   }
 
   // вид бомбы от первого лица: внизу перед камерой, клавиатурой к себе; при закладке опускается и «набирается код»

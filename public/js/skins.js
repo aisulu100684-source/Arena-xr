@@ -19,8 +19,37 @@ export const SKINS = [
   { id: 'lava', name: 'Лава', type: 9, c: ['#1a0d08', '#ff5a00', '#ffd000', '#2a120a'], css: 'radial-gradient(circle at 40% 50%,#ffd000,#ff5a00 30%,#1a0d08 60%)' },
   { id: 'ice', name: 'Лёд', type: 10, c: ['#bfe8ff', '#5fb4e8', '#ffffff', '#2a6fa0'], rough: 0.12, css: 'linear-gradient(135deg,#fff,#bfe8ff 40%,#5fb4e8 70%,#2a6fa0)' },
   { id: 'redline', name: 'Красная линия', type: 11, c: ['#151515', '#d61f2c', '#e9e9e9', '#0a0a0a'], css: 'linear-gradient(160deg,#151515 55%,#d61f2c 56% 62%,#151515 63%)' },
+  // --- авторские скины: расписаны под конкретную модель (scripts/skins, картинки в assets/skins) ---
+  { id: 'ak-firebird', name: 'Жар-птица', art: 'real/ak', bump: 1.0 },
+  { id: 'ak-kintsugi', name: 'Кинцуги', art: 'real/ak', bump: 1.0 },
+  { id: 'm4-typhoon', name: 'Тайфун', art: 'real/m4', bump: 0.8 },
+  { id: 'm4-circuit', name: 'Микросхема', art: 'real/m4', bump: 1.0, glow: 1.6 },
+  { id: 'awp-aurora', name: 'Северное сияние', art: 'real/awp', bump: 0.6, glow: 0.35 },
+  { id: 'awp-koi', name: 'Карпы кои', art: 'real/awp', bump: 0.8 },
+  { id: 'deagle-scroll', name: 'Золотая вязь', art: 'real/deagle', bump: 1.4 },
+  { id: 'deagle-canyon', name: 'Каньон', art: 'real/deagle', bump: 1.2 },
+  { id: 'usp-city', name: 'Ночной город', art: 'real/usps', bump: 0.5, glow: 1.5 },
+  { id: 'usp-sakura', name: 'Сакура', art: 'real/usps', bump: 0.8 },
+  { id: 'm1911-deco', name: 'Ар-деко', art: 'real/pistol', bump: 1.2 },
+  { id: 'm1911-malachite', name: 'Малахит', art: 'real/pistol', bump: 0.8 },
+  { id: 'mp5-arcade', name: 'Аркада', art: 'real/smg', bump: 0.7 },
+  { id: 'mp5-viper', name: 'Гадюка', art: 'real/smg', bump: 1.4 },
+  { id: 'm870-khokhloma', name: 'Хохлома', art: 'real/shotgun', bump: 0.6 },
+  { id: 'm870-raider', name: 'Рейдер', art: 'real/shotgun', bump: 1.0 },
+  { id: 'knife-amber', name: 'Янтарь', only: 'knife', type: 12, c: ['#7a2a04', '#ff9a1f', '#ffe08a', '#2a0d02'], rough: 0.08, css: 'radial-gradient(circle at 35% 35%,#ffe08a,#ff9a1f 35%,#7a2a04 75%,#2a0d02)' },
+  { id: 'knife-damask', name: 'Полночный дамаск', only: 'knife', type: 13, c: ['#10131f', '#6f7fd8', '#d9e2f5', '#8a3fb0'], rough: 0.25, css: 'repeating-radial-gradient(ellipse at 20% 120%,#10131f 0 4px,#6f7fd8 5px 6px,#10131f 7px 11px,#8a3fb0 12px 13px)' },
 ];
+for (const s of SKINS) if (s.art) { s.type = 0; s.css = `url(assets/skins/${s.id}_t.webp) center/cover`; }
+/** Скины, которые подходят оружию: общие + расписанные под его модель (model — 'real/ak' и т.п.). */
+export const skinFits = (s, id, model) => (s.art ? s.art === model : s.only ? s.only === id : true);
+export const skinsFor = (id, model) => [...SKINS.filter(s => (s.art || s.only) && skinFits(s, id, model)), ...SKINS.filter(s => !s.art && !s.only)];
 export const SKIN_BY_ID = Object.fromEntries(SKINS.map(s => [s.id, s]));
+/** Случайный скин для бота: через раз — авторский для этой модели. */
+export function randomSkin(id, model) {
+  const own = SKINS.filter(s => (s.art || s.only) && skinFits(s, id, model)), any = SKINS.filter(s => !s.art && !s.only);
+  const from = own.length && Math.random() < 0.5 ? own : any;
+  return from[(Math.random() * from.length) | 0].id;
+}
 
 export const skinTime = { value: 0 };
 
@@ -69,6 +98,19 @@ const PATTERN = /* glsl */`
     skCol = mix(uC0, uC3, sk_noise(sp*5.0)); skEmit = mix(uC1, uC2, crack) * crack * 4.0; skRough=0.85;
   #elif SKIN_TYPE == 10
     float fr = sk_fbm(sp*2.5); skCol = mix(uC3, uC0, fr); skCol = mix(skCol, uC2, smoothstep(0.62,0.75,sk_fbm(sp*6.0))); skRough = 0.12; skMetal = 0.1; skEmit = uC1*0.08;
+  #elif SKIN_TYPE == 12
+    // янтарь: глубина (узор «под» поверхностью смещён взглядом), прожилки мёда, пузырьки и золотые искры
+    vec3 vd = normalize(vViewPosition); vec3 dp = sp * 0.9 + vd * 0.10;
+    float am = sk_fbm(dp*1.6 + 2.0*sk_fbm(dp*0.9)); float vein = abs(sk_fbm(dp*2.3+7.0)-0.5);
+    skCol = mix(uC3, uC0, smoothstep(0.25,0.45,am)); skCol = mix(skCol, uC1, smoothstep(0.42,0.62,am)); skCol = mix(skCol, uC2, smoothstep(0.045,0.0,vein)*0.75);
+    vec3 bq = dp*9.0; vec3 bi = floor(bq); float bh = sk_hash(bi); float bub = step(0.965,bh)*smoothstep(0.30,0.22,length(fract(bq)-0.5)); skCol = mix(skCol, uC2, bub*0.6);
+    float spk = step(0.988, sk_hash(floor(sp*55.0))); skCol += uC2*spk*0.5;
+    skEmit = skCol * (0.10 + 0.22*smoothstep(0.45,0.65,am)); skRough = 0.09; skMetal = 0.15;
+  #elif SKIN_TYPE == 13
+    // дамаск: слоистая сталь волнами, протравленные слои темнее; цвет побежалости вдоль клинка
+    float wv = sk_fbm(sp*vec3(0.8,1.3,0.8))*9.0 + sp.y*5.0 + sin(sp.x*2.2)*0.8; float lay = 0.5+0.5*sin(wv*6.2831);
+    float ln = smoothstep(0.35,0.75,lay); float hue = 0.5+0.5*sin(sp.x*1.3 + sk_noise(sp*1.1)*2.5);
+    vec3 heat = mix(uC1, uC3, hue); skCol = mix(uC0, mix(heat, uC2, 0.35*lay), ln); skRough = mix(0.5, 0.2, ln); skMetal = 1.0;
   #elif SKIN_TYPE == 11
     skCol = uC0; float band = abs(sp.y*1.0 + sp.x*0.25 - 0.35); if(band<0.06) skCol = uC1; if(band<0.015) skCol=uC2; skRough=0.45; skMetal=0.3;
   #endif
@@ -95,7 +137,7 @@ export function makeSkinMaterial(skinId, part, baseColor, envMap) {
     const darken = part === 'accent' ? 0.45 : 1;
     const uniforms = {
       uSkinTime: skinTime, uC0: { value: cols[0].multiplyScalar(darken) }, uC1: { value: cols[1].multiplyScalar(darken) },
-      uC2: { value: cols[2].multiplyScalar(darken) }, uC3: { value: cols[3].multiplyScalar(darken) }, uSkinScale: { value: 1.0 },
+      uC2: { value: cols[2].multiplyScalar(darken) }, uC3: { value: cols[3].multiplyScalar(darken) }, uSkinScale: { value: skin.only ? 2.4 : 1.0 },   // у ножей узор мельче
     };
     mat.userData.skinUniforms = uniforms;
     mat.onBeforeCompile = (sh) => {
@@ -108,7 +150,8 @@ export function makeSkinMaterial(skinId, part, baseColor, envMap) {
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + PATTERN + '\n diffuseColor.rgb = skCol;')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if(skRough>=0.0) roughnessFactor = skRough;')
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n if(skMetal>=0.0) metalnessFactor = skMetal;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += skEmit;');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += skEmit;')
+        .replace('#include <opaque_fragment>', (skin.type < 5 || skin.type === 10 || skin.type === 12 ? SOFT_LIGHT : '') + '#include <opaque_fragment>');
     };
     mat.customProgramCacheKey = () => 'skin' + skin.type + (skin.rough ?? 0.2);
   }
@@ -149,11 +192,101 @@ export function makeTexturedSkinMaterial(skinId, src, envMap) {
   diffuseColor.rgb = skCol * clamp(0.5 + skLum * 2.6, 0.45, 1.35);`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, skRough >= 0.0 ? skRough : 0.55, 0.7);')
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = skMetal >= 0.0 ? skMetal : metalnessFactor * 0.25;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += skEmit;');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += skEmit;')
+        .replace('#include <opaque_fragment>', (skin.type < 5 || skin.type === 10 || skin.type === 12 ? SOFT_LIGHT : '') + '#include <opaque_fragment>');
     };
     mat.customProgramCacheKey = () => 'tskin' + skin.type + (skin.rough ?? 0.2) + (hasMap ? 'm' : 'o');
   }
   mat.userData.skinId = skin.id;
   texCache.set(key, mat);
+  return mat;
+}
+
+// ---------- авторские скины: рисунок проецируется на модель сбоку ----------
+// <id>.webp — цвет (альфа: где нанесена краска), <id>_m.webp — R шероховатость (0 — светится), G металл, B рельеф.
+// Пока картинки грузятся (или не загрузились), виден заводской вид.
+const VER = document.querySelector('meta[name=arena-ver]')?.content || 'dev';
+const artCache = new Map();
+function artTexture(url, srgb, half) {
+  const c = document.createElement('canvas'); c.width = c.height = 1;
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = half ? 2 : 8;
+  const im = new Image();
+  im.onload = () => {
+    const k = half ? 0.5 : 1, cv = document.createElement('canvas'); cv.width = im.width * k; cv.height = im.height * k;
+    cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+    t.dispose(); t.image = cv; t.needsUpdate = true;
+  };
+  im.src = url + (VER !== 'dev' ? '?v=' + VER : '');
+  return t;
+}
+/** Текстуры скина; half — вдвое меньше (оружие в руках других игроков). */
+export function artTextures(id, half = false) {
+  const k = id + (half ? '|h' : '');
+  if (!artCache.has(k)) artCache.set(k, { art: artTexture(`assets/skins/${id}.webp`, true, half), mask: artTexture(`assets/skins/${id}_m.webp`, false, half) });
+  return artCache.get(k);
+}
+/** Освобождает видеопамять полноразмерных росписей, кроме keep (картинка остаётся и при показе загрузится снова). */
+export function trimArt(keep) {
+  for (const [k, t] of artCache) if (!k.endsWith('|h') && !keep.includes(k)) { t.art.dispose(); t.mask.dispose(); }
+}
+// мелкие механические детали и прицел остаются заводскими
+const NO_ART = /^(Trigger|Hammer|Rounds?|MagRounds|BoltCarrier|Bolt|ChargingHandle|MagRelease|Selector|Safety|Barrel|RearSight|OpticRail|SlideCatch|SlideStop|BoltStop|SightGlow|Glass)(_\d+)?$/;
+const ART_MATS = { 'real/awp': /^Weapon\.00[58]$/ };
+// какую часть модели занимает рисунок, метры [x0, y0, x1, y1] в координатах модели (+X — дуло): ствол не красится — весь размер картинки идёт на роспись
+export const ART_BOX = {
+  'real/ak': [-0.4514, -0.2417, 0.184, 0.0062], 'real/m4': [-0.2481, -0.2509, 0.366, 0.0052], 'real/awp': [-0.2095, -0.1885, 0.4475, -0.0505],
+  'real/deagle': [-0.0521, -0.1514, 0.2179, 0.0023], 'real/usps': [-0.026, -0.145, 0.3278, 0.0022], 'real/pistol': [-0.0392, -0.1486, 0.1784, 0],
+  'real/smg': [-0.4106, -0.2851, 0.235, -0.011], 'real/shotgun': [-0.3852, -0.2038, 0.42, 0],
+};
+// Светлая краска под ярким солнцем не должна «гореть» и давать ореол: яркость выше 0.4 плавно сжимается к 0.8 (свечение неона не трогаем).
+const SOFT_LIGHT = `{ vec3 lc = outgoingLight - totalEmissiveRadiance; float lm = max(lc.r, max(lc.g, lc.b)), ov = max(lm - 0.4, 0.0);
+    outgoingLight = totalEmissiveRadiance + lc * ((lm - ov + ov / (1.0 + ov / 0.4)) / max(lm, 1e-4)); }\n`;
+const artMats = new Map();
+/** Материал росписи для детали mesh модели name или null, если деталь не красится. */
+export function makeArtMaterial(skinId, name, mesh, envMap, half) {
+  const skin = SKIN_BY_ID[skinId], src = mesh.material;
+  if (NO_ART.test(mesh.name) || !(ART_MATS[name] || /^(Weapon|Cover)(\.\d+)?$/).test(src.name)) return null;
+  const key = [skinId, mesh.uuid, envMap ? 1 : 0, half ? 1 : 0].join('|');
+  if (artMats.has(key)) return artMats.get(key);
+  const [x0, y0, x1, y1] = ART_BOX[name], L = x1 - x0, H = y1 - y0, tx = artTextures(skinId, half);
+  // положение вершины в модели -> координаты рисунка: дуло слева, приклад справа
+  const m = new THREE.Matrix4().set(-1 / L, 0, 0, x1 / L, 0, 1 / H, 0, -y0 / H, 0, 0, 1, 0, 0, 0, 0, 1).multiply(mesh.matrixWorld);
+  // поперёк модели: середина и половина толщины детали — чтобы завернуть рисунок с бока на верх, низ и торцы
+  const bb = (mesh.geometry.boundingBox || (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox)).clone().applyMatrix4(mesh.matrixWorld);
+  const wrap = new THREE.Vector4((bb.min.z + bb.max.z) / 2, (bb.max.z - bb.min.z) / 2, 1 / L, 1 / H);
+  const mat = src.clone(); mat.envMap = envMap; mat.envMapIntensity = 0.9;
+  const uniforms = { uArt: { value: tx.art }, uArtM: { value: tx.mask }, uArtMat: { value: m }, uArtRot: { value: new THREE.Matrix3().setFromMatrix4(mesh.matrixWorld) }, uArtWrap: { value: wrap }, uArtBump: { value: skin.bump ?? 1 }, uArtGlow: { value: skin.glow ?? 0 } };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = 'uniform mat4 uArtMat; uniform mat3 uArtRot; uniform vec4 uArtWrap;\nvarying vec3 vArtP, vArtN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vArtP = (uArtMat * vec4(position, 1.0)).xyz; vArtP.z = max(0.0, uArtWrap.y - abs(vArtP.z - uArtWrap.x)); vArtN = uArtRot * normal;');
+    sh.fragmentShader = `uniform sampler2D uArt, uArtM; uniform float uArtBump, uArtGlow; uniform vec4 uArtWrap; varying vec3 vArtP, vArtN;
+vec3 artBump(vec3 pos, vec3 n, vec2 dH, float fd){ vec3 sx = normalize(dFdx(pos)), sy = normalize(dFdy(pos)); vec3 r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * fd; vec3 g = sign(det) * (dH.x * r1 + dH.y * r2); return normalize(abs(det) * n - g); }
+` + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  vec3 artN = normalize(vArtN);
+  // на гранях, смотрящих вверх/вниз и вперёд/назад, проекция сбоку дала бы полосы: продолжаем рисунок от края бока к середине
+  vec2 artW = smoothstep(vec2(0.6), vec2(0.85), abs(artN.yx)) * sign(artN.yx) * vArtP.z;
+  vec2 vArt = vArtP.xy + vec2(artW.y * uArtWrap.z, -artW.x * uArtWrap.w);
+  vec4 artC = texture2D(uArt, vArt); artC.a *= texture2D(uArt, vArtP.xy).a; vec3 artM = texture2D(uArtM, vArt).rgb;
+  artC.a *= step(0.0, vArt.x) * step(vArt.x, 1.0);
+  const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
+  float artL = dot(diffuseColor.rgb, LW), artB = dot(texture2D(map, vMapUv, 5.0).rgb, LW);
+  float artD = (artL + 0.02) / (artB + 0.02);                         // мелкие детали и потёртости исходной текстуры
+  float artK = artC.a * (1.0 - 0.75 * smoothstep(1.9, 3.2, artD));   // на сколах краски нет
+  float artG = uArtGlow * artK * (1.0 - smoothstep(0.02, 0.10, artM.r));
+  diffuseColor.rgb = mix(diffuseColor.rgb, artC.rgb * clamp(mix(1.0, artD, 0.55), 0.5, 1.25), artK);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, clamp(max(artM.r, 0.1) + (roughnessFactor - 0.5) * 0.18, 0.08, 1.0), artK);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix(metalnessFactor, artM.g, artK);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { vec2 ax = dFdx(vArt), ay = dFdy(vArt); float h0 = artM.b;
+    vec2 dH = vec2(texture2D(uArtM, vArt + ax).b - h0, texture2D(uArtM, vArt + ay).b - h0) * uArtBump * artK;
+    normal = artBump(-vViewPosition, normal, dH, faceDirection); }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += artC.rgb * artG;')
+      .replace('#include <opaque_fragment>', SOFT_LIGHT + '#include <opaque_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'art';
+  mat.userData.skinId = skinId;
+  artMats.set(key, mat);
   return mat;
 }

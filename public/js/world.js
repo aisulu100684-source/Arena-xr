@@ -1,9 +1,9 @@
 // Карта: загрузка, варианты качества материалов, коллизии (BVH), точки появления, свет и небо.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { loadGLTF } from './assets.js?v=202612291228';
-import { settings } from './settings.js?v=202612291228';
-import { NavGrid } from './nav.js?v=202612291228';
+import { loadGLTF } from './assets.js?v=202612291322';
+import { settings } from './settings.js?v=202612291322';
+import { NavGrid } from './nav.js?v=202612291322';
 
 export const MAPS = {
   sponza: {
@@ -22,7 +22,7 @@ export const MAPS = {
   },
   caravan: {
     name: 'Караван-сарай', desc: 'Своя пустынная карта для закладки бомбы: двор A, рынок B, галерея, площадь с колодцем',
-    build: (q) => import('./maps/caravan.js?v=202612291228').then((m) => m.build(q)),
+    build: (q) => import('./maps/caravan.js?v=202612291322').then((m) => m.build(q)),
     probe: [1.6, 3.2], skyTop: 0x4a7fc1, skyHorizon: 0xe8dcc4, fog: 0xe0d4bc,
     sun: { dir: [0.45, 1, 0.35], color: 0xfff1d6, intensity: 3.2 }, hemi: [0xcfe0ff, 0x9a8466, 1.1],
     exclude: (m) => !!m.userData.noCollide, nav: { step: 1.5, probe: [1.6, 3.2] }, bomb: true,
@@ -219,7 +219,7 @@ export class World {
       const p = this.spawns[(Math.random() * this.spawns.length) | 0];
       let score = Math.random() * 4;
       for (const a of avoid) {
-        const d = p.distanceTo(a); score += Math.min(d, 25);
+        const d = p.distanceTo(a); score += Math.min(d, 25); if (d < 2.5) score -= 500;   // точка занята — не ставим одного в другого
         _v.copy(p).y += 1.6; const av = a.clone(); av.y += 1.6;
         if (d < 30 && this.visible(_v, av)) score -= 15;
       }

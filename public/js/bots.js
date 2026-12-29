@@ -1,8 +1,8 @@
 // Боты для одиночной игры: ходят по карте, ищут врагов в прямой видимости и стреляют.
 import * as THREE from 'three';
-import { Avatar } from './avatar.js?v=202612291228';
-import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612291228';
-import { SKINS } from './skins.js?v=202612291228';
+import { Avatar } from './avatar.js?v=202612291322';
+import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612291322';
+import { randomSkin } from './skins.js?v=202612291322';
 
 const NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
 const DIFF = [
@@ -27,6 +27,7 @@ export class Bot {
       tagColor: this.team ? (this.team === 'T' ? '#ffc27a' : '#8cc8ff') : null,
     });
     if (this.team && !opts.friend) this.avatar.hideTag = true;
+    this.avatar.root.visible = false;   // до первого появления бота не видно (иначе все стоят в центре карты)
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.yaw = 0; this.pitch = 0; this.hp = 100; this.alive = false; this.kills = 0; this.deaths = 0;
     this.armor = 0; this.helmet = false;
@@ -38,7 +39,7 @@ export class Bot {
     const id = BOT_WEAPONS[(Math.random() * BOT_WEAPONS.length) | 0];
     const w = WEAPONS[id];
     const pick = (arr) => arr[(Math.random() * arr.length) | 0];
-    this.arm(id, { optic: pick(w.slots.optic), muzzle: pick(w.slots.muzzle), under: pick(w.slots.under), side: 'none', skin: pick(SKINS).id });
+    this.arm(id, { optic: pick(w.slots.optic), muzzle: pick(w.slots.muzzle), under: pick(w.slots.under), side: 'none', skin: randomSkin(id, w.model) });
   }
   // взять оружие (в режиме бомбы — купленное); у пистолета модель — в cfg.model
   arm(id, cfg) {
@@ -58,7 +59,7 @@ export class Bot {
     this.pos.copy(p); this.vel.set(0, 0, 0);
     this.hp = 100; this.alive = true; this.target = null; this.seenT = 0; this.path = null; this.goal = null; this.lastSeen = null;
     this.yaw = yaw; this.pitch = 0; this.spawnT = performance.now(); this.stuckT = 0;
-    this.avatar.respawn();
+    this.avatar.root.visible = true; this.avatar.respawn();
   }
   die() {
     this.hp = Math.min(this.hp, 0); this.alive = false; this.deaths++; this.respawnT = 3.5; this.avatar.die();
