@@ -6,25 +6,25 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301354';
-import { TouchControls } from './touch.js?v=202612301354';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301354';
-import { World, MAPS } from './world.js?v=202612301354';
-import { Player } from './player.js?v=202612301354';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301354';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301354';
-import { skinTime, trimArt } from './skins.js?v=202612301354';
-import { ViewAnim } from './viewarms.js?v=202612301354';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301354';
-import { Bot, sampleNet } from './bots.js?v=202612301354';
-import { FX, Audio } from './fx.js?v=202612301354';
-import { HUD } from './hud.js?v=202612301354';
-import { Net } from './net.js?v=202612301354';
-import { initUI, toast } from './ui.js?v=202612301354';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612301354';
-import { BombNet } from './bombnet.js?v=202612301354';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612301354';
-import { FfaMode } from './shop.js?v=202612301354';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301415';
+import { TouchControls } from './touch.js?v=202612301415';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301415';
+import { World, MAPS } from './world.js?v=202612301415';
+import { Player } from './player.js?v=202612301415';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301415';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301415';
+import { skinTime, trimArt } from './skins.js?v=202612301415';
+import { ViewAnim } from './viewarms.js?v=202612301415';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301415';
+import { Bot, sampleNet } from './bots.js?v=202612301415';
+import { FX, Audio } from './fx.js?v=202612301415';
+import { HUD } from './hud.js?v=202612301415';
+import { Net } from './net.js?v=202612301415';
+import { initUI, toast } from './ui.js?v=202612301415';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612301415';
+import { BombNet } from './bombnet.js?v=202612301415';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612301415';
+import { FfaMode } from './shop.js?v=202612301415';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -786,20 +786,17 @@ const game = {
       if (res.entity) {
         const dmg = (WEAPONS[bot.weaponId]?.noFalloff ? bot.stats.dmg : falloff(bot.stats.dmg, res.dist, bot.stats.range)) * (res.head ? bot.stats.head : 1);
         if (res.entity.isMe) { me.takeDamage(dmg, bot, res.head, bot.weaponId); fx.impact(res.point, d.clone().negate(), 'blood'); }
-        else if (bomb.net) { bomb.hit(bot, res.entity, dmg, res.head, bot.weaponId); fx.impact(res.point, d.clone().negate(), 'blood'); }
         else if (res.entity.isBot) { const killed = res.entity.takeDamage(dmg, bot, res.head, bot.weaponId); fx.impact(res.point, d.clone().negate(), 'blood'); if (killed) onKill(bot, res.entity, bot.weaponId, res.head); }
       } else if (res.normal) { fx.impact(res.point, res.normal, 'wall'); fx.dust(res.point, res.normal); }
     }
     for (const e of ends) fx.tracer(mz, e);
     fx.muzzleFlash(mz, dir, bot.stats.silenced);
     audio.shot(bot.weaponId, bot.stats.silenced, mz, listenerPose());
-    if (bomb.net) bomb.botShot(bot, mz.toArray(), ends.flatMap(e => e.toArray()), bot.weaponId, bot.stats.silenced);
   },
 };
 const modeCtx = {
   scene, world, fx, audio, hud, player, me, bots, camera, W, settings, isTouch: !!touch,
   addBot: (i, team, friend, diff) => bots.push(new Bot(game, i, diff, { team, friend })),
-  dropBot: (b) => { b.dispose(); bots.splice(bots.indexOf(b), 1); },
   clearBots: () => { for (const b of bots) b.dispose(); bots.length = 0; },
   spawnMe: (p, yaw) => respawn(p, yaw), equipId, curId, cfgOf: (id) => loadout[id], setModePistol, refillAmmo, refreshSlots, myPrimary: () => userLoadout.primary, myPistol: () => userLoadout.pistol.model === 'glock' ? 'glock' : 'usp', listener: () => listenerPose(),
   resetScore: () => { state.kills = state.deaths = 0; me.kills = me.deaths = 0; hud.setKD(0, 0); },
@@ -816,7 +813,7 @@ const modeCtx = {
 bomb = new BombMode(modeCtx); ffa = new FfaMode(modeCtx);
 // онлайн «Закладка бомбы» (bombnet.js): на время матча заменяет собой bomb
 const bombLocal = bomb, bombNet = new BombNet({
-  ...modeCtx, net, remotes, onKill, botShot: remoteShot,
+  ...modeCtx, net, remotes, onKill,
   order: (id) => (id === net.id ? state.netInfo?.since : remotes.get(id)?.since) * 1 || Infinity,   // о ком ещё не знаем — в конец очереди
   // без тела: ждать входа в матч или следующего раунда
   deadMe: (p, yaw) => {
@@ -1185,7 +1182,7 @@ function pickTeam(vr, online) {
   if (!vr) touch?.enterFullscreen();
   openTeamPick({
     mapName: MAPS[state.mapId]?.name || '', me: settings.name || 'Вы', live: online,
-    roster: online ? (my) => bombNet.roster(my, settings.teamSize ?? 3) : (my) => botRoster(settings.bots ?? 5, my),
+    roster: online ? () => bombNet.roster() : (my) => botRoster(settings.bots ?? 5, my),
     onPick: (team) => { state.picking = false; startGame(online ? 'online' : 'bomb', vr, team); },
     onCancel: () => { state.picking = false; $('menu').classList.remove('hidden'); },
   });
@@ -1216,7 +1213,7 @@ function startGame(mode, vr, team) {
     bomb.start({ team, n: settings.bots ?? 5, diff: settings.botDiff ?? 1, vr });
   } else if (netBomb) {
     hud.setKD(0, 0); W.prevId = null;
-    bomb.start({ team, size: settings.teamSize ?? 3, diff: settings.botDiff ?? 1, vr });
+    bomb.start({ team, vr });
   } else {
     respawn();
     hud.setKD(0, 0); hud.setHP(100);
@@ -1318,7 +1315,7 @@ function updateGame(dt, now, real = dt) {
   // --- смерть / возрождение ---
   if (!player.alive) {
     state.respawnT -= dt;
-    hud.deathTimer(bomb.active ? 0 : Math.max(0, Math.ceil(state.respawnT)));
+    hud.deathTimer(bomb.active && !bomb.warmup ? 0 : Math.max(0, Math.ceil(state.respawnT)));
     if (!state.killer) { state.killer = { name: state.killerName, weapon: 'fall' }; hud.deathPanel({ name: state.killerName, weaponName: 'Падение' }); }
     // камера поворачивается к убийце (как в CS2)
     const ke = state.killer?.ent;
@@ -1332,6 +1329,7 @@ function updateGame(dt, now, real = dt) {
     if (state.respawnT <= 0) {
       // режим бомбы: ждём следующего раунда и смотрим за союзниками
       if (!bomb.active) { respawn(); if (ffa.active) { ffa.spawnMe(); id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats; } }
+      else if (bomb.warmup) bomb.warmSpawn();
       else if (!state.specStarted) { state.specStarted = true; hud.deathPanel(null); hud.deathRed(false); }
     }
   } else if (!bomb.active && performance.now() - state.lastDamage > 5000 && player.hp < 100) {
@@ -1479,7 +1477,7 @@ function updateGame(dt, now, real = dt) {
     laser.visible = laserDot.visible = true;
   } else laser.visible = laserDot.visible = false;
   // --- другие ---
-  for (const b of bots) b.update(bomb.net ? real : dt, now);
+  for (const b of bots) b.update(dt, now);
   const pnow = performance.now();
   for (const r of remotes.values()) r.update(dt, pnow);
   // --- сеть ---

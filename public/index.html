@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Arena XR — шутер для Meta Quest 3 и ПК</title>
-<meta name="arena-ver" content="202612301354">
-<link rel="stylesheet" href="style.css?v=202612301354">
+<meta name="arena-ver" content="202612301415">
+<link rel="stylesheet" href="style.css?v=202612301415">
 <script type="importmap">
 {
   "imports": {
@@ -43,7 +43,7 @@
   <div id="scoreboard" class="hidden"><h3>Счёт</h3><table><thead><tr><th>Игрок</th><th>Убийства</th><th>Смерти</th></tr></thead><tbody id="sb-body"></tbody></table></div>
   <div id="click-to-play" class="hidden">Нажмите, чтобы играть</div>
   <!-- режим «Закладка бомбы» -->
-  <div id="bm-top"><span class="ct"><b id="bm-ct">0</b><i id="bm-ct-alive">0</i></span><span id="bm-time">0:00</span><span class="t"><i id="bm-t-alive">0</i><b id="bm-t">0</b></span></div>
+  <div id="bm-top"><span class="ct"><b id="bm-ct">0</b><i id="bm-ct-alive">0</i></span><span id="bm-time">0:00</span><span class="t"><i id="bm-t-alive">0</i><b id="bm-t">0</b></span><em id="bm-note"></em></div>
   <div id="bm-cash"><span id="bm-money">$800</span><svg id="cart" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="3.2" fill="#dcfbdf"/><g fill="#2c6a43"><path fill-rule="evenodd" d="M5.7 7H24.6L23 18.2H8.3zM8.98 9.7h1.3v1.9h-1.3zM11.98 9.7h1.3v1.9h-1.3zM14.98 9.7h1.3v1.9h-1.3zM17.98 9.7h1.3v1.9h-1.3zM20.98 9.7h1.3v1.9h-1.3zM9.33 13.5h1.3v1.9h-1.3zM12.18 13.5h1.3v1.9h-1.3zM15.03 13.5h1.3v1.9h-1.3zM17.88 13.5h1.3v1.9h-1.3zM20.73 13.5h1.3v1.9h-1.3z"/><circle cx="9.3" cy="25.4" r="1.5"/><circle cx="22" cy="25.4" r="1.5"/></g><path d="M28.2 3.9L24.2 7.7L22.6 21.9H7.9" fill="none" stroke="#2c6a43" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="bm-money-fx"></span></div>
   <div id="bm-prog" class="hidden"><span id="bm-prog-label"></span><div><i id="bm-prog-fill"></i></div></div>
   <div id="bm-banner" class="hidden"><b id="bm-banner-title"></b><span id="bm-banner-sub"></span></div>
@@ -112,10 +112,6 @@
       <div class="row2">
         <label>Режим <select id="online-mode"><option value="ffa">Каждый сам за себя</option><option value="bomb">Закладка бомбы</option></select></label>
         <label>Карта (для новой комнаты) <select id="online-map"></select></label>
-      </div>
-      <div class="row2" id="online-bomb">
-        <label>Размер команд <select id="online-size"><option value="1">1 на 1</option><option value="2">2 на 2</option><option value="3">3 на 3</option><option value="4">4 на 4</option><option value="5">5 на 5</option></select></label>
-        <label>Боты на пустых местах <select id="online-diff"><option value="0">Новичок</option><option value="1">Боец</option><option value="2">Ветеран</option><option value="3">Элита</option></select></label>
       </div>
       <label id="server-row">Сервер <input id="server" placeholder="общий сервер — оставьте пустым" autocomplete="off" spellcheck="false"></label>
       <p id="p2p-status" class="muted small-note"></p>
@@ -215,7 +211,7 @@
 </div>
 
 <div id="toast"></div>
-<script src="config.js?v=202612301354"></script>
-<script type="module" src="js/main.js?v=202612301354"></script>
+<script src="config.js?v=202612301415"></script>
+<script type="module" src="js/main.js?v=202612301415"></script>
 </body>
 </html>

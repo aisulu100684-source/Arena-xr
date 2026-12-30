@@ -1,8 +1,8 @@
 // Боты для одиночной игры: ходят по карте, ищут врагов в прямой видимости и стреляют.
 import * as THREE from 'three';
-import { Avatar } from './avatar.js?v=202612301354';
-import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612301354';
-import { randomSkin } from './skins.js?v=202612301354';
+import { Avatar } from './avatar.js?v=202612301415';
+import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612301415';
+import { randomSkin } from './skins.js?v=202612301415';
 
 export const BOT_NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
 const DIFF = [
@@ -134,18 +134,7 @@ export class Bot {
   eye(out) { return out.set(this.pos.x, this.pos.y + 1.55, this.pos.z); }
   chest(out) { return out.set(this.pos.x, this.pos.y + 1.15, this.pos.z); }
 
-  // сетевой матч: бота ведёт другой игрок — здесь только плавно показываем присланное положение
-  netUpdate(dt) {
-    const s = sampleNet(this.net, performance.now());
-    if (s && this.alive) {
-      this.moving = (this.moving || 0) + (Math.min(1.5, Math.hypot(s.x - this.pos.x, s.z - this.pos.z) / Math.max(dt, 1e-3) / 6.5) - (this.moving || 0)) * Math.min(1, dt * 8);
-      this.pos.set(s.x, s.y, s.z); this.yaw = s.yaw; this.pitch = s.pitch;
-    }
-    this.avatar.update(dt, { pos: this.pos, yaw: this.yaw, pitch: this.alive ? this.pitch : 0, moving: this.moving, shooting: !!(s && s.f & 4) });
-  }
-
   update(dt, now) {
-    if (this.net) return this.netUpdate(dt);
     if (!this.alive) {
       // в режиме бомбы погибшие ждут следующего раунда
       if (!this.team) { this.respawnT -= dt; if (this.respawnT <= 0) this.spawn(); }

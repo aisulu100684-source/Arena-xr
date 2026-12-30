@@ -1,6 +1,6 @@
 // Экран выбора стороны в режиме «Закладка бомбы»: слева террористы, справа спецназ, на фоне — карта.
-import { ICONS } from './teamicons.js?v=202612301354';
-import { BOT_NAMES } from './bots.js?v=202612301354';
+import { ICONS } from './teamicons.js?v=202612301415';
+import { BOT_NAMES } from './bots.js?v=202612301415';
 
 const svg = (inner, cls = '') => `<svg class="${cls}" viewBox="0 0 512 512" aria-hidden="true">${inner}</svg>`;
 const path = (d, tf = '') => `<path d="${d}"${tf ? ` transform="${tf}"` : ''}/>`;
@@ -32,18 +32,18 @@ export function closeTeamPick() { clearTimeout(timer); clearInterval(liveT); rem
 let cancel = null;
 function onKey(e) { if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel?.(); } }
 
-// roster(my) — кто в командах ({ T: [{ name, bot }], CT, size }); live — состав меняется, обновлять (онлайн)
+// roster(my) — кто в командах ({ T: [{ name, bot }], CT, size }; full — почему в команду нельзя); live — состав меняется, обновлять (онлайн)
 export function openTeamPick({ mapName, me, roster, live, onPick, onCancel }) {
   closeTeamPick();
   root = document.createElement('div'); root.id = 'team-pick';
-  const row = (icon, name, cls = '', bot = false) => `<li class="${cls}"><i>${icon ? svg(path(icon)) : '?'}</i><span>${esc(name)}${bot ? '<small>бот</small>' : ''}</span></li>`;
+  const row = (icon, name, cls = '') => `<li class="${cls}"><i>${icon ? svg(path(icon)) : '?'}</i><span>${esc(name)}</span></li>`;
   const fill = (my) => {
     const t = roster(my);
     root.style.setProperty('--rows', t.size);
     for (const s of ['T', 'CT']) {
-      const el = root.querySelector(`[data-team=${s}]`), rows = t[s].map((p) => row(p.bot ? ICONS[p.name] : ICONS.me, p.name, '', live && p.bot));
+      const el = root.querySelector(`[data-team=${s}]`), rows = t[s].map((p) => row(p.bot ? ICONS[p.name] : ICONS.me, p.name));
       if (my === s) rows.push(row(ICONS.me, me, 'me'));
-      const n = `Игроков: ${rows.length} из ${t.size}` + (t[s].full && !my ? ' · мест нет' : '');
+      const n = `Игроков: ${rows.length} из ${t.size}` + (t[s].full && !my ? ' · ' + t[s].full : '');
       while (rows.length < t.size) rows.push(row('', '', 'free'));
       const html = rows.join(''); if (el.dataset.h !== html) { el.dataset.h = html; el.querySelector('ul').innerHTML = html; }
       el.querySelector('.tp-n').textContent = n;

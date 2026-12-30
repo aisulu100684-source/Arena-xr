@@ -1,11 +1,11 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612301354';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612301354';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612301354';
-import { skinsFor, rarityOf } from './skins.js?v=202612301354';
-import { GLOVES } from './charmat.js?v=202612301354';
-import { MAPS } from './world.js?v=202612301354';
-import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612301354';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612301415';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612301415';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612301415';
+import { skinsFor, rarityOf } from './skins.js?v=202612301415';
+import { GLOVES } from './charmat.js?v=202612301415';
+import { MAPS } from './world.js?v=202612301415';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612301415';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -83,19 +83,14 @@ export function initUI(app) {
   $('server').addEventListener('change', () => { setServerSetting($('server').value); resetNetMode(); refreshRooms(); });
   $('nick').value = settings.name || '';
   $('nick').addEventListener('change', () => { settings.name = $('nick').value.trim().slice(0, 16); saveSettings('name'); });
-  // режим новой комнаты: у «Закладки бомбы» — своя карта, размер команд и сложность ботов
+  // режим новой комнаты: у «Закладки бомбы» — своя карта
   function syncOnline() {
     const bomb = $('online-mode').value === 'bomb', M = $('online-map');
-    $('online-bomb').classList.toggle('hidden', !bomb);
     for (const o of M.options) o.disabled = bomb && !MAPS[o.value].bomb;
     if (bomb && !MAPS[M.value].bomb) M.value = bombMaps[0];
   }
   $('online-mode').value = settings.onlineMode === 'bomb' && bombMaps.length ? 'bomb' : 'ffa';
-  $('online-size').value = settings.teamSize ?? 3; $('online-diff').value = settings.botDiff ?? 1;
   $('online-mode').addEventListener('change', () => { settings.onlineMode = $('online-mode').value; saveSettings('onlineMode'); syncOnline(); });
-  $('online-size').addEventListener('change', () => { settings.teamSize = +$('online-size').value; saveSettings('teamSize'); });
-  $('online-diff').addEventListener('change', () => { settings.botDiff = +$('online-diff').value; $('bots-diff').value = settings.botDiff; saveSettings('botDiff'); });
-  $('bots-diff').addEventListener('change', () => { $('online-diff').value = settings.botDiff; });
   syncOnline();
   async function refreshRooms() {
     const list = await fetchRooms();

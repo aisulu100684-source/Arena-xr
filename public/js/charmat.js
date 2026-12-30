@@ -4,7 +4,7 @@
 // Шейдер красит роли в цвета камуфляжа, прячет невыбранные детали и меняет тон кожи,
 // поэтому из одной модели получается много разных бойцов.
 import * as THREE from 'three';
-import { IS_MOBILE } from './settings.js?v=202612301354';
+import { IS_MOBILE } from './settings.js?v=202612301415';
 
 export const ROLES = ['skin', 'uniform', 'gloves', 'pants', 'boots', 'mask', 'helmet', 'visor', 'vest', 'webbing', 'accent', 'eyes', 'metal'];
 const TINTED = ['uniform', 'gloves', 'pants', 'boots', 'mask', 'helmet', 'vest', 'webbing', 'accent'];

@@ -11,8 +11,8 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/caravan.js).
 import * as THREE from 'three';
-import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202612301354';
-import { teamBots } from './teampick.js?v=202612301354';
+import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202612301415';
+import { teamBots } from './teampick.js?v=202612301415';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -542,8 +542,8 @@ export class BombMode extends BuyMode {
   hudTick() {
     const c = this.ctx, me = c.me, hud = c.hud;
     let ta = 0, ca = 0; for (const e of this.ents) if (e.alive) { if (e.team === 'T') ta++; else ca++; }
-    const time = this.phase === 'freeze' ? this.t : this.phase === 'live' ? this.t : this.phase === 'planted' ? -1 : 0;
-    hud.roundTop({ ct: this.score.CT, t: this.score.T, ctAlive: ca, tAlive: ta, time: time < 0 ? '' : mmss(time), bomb: this.bombState === 'planted', freeze: this.phase === 'freeze', my: me.team, round: this.round });
+    const time = this.phase === 'freeze' ? this.t : this.phase === 'live' ? this.t : this.phase === 'planted' || this.phase === 'lobby' ? -1 : this.phase === 'warm' ? this.t : 0;
+    hud.roundTop({ ct: this.score.CT, t: this.score.T, ctAlive: ca, tAlive: ta, time: time < 0 ? '' : mmss(time), bomb: this.bombState === 'planted', freeze: this.phase === 'freeze', my: me.team, round: this.round, note: this.topNote() });
     hud.setArmor(me.armor, me.helmet, me.kit);
     // полоса действия
     if (this.act === 'plant') hud.progress('Закладка бомбы…', this.plantT / TM.plant);
@@ -557,11 +557,12 @@ export class BombMode extends BuyMode {
       hud.spec(s ? `${s.name} · ${Math.max(0, Math.round(s.hp))}` : '');
     } else hud.spec('');
   }
+  topNote() { return ''; }   // надпись под счётом (сетевой матч: ожидание, разминка)
   board(show) {
     const c = this.ctx, me = c.me;
     if (!show) { c.hud.teamBoard(false); return; }
     const rows = this.ents.map(e => ({ name: e.name, team: e.team, kills: e.kills || 0, deaths: e.deaths || 0, money: e.team === me.team ? e.money : null, alive: e.alive, me: e.isMe, bomb: e === this.carrier && e.team === me.team }));
-    c.hud.teamBoard(true, rows, { T: this.score.T, CT: this.score.CT, round: this.round, my: me.team });
+    c.hud.teamBoard(true, rows, { T: this.score.T, CT: this.score.CT, round: this.round, my: me.team, note: this.topNote() });
   }
 
   // ================= мозг ботов =================

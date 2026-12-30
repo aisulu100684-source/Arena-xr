@@ -1,9 +1,9 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612301354';
-import { knifeName } from './knife.js?v=202612301354';
-import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612301354';
-import { ICONS } from './icons.js?v=202612301354';
+import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612301415';
+import { knifeName } from './knife.js?v=202612301415';
+import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612301415';
+import { ICONS } from './icons.js?v=202612301415';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -117,6 +117,7 @@ export class HUD {
     $('bm-ct').textContent = d.ct; $('bm-t').textContent = d.t;
     $('bm-ct-alive').textContent = d.ctAlive; $('bm-t-alive').textContent = d.tAlive;
     const tm = $('bm-time'); tm.textContent = d.bomb ? 'C4' : d.time; tm.className = d.bomb ? 'bomb' : d.freeze ? 'freeze' : '';
+    $('bm-note').textContent = d.note || '';
     $('bm-top').dataset.my = $('bm-cash').dataset.my = d.my || '';
     this.round = d;
   }
@@ -177,7 +178,7 @@ export class HUD {
     const sect = (team) => `<div class="bmb-team ${team}"><h4><span>${team === 'CT' ? 'Спецназ' : 'Террористы'}</span><b>${info[team]}</b></h4><table>
       <tr><th>Игрок</th><th>Деньги</th><th>У</th><th>С</th></tr>${rows.filter(r => r.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
       .map(r => `<tr class="${r.me ? 'me' : ''}${r.alive ? '' : ' dead'}"><td>${esc(r.name)}${r.bomb ? ' <i class="c4">C4</i>' : ''}</td><td>${r.money != null ? '$' + r.money : ''}</td><td>${r.kills}</td><td>${r.deaths}</td></tr>`).join('')}</table></div>`;
-    const html = `<div class="bmb-round">Раунд ${info.round} · первая команда, выигравшая 7 раундов, побеждает</div>` + sect(info.my === 'T' ? 'T' : 'CT') + sect(info.my === 'T' ? 'CT' : 'T');
+    const html = `<div class="bmb-round">${info.note || 'Раунд ' + info.round} · первая команда, выигравшая 7 раундов, побеждает</div>` + sect(info.my === 'T' ? 'T' : 'CT') + sect(info.my === 'T' ? 'CT' : 'T');
     if (html !== this._board) { this._board = html; el.innerHTML = html; }
     el.classList.remove('hidden');
   }
@@ -266,7 +267,7 @@ export class HUD {
       g.fillStyle = hp > 60 ? '#5fe08a' : hp > 30 ? '#ffc94a' : '#ff4040'; g.fillRect(22, 116, (W - 44) * hp / 100, 12);
       g.fillStyle = '#e9edf2'; g.font = '30px Segoe UI, Roboto, sans-serif';
       if (r) {
-        g.fillText(`$${this.money ?? 0}  ${r.bomb ? 'C4!' : r.time}  CT ${r.ct}:${r.t} T`, 22, 160);
+        g.fillText(`$${this.money ?? 0}  ${r.bomb ? 'C4!' : r.time || 'ожидание'}  CT ${r.ct}:${r.t} T`, 22, 160);
         if (this._cr) { const [w, h, d] = ICONS.c4, k = 52 / w; g.save(); g.translate(W - 22 - w * k, 184); g.scale(k, k); g.fillStyle = this._cr > 1 ? '#ff4b3a' : '#ffb04a'; g.fill(new Path2D(d), 'evenodd'); g.restore(); }
       } else g.fillText(this.eco ? `$${this.money ?? 0}  У ${this.k ?? 0}  С ${this.d ?? 0}` : `Убийства ${this.k ?? 0}  Смерти ${this.d ?? 0}`, 22, 160);
       if (this.eco && this.armor > 0) { g.textAlign = 'right'; g.fillText(`🛡${Math.round(this.armor)}`, W - 22, 66); g.textAlign = 'left'; }
