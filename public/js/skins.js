@@ -1,7 +1,7 @@
 // Процедурные скины оружия: узор считается в шейдере по координатам модели,
 // поэтому работает на моделях без UV-развёртки и выглядит одинаково у всех игроков.
 import * as THREE from 'three';
-import { IS_MOBILE } from './settings.js?v=202612300412';
+import { IS_MOBILE } from './settings.js?v=202612300507';
 
 export const SKINS = [
   { id: 'default', name: 'Заводской', type: 0, css: 'linear-gradient(135deg,#2b2f33,#14171a)' },
@@ -41,13 +41,26 @@ export const SKINS = [
   { id: 'm870-raider', name: 'Рейдер', art: 'real/shotgun', bump: 1.0 },
   { id: 'knife-amber', name: 'Янтарь', only: 'knife', type: 12, c: ['#7a2a04', '#ff9a1f', '#ffe08a', '#2a0d02'], rough: 0.08, css: 'radial-gradient(circle at 35% 35%,#ffe08a,#ff9a1f 35%,#7a2a04 75%,#2a0d02)' },
   { id: 'knife-damask', name: 'Полночный дамаск', only: 'knife', type: 13, c: ['#10131f', '#6f7fd8', '#d9e2f5', '#8a3fb0'], rough: 0.25, css: 'repeating-radial-gradient(ellipse at 20% 120%,#10131f 0 4px,#6f7fd8 5px 6px,#10131f 7px 11px,#8a3fb0 12px 13px)' },
-  { id: 'knife-saga', name: 'Сага', only: 'knife', type: 14, c: ['#cc8f22', '#1f2a15', '#a0601f', '#3a1c08'], css: 'url(assets/skins/knife-saga_t.webp) center/cover' },
+  { id: 'knife-saga', name: 'Сага', only: 'knife', type: 14, c: ['#d2a04a', '#17281b', '#8a4a1a', '#2c1407'], css: 'url(assets/skins/knife-saga_t.webp) center/cover' },
 ];
 for (const s of SKINS) if (s.art) { s.type = 0; s.css = `url(assets/skins/${s.id}_t.webp) center/cover`; }
 /** Скины, которые подходят оружию: общие + расписанные под его модель (model — 'real/ak' и т.п.). */
 export const skinFits = (s, id, model) => (s.art ? s.art === model : s.only ? s.only === id : true);
 export const skinsFor = (id, model) => [...SKINS.filter(s => (s.art || s.only) && skinFits(s, id, model)), ...SKINS.filter(s => !s.art && !s.only)];
 export const SKIN_BY_ID = Object.fromEntries(SKINS.map(s => [s.id, s]));
+// Редкость скинов — цвета как в CS2; у ножа любой скин «золотой» со звездой.
+export const RARITY = {
+  stock: { name: 'Заводской', color: '#aeb6c0' }, consumer: { name: 'Ширпотреб', color: '#b0c3d9' }, industrial: { name: 'Промышленное', color: '#5e98d9' },
+  milspec: { name: 'Армейское', color: '#5a78ff' }, restricted: { name: 'Запрещённое', color: '#9a63ff' }, classified: { name: 'Засекреченное', color: '#e24cf0' },
+  covert: { name: 'Тайное', color: '#f25555' }, knife: { name: 'Нож ★', color: '#e4ae39' },
+};
+const RAR = {
+  consumer: 'forest desert urban arctic', industrial: 'digital carbon', milspec: 'tiger ice m870-raider', restricted: 'redline chrome m4-typhoon deagle-canyon m1911-deco mp5-viper',
+  classified: 'neon lava ak-kintsugi m4-circuit awp-aurora usp-sakura m1911-malachite mp5-arcade m870-khokhloma', covert: 'dragon galaxy gold ak-firebird ak-luna awp-fjord awp-koi deagle-scroll usp-city',
+};
+for (const [r, l] of Object.entries(RAR)) for (const id of l.split(' ')) SKIN_BY_ID[id].rar = r;
+/** Редкость скина на этом оружии: { name, color }. */
+export const rarityOf = (skin, weapon) => { const s = SKIN_BY_ID[skin]; return RARITY[!s || s.id === 'default' ? 'stock' : weapon === 'knife' ? 'knife' : s.rar || 'milspec']; };
 /** Случайный скин для бота: через раз — авторский для этой модели. */
 export function randomSkin(id, model) {
   const own = SKINS.filter(s => (s.art || s.only) && skinFits(s, id, model)), any = SKINS.filter(s => !s.art && !s.only);
@@ -233,7 +246,7 @@ export function makeSagaMaterial(mesh, envMap, knife, m) {
   if (sagaMats.has(key)) return sagaMats.get(key);
   if (!knotTex) { knotTex = new THREE.TextureLoader().load('assets/skins/knot.webp' + (VER !== 'dev' ? '?v=' + VER : '')); knotTex.wrapS = THREE.RepeatWrapping; knotTex.anisotropy = 8; }
   const own = !!knife.own, mat = own ? src.clone() : new THREE.MeshStandardMaterial({ normalMap: src.normalMap, normalScale: src.normalScale?.clone(), aoMap: src.aoMap, map: src.map, side: src.side });
-  mat.name = src.name; mat.color.set(0xffffff); mat.metalness = mat.roughness = 1; mat.envMap = envMap; mat.envMapIntensity = 0.72;
+  mat.name = src.name; mat.color.set(0xffffff); mat.metalness = mat.roughness = 1; mat.envMap = envMap; mat.envMapIntensity = 0.95;
   const c = SKIN_BY_ID['knife-saga'].c.map(h => new THREE.Color(h)), role = src.name === 'Blade' ? 0 : /^(Inlay|Cord)$/.test(src.name) ? 2 : 1;
   const g = own ? null : guideTexture(knife.id, knife.guide);
   const uniforms = { uKnot: { value: knotTex }, uC0: { value: c[0] }, uC1: { value: c[1] }, uC2: { value: c[2] }, uC3: { value: c[3] }, uKM: { value: m || new THREE.Matrix4() }, uGuide: { value: g?.t || null }, uGBox: { value: g?.box || new THREE.Vector4() } };
@@ -255,26 +268,27 @@ vec3 kBump(vec3 pos, vec3 n, vec2 dH, float fd){ vec3 sx = dFdx(pos), sy = dFdy(
   vec2 kT = vec2(kS / 0.021, clamp((kQ - 0.13) / 0.80, 0.0, 1.0)); vec4 kn = texture2D(uKnot, kT, ${IS_MOBILE ? '0.0' : '-0.8'}); vec2 kDH = vec2(0.0);   // на телефоне — без завышения резкости: иначе плетёнка рябит
   float kAA = max(fwidth(kQ), 0.004), kBand = smoothstep(0.12 - kAA, 0.12 + kAA, kQ) * (1.0 - smoothstep(0.94 - kAA, 0.94 + kAA, kQ));
   float kLine = smoothstep(0.022 + kAA, 0.022, abs(kQ - 0.10)) + smoothstep(0.022 + kAA, 0.022, abs(kQ - 0.965));   // канавки по краям полосы
-  float kN = sk_fbm(kP * vec3(0.5, 1.2, 1.0)), kF = sk_noise(kP * vec3(40.0, 3.0, 3.0));
+  float kN = sk_fbm(kP * vec3(0.5, 1.2, 1.0)), kFw = 1.0 - smoothstep(0.15, 0.5, fwidth(kP.x * 70.0)), kF = mix(0.5, sk_noise(kP * vec3(70.0, 2.0, 3.0)), kFw), kF2 = sk_noise(kP * vec3(11.0, 0.7, 1.0));   // kF, kF2 — шлифовка поперёк клинка: мелкая (на телефоне гаснет) и широкая
+  float kG = max(kQ - 1.0, 0.0) * 8.0;   // мм от линии спусков к обуху
   vec3 kC; float kR, kM;
   float kSrc = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
   if (kRole < 0.5) {
-    vec3 gold = uC0 * (0.86 + 0.30 * kN) * (0.95 + 0.10 * kF);
-    vec3 strand = mix(gold, vec3(1.0, 0.74, 0.30), 0.55 * kn.r), deep = mix(uC3, uC0, 0.06);
-    kC = mix(gold, mix(deep, strand, kn.g), kBand); kC = mix(kC, uC3, clamp(kLine, 0.0, 1.0) * 0.75);
-    kC = mix(kC, vec3(0.98, 0.86, 0.58), 1.0 - smoothstep(0.03, 0.08, max(kQ, 0.0)));                       // подвод кромки светлее
-    kR = mix(0.24 + 0.12 * kN, mix(0.62, 0.27, kn.g), kBand); kM = mix(1.0, mix(0.75, 1.0, kn.g), kBand); kDH = (vec2(texture2D(uKnot, kT + dFdx(kT)).r, texture2D(uKnot, kT + dFdy(kT)).r) - texture2D(uKnot, kT).r) * kBand * ${IS_MOBILE ? '0.0' : '0.00032'};
+    vec3 gold = uC0 * (0.94 + 0.12 * kN) * (0.93 + 0.14 * kF) * (0.94 + 0.12 * kF2); gold = mix(gold, gold * vec3(0.80, 0.70, 0.52), smoothstep(0.5, 6.5, kG) * 0.55);   // к обуху — темнее и теплее
+    vec3 strand = mix(gold, vec3(1.0, 0.82, 0.46), 0.6 * kn.r), deep = mix(uC3, uC0, 0.05); float kEng = (1.0 - smoothstep(0.10, 0.10 + 0.10 + fwidth(kG), abs(kG - 0.95))) * step(0.001, kG);   // гравированная линия вдоль спусков
+    kC = mix(gold, mix(deep, strand, kn.g), kBand); kC = mix(kC, uC3, clamp(kLine, 0.0, 1.0) * 0.75); kC = mix(kC, uC3, kEng * 0.7);
+    kC = mix(kC, vec3(1.0, 0.93, 0.76), 1.0 - smoothstep(0.03, 0.08, max(kQ, 0.0)));                       // подвод кромки светлее
+    kR = mix(0.20 + 0.07 * kN + 0.10 * kF2 + 0.06 * kF, mix(0.62, 0.24, kn.g), kBand); kR = mix(kR, 0.12, 1.0 - smoothstep(0.03, 0.08, max(kQ, 0.0))); kM = mix(1.0, mix(0.75, 1.0, kn.g), kBand); kDH = (vec2(texture2D(uKnot, kT + dFdx(kT)).r, texture2D(uKnot, kT + dFdy(kT)).r) - texture2D(uKnot, kT).r) * kBand * ${IS_MOBILE ? '0.0' : '0.00032'};
   } else if (kRole < 1.5) {
-    float sp = sk_fbm(kP * 3.0 + 9.0); kC = uC1 * (0.72 + 0.62 * kN); kC = mix(kC, uC0 * 0.45, smoothstep(0.62, 0.76, sp) * 0.25);
-    kR = 0.56 + 0.18 * (sp - 0.5); kM = 0.12;
+    float sp = sk_fbm(kP * 3.0 + 9.0); kC = uC1 * (0.86 + 0.28 * kN);
+    kR = 0.44 + 0.16 * (sp - 0.5); kM = 0.25;
     #ifdef KOWN
-      float wr = texture2D(metalnessMap, vMetalnessMapUv).b; wr = smoothstep(0.80, 0.98, wr); kC = mix(kC, uC0 * 0.85, wr); kR = mix(kR, 0.3, wr); kM = mix(kM, 1.0, wr);   // стёртые рёбра и больстеры — латунь
+      float wr = texture2D(metalnessMap, vMetalnessMapUv).b; wr = smoothstep(0.80, 0.98, wr); kC = mix(kC, uC0 * (0.80 + 0.22 * kF2) * clamp(0.35 + kSrc * 2.6, 0.45, 1.08), wr); kR = mix(kR, 0.24 + 0.10 * kF2, wr); kM = mix(kM, 1.0, wr);   // стёртые рёбра и больстеры — латунь
     #else
       kC *= clamp(0.55 + kSrc * 4.0, 0.6, 1.25);
     #endif
   } else {
     float w1 = sk_fbm(kP * vec3(0.55, 1.6, 0.8) + 3.0), w2 = sin((kP.y * 2.6 + w1 * 13.0 + kP.x * 0.35) * 2.4) * 0.5 + 0.5, vn = smoothstep(0.05, 0.0, abs(sk_fbm(kP * vec3(0.9, 2.2, 1.0)) - 0.47));
-    kC = mix(uC2 * 0.55, uC2 * 1.25, 0.25 + 0.55 * w2 * kN * 1.6); kC = mix(kC, uC3, vn * 0.4); kR = 0.42 + 0.2 * w1; kM = 0.0;
+    kC = mix(uC2 * 0.55, uC2 * 1.25, 0.25 + 0.55 * w2 * kN * 1.6); kC = mix(kC, uC3, vn * 0.35); kR = 0.24 + 0.14 * w1; kM = 0.0;   // лакированное дерево
     #ifdef KOWN
       kC *= clamp(0.45 + kSrc * 4.5, 0.45, 1.15);
     #endif
@@ -284,7 +298,7 @@ vec3 kBump(vec3 pos, vec3 n, vec2 dH, float fd){ vec3 sx = dFdx(pos), sy = dFdy(
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = kBump(-vViewPosition, normal, kDH, faceDirection);')
       .replace('#include <opaque_fragment>', SOFT_LIGHT + '#include <opaque_fragment>');
   };
-  mat.customProgramCacheKey = () => 'saga3' + role + (own ? 'o' : 'g');
+  mat.customProgramCacheKey = () => 'saga4' + role + (own ? 'o' : 'g');
   mat.userData.skinId = 'knife-saga'; sagaMats.set(key, mat); return mat;
 }
 

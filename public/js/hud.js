@@ -1,7 +1,9 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS } from './weapons.js?v=202612300412';
-import { knifeName } from './knife.js?v=202612300412';
+import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612300507';
+import { knifeName } from './knife.js?v=202612300507';
+import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612300507';
+import { ICONS } from './icons.js?v=202612300507';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -35,12 +37,12 @@ export class HUD {
     $('ammo-num').textContent = max < 0 ? '' : max === 0 ? '∞' : reloading ? '…' : n; $('ammo-max').textContent = max <= 0 ? '' : '/' + max;
     this.ammo = n; this.ammoMax = max; this.reloading = reloading;
   }
-  setWeapon(id, cfg, idx) {
+  setWeapon(id, cfg) {
     const wname = WEAPONS[id].melee ? knifeName(cfg) : WEAPONS[id].name;
     $('weapon-name').textContent = wname;
     const att = ['optic', 'muzzle', 'under', 'side'].map(s => cfg[s] && cfg[s] !== 'none' ? ATTACHMENTS[s][cfg[s]]?.name : null).filter(Boolean);
     $('att-line').textContent = att.join(' · ');
-    $('weapon-bar').innerHTML = WEAPON_ORDER.map((w, i) => `<div data-i="${i}" class="${i === idx ? 'on' : ''}">${i + 1}<span> ${esc(WEAPONS[w].cls)}</span></div>`).join('');
+    $('ammo-box').classList.toggle('noammo', !!(WEAPONS[id].melee || WEAPONS[id].bomb));   // у ножа и бомбы патронов нет
     this.weaponName = wname;
   }
   setKD(k, d) { $('kd').textContent = `Убийства ${k} · Смерти ${d}`; this.k = k; this.d = d; }
@@ -131,10 +133,20 @@ export class HUD {
   }
   hint(t) { if (t === this._hint) return; this._hint = t; $('bm-hint').textContent = t; }
   spec(t) { if (t === this._spec) return; this._spec = t; $('bm-spec').textContent = t; }
-  // слоты режима бомбы: 1 основное, 2 пистолет, 3 нож, 4 бомба
+  // Карточки оружия: 1 основное, 2 пистолет, 3 нож, 4 бомба. Сверху — оружие и скин цветом редкости, в середине силуэт.
+  // list: [{ id, cfg, on, sw, hide }]; id = null — слот пуст; sw — можно сменить оружие в слоте (↺)
   setSlots(list) {
-    $('weapon-bar').innerHTML = list.filter(s => !s.hide).map(s => `<div data-i="${s.key - 1}" class="${s.on ? 'on' : ''}${s.empty ? ' empty' : ''}${s.id === 'c4' ? ' c4' : ''}">${s.key}<span> ${esc(s.name)}</span></div>`).join('');
-    this.weaponName = (list.find(s => s.on) || {}).name || this.weaponName;
+    const html = list.map((s, i) => {
+      if (s.hide) return '';
+      if (!s.id) return `<div class="wc empty" data-i="${i}"><p><b>Пусто</b></p><kbd>${i + 1}</kbd></div>`;
+      const knife = s.id === 'knife', bomb = s.id === 'c4', c = s.cfg || {}, r = rarityOf(c.skin, s.id), stock = !c.skin || c.skin === 'default';
+      const name = knife ? knifeName(c) : WEAPONS[s.id].name, col = bomb ? '#ffb04a' : r.color, skin = bomb ? 'Бомба' : SKIN_BY_ID[c.skin]?.name || 'Заводской';
+      const [w, h, d] = ICONS[knife ? c.model || 'butterfly' : s.id === 'pistol' ? c.model || 'deagle' : s.id] || ICONS.ak;
+      return `<div class="wc${s.on ? ' on' : ''}${knife ? ' kn' : s.id === 'pistol' ? ' ps' : ''}" data-i="${i}" style="--r:${col}"><p><b>${knife && !stock ? '★ ' : ''}${esc(name)}</b><i>|</i><em>${esc(skin)}</em></p>` +
+        `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill-rule="evenodd" d="${d}"/></svg><kbd>${i + 1}</kbd>` +
+        (s.sw ? `<u data-sw="${i}" title="Сменить оружие"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></u>` : '') + '</div>';
+    }).join('');
+    if (html !== this._slots) $('weapon-bar').innerHTML = this._slots = html;
   }
   teamBoard(show, rows, info) {
     const el = $('bm-board');

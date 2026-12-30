@@ -11,8 +11,8 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/caravan.js).
 import * as THREE from 'three';
-import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202612300412';
-import { randomSkin } from './skins.js?v=202612300412';
+import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202612300507';
+import { randomSkin } from './skins.js?v=202612300507';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -455,9 +455,8 @@ export class BombMode {
   }
   refreshSlots() {
     if (!this.active) return;
-    const c = this.ctx, me = c.me, cur = c.curId(), s = this.slots();
-    const name = (id) => id === 'pistol' ? (PISTOLS[me.inv.pistol]?.name || 'Пистолет') : id === 'knife' ? 'Нож' : id === 'c4' ? 'C4' : WEAPONS[id]?.name;
-    c.hud.setSlots(s.map((id, i) => ({ key: i + 1, id, name: id ? name(id) : (i === 0 ? 'Основное' : ''), on: !!id && id === cur, empty: !id, hide: i === 3 && !id })));
+    const c = this.ctx, cur = c.curId();
+    c.hud.setSlots(this.slots().map((id, i) => ({ id, cfg: c.cfgOf(id), on: !!id && id === cur, hide: i === 3 && !id })));
   }
 
   // ---------- магазин ----------

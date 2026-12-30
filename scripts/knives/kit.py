@@ -215,12 +215,13 @@ def shade(o, k, amt): o['c'] = o['c'] * (1 - amt * k)[..., None]; o['ao'] = np.b
 
 class Blade:
     """Клинок: cut — режущая кромка, grind — линия спусков (обе от острия к пятке), th — полутолщина (число или f(x)), swedge — (линия обуха, ширина, полутолщина на краю), bevel — ширина подвода."""
-    def __init__(s, cut, grind, th=1.8, swedge=(), bevel=.8, power=1.05, edge=.03, shoulder=.24):
+    def __init__(s, cut, grind, th=1.8, swedge=(), bevel=.8, power=1.05, edge=.03, shoulder=.24, crown=0):
+        s.cr = crown   # выпуклость плоскости клинка, мм: иначе ровный металл отражает один цвет и выглядит как пластик
         s.cut, s.grind, s.th, s.sw, s.bw, s.pw, s.e0, s.sh = cut, grind, th if callable(th) else (lambda x: np.full(np.shape(x), float(th))), list(swedge), bevel, power, edge, shoulder
         s.gp = Polygon(np.vstack([cut, grind[::-1]])).buffer(0); s.gp = max(s.gp.geoms, key=lambda g: g.area) if hasattr(s.gp, 'geoms') else s.gp
     def _f(s, x, y): P = shp_points(x, y); return distance(LineString(s.cut), P), distance(LineString(s.grind), P), distance(s.gp, P) < .03, P
     def h(s, x, y, d):
-        e, g, i, P = s._f(x, y); T = s.th(x); sh = np.minimum(s.sh, T); h = np.where(i, np.where(e < s.bw, lerp(s.e0, sh, np.clip(e / s.bw, 0, 1)), lerp(sh, T, np.clip((e - s.bw) / np.maximum(e + g - s.bw, 1e-6), 0, 1) ** s.pw)), T)
+        e, g, i, P = s._f(x, y); T = s.th(x); sh = np.minimum(s.sh, T); h = np.where(i, np.where(e < s.bw, lerp(s.e0, sh, np.clip(e / s.bw, 0, 1)), lerp(sh, T, np.clip((e - s.bw) / np.maximum(e + g - s.bw, 1e-6), 0, 1) ** s.pw)), T - s.cr * np.clip(g / 8, 0, 1.4) ** 2)
         for L, w, t in s.sw: q = distance(LineString(L), P); h = np.minimum(h, np.where(q < w, lerp(np.minimum(t, T), T, q / w), T))
         return h
     def q(s, x, y): e, g, i, P = s._f(x, y); return np.where(i, e / (e + g + 1e-6), 1 + np.minimum(1, g / 8))

@@ -2,10 +2,10 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612300412';
-import { KNIFE_CLIPS, stepKnife, warmKnife } from './knifeanim.js?v=202612300412';
-import { bake, read, Inert } from './smooth.js?v=202612300412';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeSagaMaterial, SKIN_BY_ID } from './skins.js?v=202612300412';
+import { assets } from './assets.js?v=202612300507';
+import { KNIFE_CLIPS, stepKnife, warmKnife } from './knifeanim.js?v=202612300507';
+import { bake, read, Inert } from './smooth.js?v=202612300507';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeSagaMaterial, SKIN_BY_ID } from './skins.js?v=202612300507';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.006;      // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -233,7 +233,7 @@ export function buildKnife(id, cfg, opts, stats) {
   const bladePivot = new THREE.Group(); bladePivot.position.set(0, PIV, 0); hold.add(bladePivot);
   const blade = part('blade', bladePivot); if (blade) blade.position.set(0, -PIV, 0);
   const bitePivot = new THREE.Group(); bitePivot.position.set(0, -2 * PIV, 0); bladePivot.add(bitePivot); part('bite', bitePivot);
-  const tip = new THREE.Object3D(); tip.position.set(0.113, -PIV + 0.008, 0); bladePivot.add(tip);
+  const tip = new THREE.Object3D(); tip.position.set(0.121, -PIV + 0.0095, 0); bladePivot.add(tip);
 
   const mk = (x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); inner.add(o); return o; };
   const gripLocal = new THREE.Vector3(-0.065, 0.0, 0);

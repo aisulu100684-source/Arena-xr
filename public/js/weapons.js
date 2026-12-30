@@ -1,12 +1,13 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612300412';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612300412';
-import { buildKnife, KNIVES } from './knife.js?v=202612300412';
-import { settings, IS_MOBILE } from './settings.js?v=202612300412';
-import { GLOVE_IDS } from './charmat.js?v=202612300412';
+import { assets } from './assets.js?v=202612300507';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612300507';
+import { buildKnife, KNIVES } from './knife.js?v=202612300507';
+import { settings, IS_MOBILE } from './settings.js?v=202612300507';
+import { GLOVE_IDS } from './charmat.js?v=202612300507';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
+export const PRIMARIES = ['ak', 'm4', 'sniper', 'smg', 'shotgun'];   // основное оружие: при себе только одно
 
 // Модели — реалистичное оружие (CC0, см. CREDITS.md) в натуральную величину.
 // hand — где у камеры находится рукоять (хват правой рукой) в положении «от бедра».
@@ -161,6 +162,7 @@ export function validLoadout(l) {
     if (w === 'pistol' && src.skins && typeof src.skins === 'object') { const m = {}; for (const id of PISTOL_IDS) if (Object.hasOwn(SKIN_BY_ID, src.skins[id])) m[id] = src.skins[id]; out[w].skins = m; }
     if (w === 'knife' && KNIVES[src.model]) out[w].model = src.model;
   }
+  out.primary = l && PRIMARIES.includes(l.primary) ? l.primary : 'ak';
   out.gloves = l && GLOVE_IDS.includes(l.gloves) ? l.gloves : 'default';
   return out;
 }

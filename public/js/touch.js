@@ -21,7 +21,7 @@ const BTNS = [
 const STICK_R = 56;
 
 export class TouchControls {
-  // cb: { look(dx, dy), reload(), next(), inspect(), light(), hands(), pause(), equip(i), buy() }
+  // cb: { look(dx, dy), reload(), next(), inspect(), light(), hands(), pause(), equip(i), swap(i), buy() }
   constructor(cb) {
     this.cb = cb;
     this.mx = 0; this.my = 0; this.sprint = false;
@@ -52,7 +52,8 @@ export class TouchControls {
     bar?.addEventListener('touchstart', (e) => {
       const el = e.target.closest('div[data-i]');
       if (!el || !this.active) return;
-      e.preventDefault(); this.cb.equip?.(+el.dataset.i);
+      const sw = e.target.closest('[data-sw]');   // ↺ на карточке — другое оружие в этот слот
+      e.preventDefault(); if (sw) this.cb.swap?.(+sw.dataset.sw); else this.cb.equip?.(+el.dataset.i);
     }, opt);
     // жесты браузера (масштаб двумя пальцами, двойной тап) в игре не нужны
     document.addEventListener('gesturestart', (e) => e.preventDefault());

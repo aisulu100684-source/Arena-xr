@@ -1,11 +1,11 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612300412';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612300412';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612300412';
-import { skinsFor } from './skins.js?v=202612300412';
-import { GLOVES } from './charmat.js?v=202612300412';
-import { MAPS } from './world.js?v=202612300412';
-import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612300412';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612300507';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612300507';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612300507';
+import { skinsFor, rarityOf } from './skins.js?v=202612300507';
+import { GLOVES } from './charmat.js?v=202612300507';
+import { MAPS } from './world.js?v=202612300507';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612300507';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -121,7 +121,7 @@ export function initUI(app) {
   let current = app.state.arsenalWeapon || 'ak';
   function renderArsenal() {
     const lo = app.getLoadout();
-    $('weapon-tabs').innerHTML = WEAPON_ORDER.map(w => `<button data-w="${w}" class="${w === current ? 'on' : ''}">${esc(WEAPONS[w].cls)}</button>`).join('');
+    $('weapon-tabs').innerHTML = WEAPON_ORDER.map(w => `<button data-w="${w}" class="${w === current ? 'on' : ''}">${esc(WEAPONS[w].cls)}${w === lo.primary ? ' ✓' : ''}</button>`).join('');
     const cfg = lo[current], w = wdef(current, cfg);
     const st = weaponStats(current, cfg);
     const bars = [
@@ -136,6 +136,8 @@ export function initUI(app) {
     const wname = w.melee ? (KNIVES[cfg.model] || KNIVES.butterfly).name : w.name;
     $('stats').innerHTML = `<div class="muted" style="margin-bottom:4px"><b style="color:var(--ink)">${esc(wname)}</b> · ${esc(w.cls)} · магазин ${w.mag}</div>` +
       bars.map(([n, v, t]) => `<div class="stat"><span>${n}</span><div class="bar"><i style="width:${Math.round(Math.max(0.03, Math.min(1, v)) * 100)}%"></i></div><span>${t}</span></div>`).join('');
+    // при себе только одно основное оружие — здесь его выбирают
+    if (PRIMARIES.includes(current)) $('stats').insertAdjacentHTML('beforeend', `<button id="take-primary" class="${lo.primary === current ? 'on' : ''}" ${lo.primary === current ? 'disabled' : ''}>${lo.primary === current ? '✓ Основное оружие — берёте в бой' : 'Взять как основное оружие'}</button>`);
     // у ножа вместо обвесов — выбор модели
     if (w.melee) $('slots').innerHTML = `<div class="slot"><div class="slot-name">Нож</div><div class="chips">` +
       KNIFE_IDS.map(k => `<button data-knife="${k}" class="${(cfg.model || 'butterfly') === k ? 'on' : ''}">${esc(KNIVES[k].name)}</button>`).join('') + '</div></div>';
@@ -149,13 +151,14 @@ export function initUI(app) {
     // перчатки — общие для всех оружий
     $('slots').insertAdjacentHTML('beforeend', `<div class="slot"><div class="slot-name">Перчатки</div><div class="chips gloves">` +
       GLOVES.map(g => `<button data-glove="${g.id}" class="${(lo.gloves || 'default') === g.id ? 'on' : ''}"><i style="background:${g.css}"></i>${esc(g.name)}</button>`).join('') + '</div></div>');
-    const skinBtn = (s) => `<button class="skin ${s.art || s.only ? 'own' : ''} ${cfg.skin === s.id ? 'on' : ''}" data-skin="${s.id}"><i style="background:${s.css}"></i><span>${esc(s.name)}</span></button>`;
+    const skinBtn = (s) => `<button class="skin ${s.art || s.only ? 'own' : ''} ${cfg.skin === s.id ? 'on' : ''}" data-skin="${s.id}" style="--r:${rarityOf(s.id, current).color}" title="${esc(rarityOf(s.id, current).name)}"><i style="background:${s.css}"></i><span>${esc(s.name)}</span></button>`;
     // сверху — авторские скины этого оружия, ниже общие
     const fit = skinsFor(current, w.model), own = fit.filter(s => s.art || s.only);
     $('skins').innerHTML = `<div class="own-skins">${own.map(skinBtn).join('')}</div>` + fit.filter(s => !own.includes(s)).map(skinBtn).join('');
     app.previewWeapon(current);
   }
   $('weapon-tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; current = b.dataset.w; app.state.arsenalWeapon = current; renderArsenal(); });
+  $('stats').addEventListener('click', (e) => { if (!e.target.closest('#take-primary')) return; const lo = app.getLoadout(); lo.primary = current; app.setLoadout(lo); renderArsenal(); });
   $('slots').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const lo = app.getLoadout();
