@@ -2,6 +2,7 @@
 // Левая половина экрана — плавающий джойстик (дотянуть до края вперёд = бег),
 // правая — обзор пальцем. Кнопка огня тоже поворачивает камеру, пока палец на ней.
 
+const CART = '<svg viewBox="0 0 24 22.5" aria-hidden="true"><path d="M0 1.25H4.6L7.5 5.1H22.5L20.7 12.6H8" fill="none" stroke="#fff" stroke-width="2.45"/><path d="M7.2 14.8h14v2.45h-14z" fill="#fff"/><circle cx="9.9" cy="20.2" r="2.25" fill="#fff"/><circle cx="18.5" cy="20.2" r="2.25" fill="#fff"/></svg>';
 const BTNS = [
   // id, подпись, класс позиции, режим: hold — пока держишь, toggle — переключатель, tap — одно нажатие
   ['fire', '', 'fire', 'hold'],
@@ -15,6 +16,7 @@ const BTNS = [
   ['hands', '🤚', 'hands', 'tap'],   // сменить руку (как H в CS2)
   ['pause', 'II', 'pause', 'tap'],
   ['use', '✋', 'use', 'hold'],      // заложить / обезвредить бомбу (режим «Закладка бомбы»)
+  ['buy', CART, 'buy', 'tap'],      // магазин: тёмный круг с белой тележкой, виден только пока можно покупать
 ];
 const STICK_R = 56;
 
@@ -64,8 +66,6 @@ export class TouchControls {
     const up = (e) => { if (!find(e)) return; e.preventDefault(); clearTimeout(w.T); const ok = e.type === 'touchend', tap = ok && !w.moved && e.timeStamp - w.t0 < 230;   // время касания, а не таймера: в просевшем кадре колесо могло успеть открыться
       if (w.open) this.cb.wheel?.(false, ok && !tap); if (tap || (ok && !w.open)) this.cb.tap?.(); w = null; };
     card?.addEventListener('touchend', up, opt); card?.addEventListener('touchcancel', up, opt);
-    // деньги с тележкой — магазин
-    document.getElementById('bm-cash')?.addEventListener('touchstart', (e) => { if (this.active) { e.preventDefault(); this.cb.buy?.(); } }, opt);
     // жесты браузера (масштаб двумя пальцами, двойной тап) в игре не нужны
     document.addEventListener('gesturestart', (e) => e.preventDefault());
     this.rotate = document.getElementById('rotate-hint');

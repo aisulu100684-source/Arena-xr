@@ -11,7 +11,7 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/caravan.js).
 import * as THREE from 'three';
-import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202612301054';
+import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202612301114';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -516,7 +516,7 @@ export class BombMode extends BuyMode {
     const useKey = vr ? 'левый курок' : touch ? '✋' : 'E';
     let hint = '';
     if (!me.alive) hint = '';
-    else if (this.canBuy(me) && !vr) hint = touch ? 'Магазин — зелёная тележка' : 'B — магазин';
+    else if (this.canBuy(me) && !vr) hint = touch ? 'Магазин — кнопка с тележкой' : 'B — магазин';
     if (me.alive && this.carrier === me && this.phase === 'live') hint = this.siteAt(me.pos) ? `Точка ${this.siteAt(me.pos)}: держите ${vr ? 'курок с бомбой в руке' : touch ? 'огонь с бомбой (4)' : 'ЛКМ с бомбой (4)'} или ${useKey} — заложить` : (hint ? hint + ' · ' : '') + `Бомба у вас (4) — несите на точку A или B${vr || touch ? '' : ' · G — бросить'}`;
     if (me.alive && me.team === 'CT' && this.bombState === 'planted' && this.nearBomb(me) && this.act !== 'defuse') hint = `Держите ${useKey} — обезвредить бомбу`;
     hud.hint(hint);

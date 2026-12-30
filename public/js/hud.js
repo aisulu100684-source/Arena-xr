@@ -1,9 +1,9 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612301054';
-import { knifeName } from './knife.js?v=202612301054';
-import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612301054';
-import { ICONS } from './icons.js?v=202612301054';
+import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612301114';
+import { knifeName } from './knife.js?v=202612301114';
+import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612301114';
+import { ICONS } from './icons.js?v=202612301114';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -96,8 +96,8 @@ export class HUD {
     if (!on) { this.banner(null); this.progress(null); this.hint(''); this.spec(''); this.teamBoard(false); }
   }
   // деньги, тележка магазина и броня — в обоих режимах с покупками
-  ecoMode(on) { document.body.classList.toggle('eco', !!on); this.eco = !!on; this._ar = ''; $('bm-money-fx').className = ''; this.canBuy(false); }
-  canBuy(on) { if (on !== this._cb) { this._cb = on; $('bm-cash').classList.toggle('can', on); } }
+  ecoMode(on) { document.body.classList.toggle('eco', !!on); this.eco = !!on; this._ar = ''; $('bm-money-fx').className = ''; $('bm-cash').dataset.my = ''; this.canBuy(false); }
+  canBuy(on) { if (on !== this._cb) { this._cb = on; $('bm-cash').classList.toggle('can', on); document.body.classList.toggle('canbuy', on); } }
   setMoney(m) { $('bm-money').textContent = '$' + Math.round(m); this.money = m; }
   moneyFlash(d, why) {
     const el = $('bm-money-fx');
@@ -118,7 +118,7 @@ export class HUD {
     $('bm-ct').textContent = d.ct; $('bm-t').textContent = d.t;
     $('bm-ct-alive').textContent = d.ctAlive; $('bm-t-alive').textContent = d.tAlive;
     const tm = $('bm-time'); tm.textContent = d.bomb ? 'C4' : d.time; tm.className = d.bomb ? 'bomb' : d.freeze ? 'freeze' : '';
-    $('bm-top').dataset.my = d.my || '';
+    $('bm-top').dataset.my = $('bm-cash').dataset.my = d.my || '';
     $('bm-round').textContent = d.freeze ? `Раунд ${d.round} · закупка` : `Раунд ${d.round}`;
     this.round = d;
   }
