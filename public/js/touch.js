@@ -21,7 +21,7 @@ const BTNS = [
 const STICK_R = 56;
 
 export class TouchControls {
-  // cb: { look(dx, dy), reload(), next(), inspect(), light(), hands(), pause(), equip(i), swap(i), buy() }
+  // cb: { look(dx, dy), reload(), next(), inspect(), light(), hands(), pause(), last() — предыдущее оружие, wheel(open, take), wheelMove(dx, dy, dead), swap(), buy() }
   constructor(cb) {
     this.cb = cb;
     this.mx = 0; this.my = 0; this.sprint = false;
@@ -47,14 +47,25 @@ export class TouchControls {
     root.addEventListener('touchcancel', (e) => this._end(e), opt);
     root.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // смена оружия касанием по полоске оружия в HUD
-    const bar = document.getElementById('weapon-bar');
-    bar?.addEventListener('touchstart', (e) => {
-      const el = e.target.closest('div[data-i]');
-      if (!el || !this.active) return;
-      const sw = e.target.closest('[data-sw]');   // ↺ на карточке — другое оружие в этот слот
-      e.preventDefault(); if (sw) this.cb.swap?.(+sw.dataset.sw); else this.cb.equip?.(+el.dataset.i);
+    // карточка оружия: касание — предыдущее оружие; удержать — колесо, вести палец к нужному и отпустить; ↺ — другое оружие в этот слот
+    const card = document.getElementById('wcard'); let w = null;
+    const find = (e) => [...e.changedTouches].find(t => t.identifier === w?.id);
+    card?.addEventListener('touchstart', (e) => {
+      if (!this.active) return;
+      e.preventDefault(); if (e.target.closest('u')) { this.cb.swap?.(); return; }
+      if (w) return; const t = e.changedTouches[0];
+      w = { id: t.identifier, x: t.clientX, y: t.clientY, t0: e.timeStamp, open: false }; w.T = setTimeout(() => { w.open = !!this.cb.wheel?.(true); }, 180);
     }, opt);
+    card?.addEventListener('touchmove', (e) => {
+      const t = find(e); if (!t) return; e.preventDefault();
+      const dx = t.clientX - w.x, dy = t.clientY - w.y;
+      if (Math.hypot(dx, dy) > 16) w.moved = true;
+      if (!w.open && w.moved) { clearTimeout(w.T); w.open = !!this.cb.wheel?.(true); }
+      if (w.open) this.cb.wheelMove?.(dx, dy, 16);
+    }, opt);
+    const up = (e) => { if (!find(e)) return; e.preventDefault(); clearTimeout(w.T); const ok = e.type === 'touchend', tap = ok && !w.moved && e.timeStamp - w.t0 < 230;   // время касания, а не таймера: в просевшем кадре колесо могло успеть открыться
+      if (w.open) this.cb.wheel?.(false, ok && !tap); if (tap || (ok && !w.open)) this.cb.last?.(); w = null; };
+    card?.addEventListener('touchend', up, opt); card?.addEventListener('touchcancel', up, opt);
     // жесты браузера (масштаб двумя пальцами, двойной тап) в игре не нужны
     document.addEventListener('gesturestart', (e) => e.preventDefault());
     this.rotate = document.getElementById('rotate-hint');

@@ -135,21 +135,31 @@ html.touch-play #death-panel .dp-head{font-size:16px}
 #ammo-max{color:var(--muted);font-size:18px}
 #att-line{font-size:11px;color:var(--muted)}
 #score-top{position:absolute;left:18px;top:14px;display:flex;gap:14px;font-size:14px;background:rgba(0,0,0,.4);padding:5px 12px;border-radius:6px}
-/* карточки оружия: сверху «оружие | скин» (скин — цветом редкости), силуэт, снизу полоса цвета редкости */
-#weapon-bar{position:absolute;right:24px;bottom:104px;display:flex;flex-direction:column;gap:7px;align-items:flex-end}
-.wc{--r:#8d97a5;position:relative;box-sizing:border-box;width:212px;height:80px;padding:7px 10px 9px;border-radius:6px;overflow:hidden;background:linear-gradient(180deg,rgba(18,21,26,.62),rgba(30,34,41,.72));border-bottom:3px solid var(--r);opacity:.72;transition:opacity .15s,transform .15s}
-.wc.on{opacity:1;background:radial-gradient(120% 90% at 50% 110%,color-mix(in srgb,var(--r) 34%,transparent),transparent 70%),linear-gradient(180deg,rgba(18,21,26,.78),rgba(38,43,52,.86));box-shadow:0 0 0 1px rgba(255,255,255,.3)}
-.wc p{margin:0;padding-right:24px;display:flex;gap:5px;font-size:11px;line-height:14px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;text-shadow:0 1px 2px #000}
+/* карточка оружия в руках: сверху «оружие | скин» (скин — цветом редкости), силуэт, снизу полоса цвета редкости; остальное — в колесе */
+#weapon-bar{position:absolute;right:24px;bottom:104px}
+.wc{--r:#8d97a5;position:relative;box-sizing:border-box;width:236px;height:86px;padding:7px 11px;border-radius:4px;background:rgba(52,59,68,.58);box-shadow:inset 0 -3px var(--r)}
+.wc p{margin:0;padding-right:22px;display:flex;gap:6px;font-size:12px;line-height:15px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;text-shadow:0 1px 2px #000}
 .wc p b{color:#d6dbe1;flex:none}
-.wc p i{font-style:normal;font-weight:400;color:#8b939d}
+.wc p i{font-style:normal;font-weight:400;color:#9aa2ab}
 .wc p em{font-style:normal;color:var(--r);overflow:hidden;text-overflow:ellipsis}
-.wc>svg{position:absolute;left:14%;top:27px;width:72%;height:42px;fill:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
-.wc.kn>svg{left:20%;width:60%}
-.wc kbd{position:absolute;left:9px;bottom:6px;font:700 11px/1 inherit;font-family:inherit;color:#8b939d;background:none;border:0;padding:0;box-shadow:none;min-width:0}
-.wc.on kbd{color:#fff}
-.wc u{position:absolute;right:3px;top:2px;width:24px;height:24px;display:grid;place-items:center;text-decoration:none}
-.wc u svg{width:15px;height:15px;fill:#e8ebef}
-.wc.empty{opacity:.45}
+.wc>svg{position:absolute;left:22%;top:30px;width:56%;height:42px;fill:#f2f4f6;transform:scaleX(-1);transition:opacity .1s linear}
+.wc.c4>svg{transform:none}
+.wc p{transition:opacity .1s linear}
+.wc.off>svg,.wc.off p{opacity:0}
+.wc kbd{position:absolute;left:10px;bottom:9px;font:inherit;font-size:11px;font-weight:700;line-height:1;color:#b9c0c8;background:none;border:0;padding:0;box-shadow:none;min-width:0}
+.wc u{position:absolute;right:3px;top:2px;width:24px;height:24px;display:none;place-items:center;text-decoration:none}
+.wc.sw u{display:grid}
+.wc u svg{width:16px;height:16px;fill:#fff}
+.wc>*,.wc u svg{pointer-events:none}
+/* колесо выбора оружия — в центре вокруг прицела */
+#wheel{position:absolute;left:50%;top:50%;width:66vh;height:66vh;transform:translate(-50%,-50%);opacity:0;visibility:hidden;transition:opacity .06s linear,visibility 0s .06s}
+#wheel.on{opacity:1;visibility:visible;transition:opacity .06s linear}
+#hud:has(#wheel.on) #center-msg{visibility:hidden}
+#wheel path{fill:rgba(62,72,84,.36)}
+#wheel .full{fill:rgba(32,34,38,.56)}
+#wheel .sel{fill:rgba(16,18,21,.76)}
+#wheel .arc{fill:none;stroke:#f1f2f3;stroke-width:.95}
+#wheel .ic{fill:#e9ebed}
 #ammo-box.noammo,html.touch-play #ammo-box.noammo,#weapon-name{display:none}
 #take-primary{margin-top:10px;width:100%}
 #take-primary.on{opacity:1;color:var(--acc);border-color:var(--acc)}
@@ -163,7 +173,7 @@ html.touch-play #death-panel .dp-head{font-size:16px}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(10,13,17,.92);border:1px solid var(--line);padding:10px 16px;border-radius:8px;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
 
-@media (max-width:1150px),(max-height:640px){.wc{width:184px;height:66px}.wc>svg{top:24px;height:30px}.wc p{font-size:9.5px}}
+@media (max-width:1150px),(max-height:640px){.wc{width:196px;height:72px}.wc>svg{top:26px;height:34px}.wc p{font-size:10.5px}}
 @media (max-width:760px){
   #menu{flex-direction:column}
   #side{width:auto;border-right:0;border-bottom:1px solid var(--line);padding:14px}
@@ -217,16 +227,12 @@ html.touch #panel,html.touch #side,html.touch .rooms{touch-action:pan-y}
 .t-pause{left:calc(12px + env(safe-area-inset-left));top:8px;width:44px;height:44px;font-size:15px;border-radius:12px}
 /* HUD над слоем касаний, но пропускает касания — кроме полоски оружия */
 html.touch-play #hud{z-index:7}
-html.touch-play #weapon-bar{left:50%;right:auto;top:8px;bottom:auto;transform:translateX(-50%);flex-direction:row;gap:5px}
-html.touch-play .wc{pointer-events:auto;width:clamp(104px,15vw,136px);height:62px;padding:4px 7px 6px;opacity:.8}
-html.touch-play .wc.on{opacity:1}
-html.touch-play .wc p{display:block;padding-right:0;font-size:9.5px;line-height:11px}
-html.touch-play .wc p i{display:none}
-html.touch-play .wc p b,html.touch-play .wc p em{display:block;overflow:hidden;text-overflow:ellipsis}
-html.touch-play .wc>svg{top:28px;height:26px;left:12%;width:76%}
-html.touch-play .wc:has(u) p{padding-right:22px}
+html.touch-play #weapon-bar{right:calc(12px + env(safe-area-inset-right));top:10px;bottom:auto}
+html.touch-play .wc{pointer-events:auto;width:204px;height:72px}
+html.touch-play .wc p{font-size:10.5px;line-height:13px}
+html.touch-play .wc>svg{top:25px;height:36px}
 html.touch-play .wc kbd{display:none}
-html.touch-play .wc u{right:0;top:0;width:36px;height:34px;padding:0 0 6px 10px;box-sizing:border-box}
+html.touch-play .wc.sw u{pointer-events:auto;right:0;top:0;width:40px;height:36px;padding:0 0 10px 12px;box-sizing:border-box}
 /* здоровье и патроны — столбиком под паузой: внизу экрана руки и оружие (у левши — слева) */
 html.touch-play #hud-bottom{left:calc(12px + env(safe-area-inset-left));right:auto;top:58px;bottom:auto;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px}
 html.touch-play #hp-box{padding:2px 10px;gap:8px;border-radius:8px}
@@ -238,7 +244,7 @@ html.touch-play #ammo-num{font-size:18px}
 html.touch-play #ammo-max{font-size:13px}
 html.touch-play #att-line{display:none}
 html.touch-play #score-top{left:calc(66px + env(safe-area-inset-left));top:8px;font-size:12px}
-html.touch-play #killfeed{top:76px;right:calc(174px + env(safe-area-inset-right))}
+html.touch-play #killfeed{top:10px;right:calc(228px + env(safe-area-inset-right))}
 html.touch-play #killfeed div{font-size:12px}
 html.touch-play #center-msg{font-size:18px;top:24%}
 html.touch-play #click-to-play{display:none}
@@ -341,13 +347,13 @@ body.bm #bm-board:not(.hidden){display:block}
 #touch.bm .t-use,#touch.bm .t-buy{display:flex!important}
 .t-use{right:calc(198px + env(safe-area-inset-right));bottom:182px;font-size:24px}
 .t-buy{left:calc(62px + env(safe-area-inset-left));top:8px;width:44px;height:44px;font-size:18px;border-radius:12px;color:#7fe08a}
-html.touch-play #bm-cash{left:auto;right:calc(14px + env(safe-area-inset-right));top:18px;bottom:auto}
+html.touch-play #bm-cash{left:calc(116px + env(safe-area-inset-left));top:14px;bottom:auto}
 html.touch-play #bm-money{font-size:18px}
-html.touch-play #bm-top{top:76px}
-html.touch-play body.bm #center-msg{top:calc(136px + 7vh);font-size:16px}
+html.touch-play #bm-top{top:8px}
+html.touch-play body.bm #center-msg{top:26%;font-size:16px}
 html.touch-play #bm-top b{font-size:18px}
-html.touch-play #bm-round{top:119px;font-size:11px}
-html.touch-play #bm-hint{bottom:auto;top:136px;font-size:12px;white-space:normal;max-width:60vw;text-align:center}
+html.touch-play #bm-round{top:51px;font-size:11px}
+html.touch-play #bm-hint{bottom:auto;top:70px;font-size:12px;white-space:normal;max-width:60vw;text-align:center}
 html.touch-play #bm-banner b{font-size:22px}
 html.touch-play #score-top{display:none}
 .card.off{opacity:.35;cursor:not-allowed}
@@ -355,10 +361,12 @@ html.touch-play #score-top{display:none}
 #bm-top i{white-space:nowrap}
 @media (max-width:900px){body.bm #score-top{display:none}}
 @media (max-width:760px){#bm-top i::after{content:''}#bm-top i::before{content:'👤 '}}
-/* узкий телефон, режим бомбы: четыре карточки помещаются между кнопками и здоровьем */
+/* телефон: кнопки вида — под карточкой оружия */
+html.touch-play .t-inspect,html.touch-play .t-light,html.touch-play .t-hands{top:92px}
 @media (max-width:760px){
-  html.touch-play body.bm .wc{width:98px;height:50px;padding:3px 6px 4px}
-  html.touch-play body.bm .wc>svg{top:25px;height:19px}
-  html.touch-play body.bm #hp-bar{display:none}
-  html.touch-play body.bm #bm-top{top:64px} html.touch-play body.bm #bm-round{top:107px} html.touch-play body.bm #bm-hint{top:124px}
+  html.touch-play .wc{width:158px;height:50px;padding:5px 8px}
+  html.touch-play .wc p{font-size:8.5px;line-height:11px}
+  html.touch-play .wc>svg{top:19px;height:24px}
+  html.touch-play .t-inspect,html.touch-play .t-light,html.touch-play .t-hands{top:66px}
+  html.touch-play #killfeed{right:calc(182px + env(safe-area-inset-right))}
 }

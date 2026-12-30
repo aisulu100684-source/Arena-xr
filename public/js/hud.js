@@ -1,9 +1,9 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612300507';
-import { knifeName } from './knife.js?v=202612300507';
-import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612300507';
-import { ICONS } from './icons.js?v=202612300507';
+import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612300647';
+import { knifeName } from './knife.js?v=202612300647';
+import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612300647';
+import { ICONS } from './icons.js?v=202612300647';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -133,20 +133,39 @@ export class HUD {
   }
   hint(t) { if (t === this._hint) return; this._hint = t; $('bm-hint').textContent = t; }
   spec(t) { if (t === this._spec) return; this._spec = t; $('bm-spec').textContent = t; }
-  // Карточки оружия: 1 основное, 2 пистолет, 3 нож, 4 бомба. Сверху — оружие и скин цветом редкости, в середине силуэт.
-  // list: [{ id, cfg, on, sw, hide }]; id = null — слот пуст; sw — можно сменить оружие в слоте (↺)
+  // Оружие в руках — карточка: сверху «оружие | скин» (скин цветом редкости), в середине силуэт, снизу полоса цвета редкости.
+  // Остальные слоты — в колесе (wheel). list: [{ id, cfg, on, sw, hide }] — 1 основное, 2 пистолет, 3 нож, 4 бомба; sw — можно сменить оружие в слоте (↺)
   setSlots(list) {
-    const html = list.map((s, i) => {
-      if (s.hide) return '';
-      if (!s.id) return `<div class="wc empty" data-i="${i}"><p><b>Пусто</b></p><kbd>${i + 1}</kbd></div>`;
-      const knife = s.id === 'knife', bomb = s.id === 'c4', c = s.cfg || {}, r = rarityOf(c.skin, s.id), stock = !c.skin || c.skin === 'default';
-      const name = knife ? knifeName(c) : WEAPONS[s.id].name, col = bomb ? '#ffb04a' : r.color, skin = bomb ? 'Бомба' : SKIN_BY_ID[c.skin]?.name || 'Заводской';
-      const [w, h, d] = ICONS[knife ? c.model || 'butterfly' : s.id === 'pistol' ? c.model || 'deagle' : s.id] || ICONS.ak;
-      return `<div class="wc${s.on ? ' on' : ''}${knife ? ' kn' : s.id === 'pistol' ? ' ps' : ''}" data-i="${i}" style="--r:${col}"><p><b>${knife && !stock ? '★ ' : ''}${esc(name)}</b><i>|</i><em>${esc(skin)}</em></p>` +
-        `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill-rule="evenodd" d="${d}"/></svg><kbd>${i + 1}</kbd>` +
-        (s.sw ? `<u data-sw="${i}" title="Сменить оружие"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></u>` : '') + '</div>';
+    this.slotList = list.map((s) => {
+      if (!s.id || s.hide) return null;
+      const knife = s.id === 'knife', bomb = s.id === 'c4', c = s.cfg || {}, stock = !c.skin || c.skin === 'default';
+      return { on: s.on, sw: s.sw, bomb, name: (knife && !stock ? '★ ' : '') + (knife ? knifeName(c) : WEAPONS[s.id].name), col: bomb ? '#ffb04a' : rarityOf(c.skin, s.id).color, skin: bomb ? 'Бомба' : SKIN_BY_ID[c.skin]?.name || 'Заводской',
+        icon: ICONS[knife ? c.model || 'butterfly' : s.id === 'pistol' ? c.model || 'deagle' : s.id] || ICONS.ak };
+    });
+    const i = this.slotList.findIndex(s => s?.on), s = this.slotList[i], el = $('wcard'); if (!s) return;
+    const key = [i, s.name, s.skin, s.sw].join('|'); if (key === this._card) return;
+    const first = !this._card; this._card = key;
+    // старый силуэт гаснет, новый проявляется — по 0.1 с
+    const put = () => {
+      const [w, h, d] = s.icon, svg = el.querySelector('svg');
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.firstElementChild.setAttribute('d', d);
+      el.querySelector('b').textContent = s.name; el.querySelector('em').textContent = s.skin; el.querySelector('kbd').textContent = i + 1;
+      el.style.setProperty('--r', s.col); el.classList.toggle('sw', !!s.sw); el.classList.toggle('c4', s.bomb); el.classList.remove('off');
+    };
+    clearTimeout(this._cardT); if (first) put(); else { el.classList.add('off'); this._cardT = setTimeout(put, 100); }
+  }
+  // Колесо выбора: справа пистолет, снизу основное, слева нож, сверху бомба. sel — слот под пальцем (или -1)
+  wheel(open, sel = -1) {
+    const el = $('wheel'), key = open ? sel : null; if (key === this._wheel) return; this._wheel = key;
+    el.classList.toggle('on', !!open); if (!open) return;
+    const pt = (r, a) => (r * Math.cos(a)).toFixed(3) + ' ' + (r * Math.sin(a)).toFixed(3), q = Math.PI / 4, IN = 12.7;
+    el.innerHTML = [[1, 0], [0, 1], [2, 2], [3, 3]].map(([i, n]) => {
+      const s = this.slotList?.[i], on = i === sel && s, R = on ? 31 : 30.2, g = 0.12, a = n * 2 * q, da = g / R, db = g / IN;
+      let o = `<path class="${on ? 'sel' : s ? 'full' : ''}" d="M${pt(R, a - q + da)}A${R} ${R} 0 0 1 ${pt(R, a + q - da)}L${pt(IN, a + q - db)}A${IN} ${IN} 0 0 0 ${pt(IN, a - q + db)}z"/>`;
+      if (on) o += `<path class="arc" d="M${pt(IN, a - q)}A${IN} ${IN} 0 0 1 ${pt(IN, a + q)}"/>`;
+      if (s) { const [w, h, d] = s.icon, k = Math.min((n % 2 ? 15.5 : 13.6) / w, 8 / h) * (on ? 1.05 : 1); o += `<path class="ic" fill-rule="evenodd" transform="translate(${(21.6 * Math.cos(a) - w * k / 2).toFixed(2)} ${(21.6 * Math.sin(a) - h * k / 2).toFixed(2)}) scale(${k.toFixed(4)})" d="${d}"/>`; }
+      return o;
     }).join('');
-    if (html !== this._slots) $('weapon-bar').innerHTML = this._slots = html;
   }
   teamBoard(show, rows, info) {
     const el = $('bm-board');

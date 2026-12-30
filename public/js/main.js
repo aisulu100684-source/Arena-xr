@@ -6,22 +6,22 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612300507';
-import { TouchControls } from './touch.js?v=202612300507';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612300507';
-import { World, MAPS } from './world.js?v=202612300507';
-import { Player } from './player.js?v=202612300507';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612300507';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612300507';
-import { skinTime, trimArt } from './skins.js?v=202612300507';
-import { ViewAnim } from './viewarms.js?v=202612300507';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612300507';
-import { Bot } from './bots.js?v=202612300507';
-import { FX, Audio } from './fx.js?v=202612300507';
-import { HUD } from './hud.js?v=202612300507';
-import { Net } from './net.js?v=202612300507';
-import { initUI, toast } from './ui.js?v=202612300507';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612300507';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612300647';
+import { TouchControls } from './touch.js?v=202612300647';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612300647';
+import { World, MAPS } from './world.js?v=202612300647';
+import { Player } from './player.js?v=202612300647';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612300647';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612300647';
+import { skinTime, trimArt } from './skins.js?v=202612300647';
+import { ViewAnim } from './viewarms.js?v=202612300647';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612300647';
+import { Bot } from './bots.js?v=202612300647';
+import { FX, Audio } from './fx.js?v=202612300647';
+import { HUD } from './hud.js?v=202612300647';
+import { Net } from './net.js?v=202612300647';
+import { initUI, toast } from './ui.js?v=202612300647';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612300647';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -418,6 +418,21 @@ function cycleWeapon(dir) {
   if (bomb.active) { bomb.cycle(dir); return; }
   const l = slots(), i = l.indexOf(curId()); equipId(l[((i < 0 ? 0 : i + dir) + l.length) % l.length]);
 }
+// предыдущее оружие; если его уже нет при себе — следующее по кругу
+function lastWeapon() { if (W.prevId && W.prevId !== curId() && slots().includes(W.prevId)) equipId(W.prevId); else cycleWeapon(1); }
+// Колесо выбора оружия (телефон — удержать карточку, ПК — зажать колесо мыши): куда ведёт палец или мышь, тот слот и выбран
+const wheel = { on: false, sel: -1, x: 0, y: 0 };
+function openWheel(on, take) {
+  if (on && (!state.running || state.paused || !player.alive || state.menuOpen)) return false;
+  const i = wheel.sel; wheel.on = on; wheel.sel = -1; wheel.x = wheel.y = 0; hud.wheel(on);
+  if (!on && take && i >= 0 && player.alive && !state.paused) selectSlot(i);
+  return on;
+}
+function moveWheel(dx, dy, dead) {
+  if (!wheel.on) return;
+  if (Math.hypot(dx, dy) >= dead) { const i = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 2) : (dy > 0 ? 0 : 3); if (slots()[i]) wheel.sel = i; }
+  hud.wheel(true, wheel.sel);
+}
 function selectSlot(i) { if (bomb.active) bomb.keySlot(i + 1); else { const id = slots()[i]; if (id && id !== curId()) equipId(id); } }
 function refreshSlots() {
   if (bomb.active) { bomb.refreshSlots(); return; }
@@ -631,11 +646,16 @@ canvas.addEventListener('mousedown', (e) => {
   if (bomb.active && !player.alive && e.button === 0) bomb.specNext();   // наблюдение: следующий союзник
   if (e.button === 0) mouseDown = true;
   if (e.button === 2) rightDown = true;
+  if (e.button === 1) { e.preventDefault(); openWheel(true); }   // зажать колесо мыши — выбор оружия
 });
-addEventListener('mouseup', (e) => { if (e.button === 0) mouseDown = false; if (e.button === 2) rightDown = false; });
+addEventListener('mouseup', (e) => { if (e.button === 1 && wheel.on) openWheel(false, true); if (e.button === 0) mouseDown = false; if (e.button === 2) rightDown = false; });
 addEventListener('contextmenu', (e) => { if (state.running) e.preventDefault(); });
 addEventListener('mousemove', (e) => {
   if (!locked || !state.running || state.paused || !player.alive) return;
+  if (wheel.on) {
+    wheel.x += e.movementX; wheel.y += e.movementY; const r = Math.hypot(wheel.x, wheel.y); if (r > 60) { wheel.x *= 60 / r; wheel.y *= 60 / r; }
+    moveWheel(wheel.x, wheel.y, 22); return;
+  }
   turnView(e.movementX, e.movementY, 0.0022 * settings.sens);
 });
 function turnView(dx, dy, base) {
@@ -649,12 +669,14 @@ const touch = IS_MOBILE || /[?&]touch/.test(location.search) ? new TouchControls
   look: (dx, dy) => { if (state.running && !state.paused && player.alive) turnView(dx, dy, 0.005 * (settings.touchSens ?? 1)); },
   reload: () => startReload(),
   next: () => cycleWeapon(1),
+  last: () => { if (state.running && !state.paused && player.alive) lastWeapon(); },
+  wheel: (on, take) => openWheel(on, take),
+  wheelMove: (dx, dy, dead) => moveWheel(dx, dy, dead),
   inspect: () => inspect(),
   light: () => toggleLight(),
   hands: () => { if (state.running && !state.paused && player.alive) switchHands(); },
   pause: () => pause(false),
-  equip: (i) => selectSlot(i),
-  swap: (i) => swapSlot(i),
+  swap: () => swapSlot(slots().indexOf(curId())),
   buy: () => { if (state.running && !state.paused && bomb.active) bomb.toggleBuy(); },
 }) : null;
 document.addEventListener('visibilitychange', () => { if (touch && document.hidden && state.running && !state.paused && !state.vr) pause(false); });
@@ -1156,7 +1178,7 @@ function startGame(mode, vr) {
 }
 
 function pause(fromXR) {
-  state.paused = true; mouseDown = false; rightDown = false;
+  state.paused = true; mouseDown = false; rightDown = false; openWheel(false);
   bomb.closeBuy(true);
   app.syncSens?.();
   $('menu').classList.remove('hidden'); $('pause-box').classList.remove('hidden');
@@ -1198,6 +1220,7 @@ function updateGame(dt, now) {
   if (state.vr) {
     inp = readXRInput();
     // после смены оружия весь остаток кадра работает уже с новой моделью
+    if (wheel.on && (!player.alive || state.menuOpen)) openWheel(false);
     if (inp.swap) { swapSlot(slots().indexOf(curId())); id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats; }
     if (inp.next) { cycleWeapon(1); id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats; }
     if (inp.reload) startReload();
