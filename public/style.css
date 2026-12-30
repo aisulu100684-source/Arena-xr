@@ -271,8 +271,8 @@ body.scoped #scope-ov{display:block}
 body.scoped #crosshair{display:none}
 
 /* ===== режим «Закладка бомбы» ===== */
-#bm-top,#bm-round,#bm-cash,#bm-prog,#bm-banner,#bm-hint,#bm-spec,#bm-board,#armor-box,#kit-ind{display:none}
-body.bm #bm-top,body.bm #bm-round,body.bm #bm-hint,body.bm #bm-spec,body.eco #bm-cash,body.eco #armor-box{display:flex}
+#bm-top,#bm-cash,#bm-prog,#bm-banner,#bm-spec,#bm-board,#armor-box,#kit-ind{display:none}
+body.bm #bm-top,body.bm #bm-spec,body.eco #bm-cash,body.eco #armor-box{display:flex}
 body.bm #kit-ind:not(.hidden){display:inline-block}
 body.bm #bm-prog:not(.hidden),body.bm #bm-banner:not(.hidden){display:flex}
 body.bm #bm-board:not(.hidden){display:block}
@@ -287,7 +287,6 @@ body.bm #bm-board:not(.hidden){display:block}
 #bm-time.freeze{color:#9fe0ff}
 #bm-time.bomb{color:#ff4b3a;animation:bmPulse .8s ease-in-out infinite}
 @keyframes bmPulse{50%{opacity:.45}}
-#bm-round{position:absolute;left:50%;top:52px;transform:translateX(-50%);font-size:12px;color:#c9d1db;text-shadow:0 1px 3px #000}
 /* деньги; светло-зелёный значок рядом — сейчас можно покупать. Кнопка на телефоне — .t-buy */
 #bm-cash{position:absolute;left:26px;bottom:92px;align-items:center;height:32px;gap:7px}
 #cart{display:none;width:26px;height:26px}
@@ -302,6 +301,9 @@ body.bm #bm-board:not(.hidden){display:block}
 #armor-box.helm::after{content:'шлем';font-size:11px;color:#9fc6ff;margin-left:2px}
 #armor-box.none{opacity:.35}
 #kit-ind{margin-left:8px;font-size:18px;color:#7cbcff}
+#c4-ind{display:none;height:20px;margin-left:4px;fill:#ffb04a}
+body.bm #c4-ind.on{display:block}
+#c4-ind.site{fill:#ff4b3a;animation:bmPulse .8s ease-in-out infinite}
 #bm-prog{position:absolute;left:50%;top:58%;transform:translateX(-50%);flex-direction:column;align-items:center;gap:6px;min-width:300px}
 #bm-prog span{font-weight:700;text-shadow:0 1px 4px #000}
 #bm-prog div{width:300px;height:10px;border-radius:5px;background:rgba(0,0,0,.55);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
@@ -311,9 +313,7 @@ body.bm #bm-board:not(.hidden){display:block}
 #bm-banner span{font-size:15px;color:#d3d9e1}
 #bm-banner.win{box-shadow:inset 0 3px 0 #5fe08a}#bm-banner.win b{color:#8ff0a6}
 #bm-banner.lose{box-shadow:inset 0 3px 0 #ff5a48}#bm-banner.lose b{color:#ff8b7b}
-#bm-hint{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);font-size:14px;font-weight:600;text-shadow:0 1px 3px #000;white-space:nowrap}
-#bm-hint:empty,#bm-spec:empty{display:none!important}
-#bm-hint:not(:empty){background:rgba(0,0,0,.45);padding:4px 12px;border-radius:6px}
+#bm-spec:empty{display:none!important}
 #bm-spec{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);font-size:16px;font-weight:700;background:rgba(0,0,0,.5);padding:6px 14px;border-radius:6px}
 #bm-board{position:absolute;left:50%;top:12%;transform:translateX(-50%);background:rgba(10,13,17,.92);padding:14px 18px;border-radius:12px;width:min(720px,94vw)}
 #bm-board .bmb-round{font-size:12px;color:var(--muted);margin-bottom:8px;text-align:center}
@@ -364,9 +364,10 @@ html.touch-play #bm-money{font-size:20px}
 html.touch-play #bm-top{top:8px}
 html.touch-play body.bm #center-msg{top:26%;font-size:16px}
 html.touch-play #bm-top b{font-size:18px}
-html.touch-play #bm-round{top:51px;font-size:11px}
-html.touch-play #bm-hint{bottom:auto;top:70px;font-size:12px;white-space:normal;max-width:60vw;text-align:center}
 html.touch-play #bm-banner b{font-size:22px}
+html.touch-play body.bm #killfeed{top:56px}
+html.touch-play #bm-spec{bottom:14px}
+html.touch-play #hud:has(#bm-banner:not(.hidden)) #killfeed{visibility:hidden}
 html.touch-play #score-top{display:none}
 .card.off{opacity:.35;cursor:not-allowed}
 #team-row.hidden{display:none}

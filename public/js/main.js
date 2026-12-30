@@ -6,23 +6,23 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301114';
-import { TouchControls } from './touch.js?v=202612301114';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301114';
-import { World, MAPS } from './world.js?v=202612301114';
-import { Player } from './player.js?v=202612301114';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301114';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301114';
-import { skinTime, trimArt } from './skins.js?v=202612301114';
-import { ViewAnim } from './viewarms.js?v=202612301114';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301114';
-import { Bot } from './bots.js?v=202612301114';
-import { FX, Audio } from './fx.js?v=202612301114';
-import { HUD } from './hud.js?v=202612301114';
-import { Net } from './net.js?v=202612301114';
-import { initUI, toast } from './ui.js?v=202612301114';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612301114';
-import { FfaMode } from './shop.js?v=202612301114';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301134';
+import { TouchControls } from './touch.js?v=202612301134';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301134';
+import { World, MAPS } from './world.js?v=202612301134';
+import { Player } from './player.js?v=202612301134';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301134';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301134';
+import { skinTime, trimArt } from './skins.js?v=202612301134';
+import { ViewAnim } from './viewarms.js?v=202612301134';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301134';
+import { Bot } from './bots.js?v=202612301134';
+import { FX, Audio } from './fx.js?v=202612301134';
+import { HUD } from './hud.js?v=202612301134';
+import { Net } from './net.js?v=202612301134';
+import { initUI, toast } from './ui.js?v=202612301134';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612301134';
+import { FfaMode } from './shop.js?v=202612301134';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -997,7 +997,6 @@ function meleeHit(e, dmg, head, point, dir, origin) {
   else if (e.isBot) { addDmg(state.dmgGiven, e, Math.min(dmg, Math.max(0, e.hp))); if (e.takeDamage(dmg, me, head, 'knife')) onKill(me, e, 'knife', head); }
   fx.impact(point, dir.clone().negate(), 'blood');
   hud.showHitAt(point, scene); hud.hit(head || back); audio.stab();
-  if (back && !state.vr) hud.message('Удар в спину!', 0.8);
   if (state.vr) haptic(xr.gunCtrl, 1, 60);
 }
 // VR: удар засчитывается, когда кончик ножа быстро проходит через противника
@@ -1043,7 +1042,7 @@ function vrStab(wm, now) {
 function onKill(killer, victim, weapon, head) {
   killer.kills = (killer.kills || 0) + 1;
   eco()?.onKill(killer, victim, weapon);   // деньги за убийство
-  if (killer === me) { state.kills++; hud.setKD(state.kills, state.deaths); hud.message(head ? 'Убийство в голову!' : 'Убийство', 1.2); }
+  if (killer === me) { state.kills++; hud.setKD(state.kills, state.deaths); }
   hud.kill(killer.name, victim.name, weapon === 'pistol' && killer !== me && killer.cfg?.model ? wdef('pistol', killer.cfg) : weapon, head, killer === me || victim === me);
 }
 
@@ -1119,7 +1118,7 @@ function setupNet() {
   net.on('kill', (m) => {
     const name = (id) => id === net.id ? me.name : remotes.get(id)?.name || '???';
     const killer = m.killer === net.id ? me : remotes.get(m.killer), victim = m.victim === net.id ? me : remotes.get(m.victim);
-    if (killer && m.killer !== m.victim) { killer.kills = m.kills; if (killer === me) { state.kills = m.kills; hud.setKD(state.kills, state.deaths); hud.message(m.head ? 'Убийство в голову!' : 'Убийство', 1.2); } }
+    if (killer && m.killer !== m.victim) { killer.kills = m.kills; if (killer === me) { state.kills = m.kills; hud.setKD(state.kills, state.deaths); } }
     if (victim) { victim.deaths = m.deaths; if (victim === me) { state.deaths = m.deaths - 1; die({ name: name(m.killer), ent: killer, weapon: m.w, cfg: killer?.cfg, head: m.head }); } else { victim.alive = false; victim.avatar.die(); } }
     hud.kill(name(m.killer), name(m.victim), m.w, m.head, m.killer === net.id || m.victim === net.id);
   });
@@ -1173,7 +1172,6 @@ function startGame(mode, vr) {
   }
   $('menu').classList.add('hidden'); $('pause-box').classList.add('hidden');
   hud.show(!vr);
-  if (mode !== 'bomb') hud.message(mode === 'bots' ? `За убийства дают деньги${vr ? '' : touch ? ', магазин — кнопка с тележкой' : ', магазин — клавиша B'}` : 'Онлайн-матч: каждый сам за себя', 2.5);
   if (!vr) lockPointer();
   if (xrPromise) xrPromise.catch((err) => { toast('Не удалось войти в VR: ' + err.message); state.vr = false; hud.show(true); lockPointer(); });
 }
@@ -1265,7 +1263,7 @@ function updateGame(dt, now) {
   // --- смерть / возрождение ---
   if (!player.alive) {
     state.respawnT -= dt;
-    if (!bomb.active) hud.deathTimer(Math.max(0, Math.ceil(state.respawnT)));
+    hud.deathTimer(bomb.active ? 0 : Math.max(0, Math.ceil(state.respawnT)));
     if (!state.killer) { state.killer = { name: state.killerName, weapon: 'fall' }; hud.deathPanel({ name: state.killerName, weaponName: 'Падение' }); }
     // камера поворачивается к убийце (как в CS2)
     const ke = state.killer?.ent;
@@ -1281,7 +1279,6 @@ function updateGame(dt, now) {
       if (!bomb.active) { respawn(); if (ffa.active) { ffa.spawnMe(); id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats; } }
       else if (!state.specStarted) { state.specStarted = true; hud.deathPanel(null); hud.deathRed(false); }
     }
-    if (bomb.active) hud.deathText(bomb.deadText(state.respawnT));
   } else if (!bomb.active && performance.now() - state.lastDamage > 5000 && player.hp < 100) {
     if (state.mode === 'online') { state.regenAcc += dt; if (state.regenAcc > 0.5) { state.regenAcc = 0; net.send({ t: 'regen', v: 6 }); } }
     else { player.hp = Math.min(100, player.hp + 12 * dt); hud.setHP(player.hp); }

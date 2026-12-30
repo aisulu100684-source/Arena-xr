@@ -11,7 +11,7 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/caravan.js).
 import * as THREE from 'three';
-import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202612301114';
+import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202612301134';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -176,7 +176,7 @@ export class BombMode extends BuyMode {
     }
     [this.score.T, this.score.CT] = [this.score.CT, this.score.T];
     this.lossLv = { T: ECON.lossStart, CT: ECON.lossStart };
-    c.hud.message(`Смена сторон! Теперь вы за ${c.me.team === 'T' ? 'террористов' : 'спецназ'}`, 4);
+    c.hud.message('Смена сторон', 3);
   }
   newRound() {
     const c = this.ctx, me = c.me;
@@ -204,7 +204,6 @@ export class BombMode extends BuyMode {
     this.planBots();
     this.spec = null;
     c.hud.banner(null);
-    c.hud.message(`Раунд ${this.round} · ${me.team === 'T' ? 'вы за террористов' : 'вы за спецназ'}${this.carrier === me ? ' · бомба у вас (4)' : ''}`, 3.5);
     c.audio.tone(660, 0.15, 0.12); setTimeout(() => c.audio.tone(880, 0.15, 0.14), 140);
   }
   endRound(win, why) {
@@ -216,9 +215,9 @@ export class BombMode extends BuyMode {
     this.lossLv[lose] = Math.min(lv + 1, ECON.lossMax); this.lossLv[win] = Math.max(0, this.lossLv[win] - 1);
     const planted = this.bombState === 'planted' || this.bombState === 'exploded' || this.bombState === 'defused';
     for (const e of this.ents) {
-      if (e.team === win) this.pay(e, winMoney, 'победа в раунде');
-      else if (why === 'time' && e.team === 'T' && e.alive) this.pay(e, 0, 'выжили, но не заложили бомбу');
-      else this.pay(e, lossMoney + (e.team === 'T' && planted ? ECON.plantedLoss : 0), planted && e.team === 'T' ? 'поражение (бомба заложена)' : 'поражение');
+      if (e.team === win) this.pay(e, winMoney);
+      else if (why === 'time' && e.team === 'T' && e.alive) this.pay(e, 0);   // выжили, но не заложили бомбу
+      else this.pay(e, lossMoney + (e.team === 'T' && planted ? ECON.plantedLoss : 0));
     }
     this.defuser = null; this.defT = 0; this.plantT = 0; this.lockMove = false;
     const sub = { elim: 'Все противники уничтожены', time: 'Время вышло — бомба не заложена', bomb: 'Бомба взорвалась', defuse: 'Бомба обезврежена' }[why];
@@ -240,7 +239,7 @@ export class BombMode extends BuyMode {
     this.t -= dt; if (this.buyT > 0) this.buyT -= dt;
     if (this.phase === 'freeze' && this.t <= 0) {
       this.phase = 'live'; this.t = TM.round;
-      c.hud.message('Вперёд!', 1.2); c.audio.tone(990, 0.16, 0.18, null, null, 'triangle');
+      c.audio.tone(990, 0.16, 0.18, null, null, 'triangle');
     }
     if (this.bombState === 'planted') { this.bombT -= dt; this.beep(dt); if (this.bombT <= 0) this.explode(); }
     if ((this.phase === 'end' || this.phase === 'over') && this.t <= 0) { if (this.phase === 'over') this.startMatch(); else this.newRound(); return; }
@@ -277,8 +276,7 @@ export class BombMode extends BuyMode {
   pickup(e) {
     const c = this.ctx;
     this.carrier = e; this.bombState = 'carried'; this.obj.c4.visible = false; this.fetcher = null;
-    if (e.isMe) { c.hud.message('Вы подобрали бомбу (4)', 2); c.audio.tone(1200, 0.12, 0.05); this.ctx.refreshSlots(); }
-    else if (c.me.team === 'T') c.hud.message(`${e.name} подобрал бомбу`, 2);
+    if (e.isMe) { c.audio.tone(1200, 0.12, 0.05); this.ctx.refreshSlots(); }
   }
   // бросить бомбу (G) или уронить при гибели
   dropBomb(e = this.ctx.me, thrown = true) {
@@ -299,7 +297,6 @@ export class BombMode extends BuyMode {
       if (c.W.c4) c.equipId(c.me.inv.primary || 'pistol');
       this.ctx.refreshSlots();
     }
-    if (c.me.team === 'T' && this.phase !== 'end') c.hud.message(e.isMe ? 'Вы бросили бомбу' : 'Бомба упала!', 1.8);
   }
   onDeath(e) {
     if (!this.active) return;
@@ -319,7 +316,7 @@ export class BombMode extends BuyMode {
     const g = c.world.raycast(_v.set(e.pos.x, e.pos.y + 0.6, e.pos.z), DOWN, 5); if (g) this.bombPos.y = g.point.y;
     this.showC4(this.bombPos, (e.isMe ? c.player.yaw : e.yaw) + Math.PI);
     this.bombT = TM.bomb; this.phase = 'planted'; this.beepT = 0; this.plantT = 0; if (e.isBot) e.plantT = 0;
-    this.pay(e, ECON.plant, 'закладка бомбы');
+    this.pay(e, ECON.plant);
     c.hud.message(`Бомба заложена на точке ${site}!`, 3);
     c.audio.tone(1500, 0.25, 0.1, this.bombPos, c.listener()); setTimeout(() => c.audio.tone(1500, 0.25, 0.1, this.bombPos, c.listener()), 160);
     if (e.isMe) { c.equipId(c.me.inv.primary || 'pistol'); this.lockMove = false; }
@@ -331,8 +328,7 @@ export class BombMode extends BuyMode {
     const c = this.ctx;
     this.bombState = 'defused'; this.defuser = null; this.defT = 0;
     this.obj.glow.visible = false; this.obj.c4.userData.lcd.draw(0);
-    this.pay(e, ECON.defuse, 'разминирование');
-    c.hud.message(e.isMe ? 'Вы обезвредили бомбу!' : `${e.name} обезвредил бомбу`, 2.5);
+    this.pay(e, ECON.defuse);
     c.audio.tone(700, 0.2, 0.15); setTimeout(() => c.audio.tone(500, 0.2, 0.25), 150);
     if (e.isMe) this.lockMove = false;
     if (this.phase === 'planted') this.endRound('CT', 'defuse');
@@ -406,7 +402,7 @@ export class BombMode extends BuyMode {
       if (this.plantT >= TM.plant) this.plant(me);
     } else this.plantT = 0;
     if (act === 'defuse') {
-      if (this.defuser !== me) { this.defuser = me; this.defT = 0; c.audio.tone(900, 0.15, 0.05); c.hud.message(me.kit ? 'Разминирование с набором: 5 с' : 'Разминирование: 10 с (с набором сапёра — 5 с)', 1.5); }
+      if (this.defuser !== me) { this.defuser = me; this.defT = 0; c.audio.tone(900, 0.15, 0.05); }
       this.defT += dt;
       if (this.defT >= (me.kit ? TM.kit : TM.defuse)) this.defuse(me);
     } else if (this.defuser === me) { this.defuser = null; this.defT = 0; }
@@ -434,7 +430,6 @@ export class BombMode extends BuyMode {
     }
     if (e.money >= 1000 || (e.armor >= 100 && e.money >= 350)) b('vesthelm'); else b('vest');
     if (!T && e.money >= 400) b('kit');
-    if (e.isMe) this.told(e);
   }
   // закупка ботов: пистолетный раунд — броня или пистолет; дальше винтовка, если хватает с бронёй, иначе «форс» или экономия
   botBuy(b) {
@@ -511,19 +506,12 @@ export class BombMode extends BuyMode {
     if (this.act === 'plant') hud.progress('Закладка бомбы…', this.plantT / TM.plant);
     else if (this.act === 'defuse') hud.progress(me.kit ? 'Разминирование (набор сапёра)…' : 'Разминирование…', this.defT / (me.kit ? TM.kit : TM.defuse));
     else hud.progress(null);
-    // подсказки
-    const touch = c.isTouch, vr = this.vr;
-    const useKey = vr ? 'левый курок' : touch ? '✋' : 'E';
-    let hint = '';
-    if (!me.alive) hint = '';
-    else if (this.canBuy(me) && !vr) hint = touch ? 'Магазин — кнопка с тележкой' : 'B — магазин';
-    if (me.alive && this.carrier === me && this.phase === 'live') hint = this.siteAt(me.pos) ? `Точка ${this.siteAt(me.pos)}: держите ${vr ? 'курок с бомбой в руке' : touch ? 'огонь с бомбой (4)' : 'ЛКМ с бомбой (4)'} или ${useKey} — заложить` : (hint ? hint + ' · ' : '') + `Бомба у вас (4) — несите на точку A или B${vr || touch ? '' : ' · G — бросить'}`;
-    if (me.alive && me.team === 'CT' && this.bombState === 'planted' && this.nearBomb(me) && this.act !== 'defuse') hint = `Держите ${useKey} — обезвредить бомбу`;
-    hud.hint(hint);
+    // значок бомбы у того, кто её несёт; на точке A/B мигает — здесь можно закладывать
+    hud.carry(me.alive && this.carrier === me && this.bombState === 'carried' ? (this.phase === 'live' && this.siteAt(me.pos) ? 2 : 1) : 0);
     // наблюдение
     if (!me.alive) {
       const s = this.spec;
-      hud.spec(s ? `Наблюдение: ${s.name} · ${Math.max(0, Math.round(s.hp))} HP${vr || touch ? '' : ' · ЛКМ — следующий'}` : c.specOn() ? 'Ждите следующего раунда' : '');
+      hud.spec(s ? `${s.name} · ${Math.max(0, Math.round(s.hp))}` : '');
     } else hud.spec('');
   }
   board(show) {
@@ -532,7 +520,6 @@ export class BombMode extends BuyMode {
     const rows = this.ents.map(e => ({ name: e.name, team: e.team, kills: e.kills || 0, deaths: e.deaths || 0, money: e.team === me.team ? e.money : null, alive: e.alive, me: e.isMe, bomb: e === this.carrier && e.team === me.team }));
     c.hud.teamBoard(true, rows, { T: this.score.T, CT: this.score.CT, round: this.round, my: me.team });
   }
-  deadText(respawnT) { return respawnT > 0 ? 'Вы погибли — до конца раунда смотрите за союзниками' : ''; }
 
   // ================= мозг ботов =================
   navIn(box) {

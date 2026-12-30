@@ -1,9 +1,9 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612301114';
-import { knifeName } from './knife.js?v=202612301114';
-import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612301114';
-import { ICONS } from './icons.js?v=202612301114';
+import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612301134';
+import { knifeName } from './knife.js?v=202612301134';
+import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612301134';
+import { ICONS } from './icons.js?v=202612301134';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -88,20 +88,19 @@ export class HUD {
     $('death-panel').classList.remove('hidden');
   }
   deathTimer(sec) { $('dp-timer').textContent = sec > 0 ? `Возрождение через ${sec}…` : ''; }
-  deathText(t) { if (t !== this._dt) { this._dt = t; $('dp-timer').textContent = t; } }
 
   // ---------- режим «Закладка бомбы» ----------
   bombMode(on) {
     document.body.classList.toggle('bm', !!on); this.bm = !!on; this._top = ''; this._ar = ''; this._board = '';
-    if (!on) { this.banner(null); this.progress(null); this.hint(''); this.spec(''); this.teamBoard(false); }
+    if (!on) { this.banner(null); this.progress(null); this.carry(0); this.spec(''); this.teamBoard(false); }
   }
   // деньги, тележка магазина и броня — в обоих режимах с покупками
   ecoMode(on) { document.body.classList.toggle('eco', !!on); this.eco = !!on; this._ar = ''; $('bm-money-fx').className = ''; $('bm-cash').dataset.my = ''; this.canBuy(false); }
   canBuy(on) { if (on !== this._cb) { this._cb = on; $('bm-cash').classList.toggle('can', on); document.body.classList.toggle('canbuy', on); } }
   setMoney(m) { $('bm-money').textContent = '$' + Math.round(m); this.money = m; }
-  moneyFlash(d, why) {
+  moneyFlash(d) {
     const el = $('bm-money-fx');
-    el.textContent = `${d >= 0 ? '+' : '−'}$${Math.abs(Math.round(d))}${why ? '  ' + why : ''}`;
+    el.textContent = `${d >= 0 ? '+' : '−'}$${Math.abs(Math.round(d))}`;
     el.className = 'show ' + (d > 0 ? 'plus' : d < 0 ? 'minus' : 'zero');
     clearTimeout(this._mf); this._mf = setTimeout(() => { el.className = ''; }, 2800);
   }
@@ -119,7 +118,6 @@ export class HUD {
     $('bm-ct-alive').textContent = d.ctAlive; $('bm-t-alive').textContent = d.tAlive;
     const tm = $('bm-time'); tm.textContent = d.bomb ? 'C4' : d.time; tm.className = d.bomb ? 'bomb' : d.freeze ? 'freeze' : '';
     $('bm-top').dataset.my = $('bm-cash').dataset.my = d.my || '';
-    $('bm-round').textContent = d.freeze ? `Раунд ${d.round} · закупка` : `Раунд ${d.round}`;
     this.round = d;
   }
   progress(label, f) {
@@ -136,7 +134,8 @@ export class HUD {
     $('bm-banner-title').textContent = title; $('bm-banner-sub').textContent = sub || ''; el.className = cls || '';
     this.ban = { title, sub };
   }
-  hint(t) { if (t === this._hint) return; this._hint = t; $('bm-hint').textContent = t; }
+  // бомба у игрока: 0 — нет, 1 — несёт, 2 — стоит на точке (значок мигает)
+  carry(n) { if (n === this._cr) return; this._cr = n; $('c4-ind').setAttribute('class', n ? (n > 1 ? 'on site' : 'on') : ''); }
   spec(t) { if (t === this._spec) return; this._spec = t; $('bm-spec').textContent = t; }
   // Оружие в руках — карточка: сверху «оружие | скин» (скин цветом редкости), в середине силуэт, снизу полоса цвета редкости.
   // Остальные слоты — в колесе (wheel). list: [{ id, cfg, on }] — 1 основное, 2 пистолет, 3 нож, 4 бомба
@@ -258,7 +257,7 @@ export class HUD {
     });
     const hp = Math.max(0, Math.round(this.hp ?? 100));
     const r = this.bm && this.round ? this.round : null;
-    v.wrist.draw(`${hp}|${this.k}|${this.d}|${this.weaponName}|${r ? this._top : ''}${this.eco ? this.money + this._ar : ''}`, (g, W, H) => {
+    v.wrist.draw(`${hp}|${this.k}|${this.d}|${this.weaponName}|${r ? this._top : ''}${this.eco ? this.money + this._ar : ''}${this._cr || 0}`, (g, W, H) => {
       g.fillStyle = 'rgba(10,13,17,0.85)'; g.beginPath(); g.roundRect(0, 0, W, H, 22); g.fill();
       g.fillStyle = hp > 60 ? '#5fe08a' : hp > 30 ? '#ffc94a' : '#ff4040';
       g.font = 'bold 76px Segoe UI, Roboto, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
@@ -268,6 +267,7 @@ export class HUD {
       g.fillStyle = '#e9edf2'; g.font = '30px Segoe UI, Roboto, sans-serif';
       if (r) {
         g.fillText(`$${this.money ?? 0}  ${r.bomb ? 'C4!' : r.time}  CT ${r.ct}:${r.t} T`, 22, 160);
+        if (this._cr) { const [w, h, d] = ICONS.c4, k = 52 / w; g.save(); g.translate(W - 22 - w * k, 184); g.scale(k, k); g.fillStyle = this._cr > 1 ? '#ff4b3a' : '#ffb04a'; g.fill(new Path2D(d), 'evenodd'); g.restore(); }
       } else g.fillText(this.eco ? `$${this.money ?? 0}  У ${this.k ?? 0}  С ${this.d ?? 0}` : `Убийства ${this.k ?? 0}  Смерти ${this.d ?? 0}`, 22, 160);
       if (this.eco && this.armor > 0) { g.textAlign = 'right'; g.fillText(`🛡${Math.round(this.armor)}`, W - 22, 66); g.textAlign = 'left'; }
       g.fillStyle = '#8d97a5'; g.font = '24px Segoe UI, Roboto, sans-serif'; g.fillText(this.weaponName || '', 22, 198);

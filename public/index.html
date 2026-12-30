@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Arena XR — шутер для Meta Quest 3 и ПК</title>
-<meta name="arena-ver" content="202612301114">
-<link rel="stylesheet" href="style.css?v=202612301114">
+<meta name="arena-ver" content="202612301134">
+<link rel="stylesheet" href="style.css?v=202612301134">
 <script type="importmap">
 {
   "imports": {
@@ -35,7 +35,7 @@
     <div id="dp-timer"></div>
   </div>
   <div id="hud-bottom">
-    <div id="hp-box"><span id="hp-num">100</span><div id="hp-bar"><div id="hp-fill"></div></div><span id="armor-box" class="none" title="Броня"><b id="armor-num">0</b></span><span id="kit-ind" class="hidden" title="Набор сапёра">✂</span></div>
+    <div id="hp-box"><span id="hp-num">100</span><div id="hp-bar"><div id="hp-fill"></div></div><span id="armor-box" class="none" title="Броня"><b id="armor-num">0</b></span><span id="kit-ind" class="hidden" title="Набор сапёра">✂</span><svg id="c4-ind" viewBox="0 0 120 84" aria-label="Бомба у вас"><path fill-rule="evenodd" d="M4 22h20v56h-20zM26 22h8v56h-8zM36 22h8v8h-8zM86 22h8v56h-8zM96 22h20v56h-20zM36 32h48v36h-48zM41 37v10h38v-10zM41 52v4h6v-4zM51 52v4h6v-4zM61 52v4h6v-4zM41 60v4h6v-4zM51 60v4h6v-4zM61 60v4h6v-4zM72 52v12h7v-12zM36 70h48v8h-48zM76 22h8v8h-8zM46 30v-14q0-10 10-10h16q10 0 10 10v6h-4v-6q0-6-6-6h-16q-6 0-6 6v14z"/></svg></div>
     <div id="ammo-box"><div id="weapon-name">—</div><div><span id="ammo-num">0</span><span id="ammo-max">/0</span></div><div id="att-line"></div></div>
   </div>
   <div id="score-top"><span id="kd">0 / 0</span><span id="ping"></span><span id="fps"></span></div>
@@ -45,11 +45,9 @@
   <div id="click-to-play" class="hidden">Нажмите, чтобы играть</div>
   <!-- режим «Закладка бомбы» -->
   <div id="bm-top"><span class="ct"><b id="bm-ct">0</b><i id="bm-ct-alive">0</i></span><span id="bm-time">0:00</span><span class="t"><i id="bm-t-alive">0</i><b id="bm-t">0</b></span></div>
-  <div id="bm-round"></div>
   <div id="bm-cash"><span id="bm-money">$800</span><svg id="cart" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="3.2" fill="#dcfbdf"/><g fill="#2c6a43"><path fill-rule="evenodd" d="M5.7 7H24.6L23 18.2H8.3zM8.98 9.7h1.3v1.9h-1.3zM11.98 9.7h1.3v1.9h-1.3zM14.98 9.7h1.3v1.9h-1.3zM17.98 9.7h1.3v1.9h-1.3zM20.98 9.7h1.3v1.9h-1.3zM9.33 13.5h1.3v1.9h-1.3zM12.18 13.5h1.3v1.9h-1.3zM15.03 13.5h1.3v1.9h-1.3zM17.88 13.5h1.3v1.9h-1.3zM20.73 13.5h1.3v1.9h-1.3z"/><circle cx="9.3" cy="25.4" r="1.5"/><circle cx="22" cy="25.4" r="1.5"/></g><path d="M28.2 3.9L24.2 7.7L22.6 21.9H7.9" fill="none" stroke="#2c6a43" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="bm-money-fx"></span></div>
   <div id="bm-prog" class="hidden"><span id="bm-prog-label"></span><div><i id="bm-prog-fill"></i></div></div>
   <div id="bm-banner" class="hidden"><b id="bm-banner-title"></b><span id="bm-banner-sub"></span></div>
-  <div id="bm-hint"></div>
   <div id="bm-spec"></div>
   <div id="bm-board" class="hidden"></div>
 </div>
@@ -215,7 +213,7 @@
 </div>
 
 <div id="toast"></div>
-<script src="config.js?v=202612301114"></script>
-<script type="module" src="js/main.js?v=202612301114"></script>
+<script src="config.js?v=202612301134"></script>
+<script type="module" src="js/main.js?v=202612301134"></script>
 </body>
 </html>
