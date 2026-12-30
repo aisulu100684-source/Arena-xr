@@ -1,6 +1,6 @@
 // Визуальные эффекты и процедурный звук (без внешних аудиофайлов).
 import * as THREE from 'three';
-import { settings } from './settings.js?v=202612300733';
+import { settings } from './settings.js?v=202612300933';
 
 function flashTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -414,6 +414,10 @@ const SOUND_PROFILES = {
 // лежат там же — подключим, когда в игре появятся шлем и урон от падения
 const SAMPLES = { hsHit: 'hs_hit', hsKill: 'hs_kill', deathHead: 'death_head', death: 'death', hsHelmet: 'hs_helmet' };
 
+// громкость звуков попадания в голову: сами файлы записаны на 8–14 дБ громче остальных (−2…−6 LUFS против −12…−16),
+// поэтому здесь они приглушены примерно до уровня выстрела
+const HS_VOL = { hsHit: 0.28, hsKill: 0.3, hsHelmet: 0.22, deathHead: 0.55, click: 0.13 };
+
 export class Audio {
   constructor() { this.ctx = null; this.listener = null; this.buf = {}; }
   ensure() {
@@ -434,10 +438,11 @@ export class Audio {
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
     s.buffer = b; g.gain.value = vol; s.connect(g).connect(this.master); s.start();
   }
+  headshot(name) { this.sample(name, HS_VOL[name]); }
   // в меня попали: в голову (не насмерть) — звук попадания в голову, в тело — прежний короткий удар
-  hurtBy(head) { if (head && this.buf.hsHit) this.sample('hsHit', 0.9); else this.hurt(); }
+  hurtBy(head) { if (head && this.buf.hsHit) this.headshot('hsHit'); else this.hurt(); }
   // моя смерть: в голову — death5 + «попадание в голову 2», иначе — обычный звук смерти
-  myDeath(head) { if (head) { this.sample('deathHead', 0.9); this.sample('hsKill', 0.9); } else this.sample('death', 0.9); }
+  myDeath(head) { if (head) { this.headshot('deathHead'); this.headshot('hsKill'); } else this.sample('death', 0.9); }
   setVolume(v) { if (this.master) this.master.gain.value = v; }
 
   // источник звука в мире: панорама и затухание с расстоянием относительно слушателя {pos, quat}
@@ -497,7 +502,7 @@ export class Audio {
     o.connect(g).connect(this.master); o.start(t); o.stop(t + len + 0.02);
   }
   reload(dur) { this.click(700, 0.2); setTimeout(() => this.click(500, 0.25), dur * 450); setTimeout(() => this.click(1400, 0.3), dur * 900); }
-  hit(head) { this.click(head ? 2400 : 1600, 0.22, 0.05); }
+  hit(head) { this.click(head ? 2400 : 1600, head ? HS_VOL.click : 0.22, 0.05); }
   hurt() { this.click(180, 0.35, 0.12); }
   empty() { this.click(2000, 0.15, 0.02); }
   // свист ножа: шум через полосовой фильтр с «пролётом» частоты

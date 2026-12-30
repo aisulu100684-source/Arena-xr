@@ -11,8 +11,8 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/caravan.js).
 import * as THREE from 'three';
-import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202612300733';
-import { randomSkin } from './skins.js?v=202612300733';
+import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202612300933';
+import { randomSkin } from './skins.js?v=202612300933';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -26,7 +26,7 @@ const KILL_REWARD = { knife: 1500, shotgun: 900, smg: 600, sniper: 100 };   // �
 export const killReward = (w) => KILL_REWARD[w] ?? 300;
 const TM = { freeze: 10, buy: 20, round: 115, bomb: 40, end: 6, over: 10, plant: 3.2, defuse: 10, kit: 5 };
 const WIN = 7, HALF = 6;
-const DEF_PISTOL = { T: 'm1911', CT: 'usp' };
+const DEF_PISTOL = { T: 'glock', CT: 'usp' };
 const TEAM_NAME = { T: 'Террористы', CT: 'Спецназ' };
 
 // магазин (как меню закупки CS2): kind — куда идёт покупка; team — только для этой команды

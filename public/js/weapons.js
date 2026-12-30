@@ -1,10 +1,10 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612300733';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612300733';
-import { buildKnife, KNIVES } from './knife.js?v=202612300733';
-import { settings, IS_MOBILE } from './settings.js?v=202612300733';
-import { GLOVE_IDS } from './charmat.js?v=202612300733';
+import { assets } from './assets.js?v=202612300933';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612300933';
+import { buildKnife, KNIVES } from './knife.js?v=202612300933';
+import { settings, IS_MOBILE } from './settings.js?v=202612300933';
+import { GLOVE_IDS } from './charmat.js?v=202612300933';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 export const PRIMARIES = ['ak', 'm4', 'sniper', 'smg', 'shotgun'];   // основное оружие: при себе только одно
@@ -73,7 +73,7 @@ export const WEAPONS = {
 // Бронежилет (режим «Закладка бомбы», как в CS2): попадание в тело при броне (или в голову при шлеме) отнимает у здоровья
 // только долю урона (пробитие брони оружием), половина остального уходит в броню. Если брони не хватает — остаток идёт в здоровье.
 // АК — 0.81, а не 0.775 как в CS2: у нашего АК 31 урона за пулю, и так он по-прежнему убивает 4 пулями в тело и в бронежилете.
-const ARMOR_PEN = { ak: 0.81, m4: 0.75, sniper: 0.975, smg: 0.65, shotgun: 0.5, knife: 0.85, deagle: 0.93, usp: 0.5, m1911: 0.5 };
+const ARMOR_PEN = { ak: 0.81, m4: 0.75, sniper: 0.975, smg: 0.65, shotgun: 0.5, knife: 0.85, deagle: 0.93, usp: 0.5, glock: 0.47, m1911: 0.5 };
 export function armorPen(id, model) { return id === 'pistol' ? (ARMOR_PEN[model] ?? 0.5) : (ARMOR_PEN[id] ?? 0.75); }
 /** Урон здоровью с учётом брони сущности ent (armor 0..100, helmet); броня уменьшается. */
 export function armorDamage(ent, dmg, head, id, model) {
@@ -123,6 +123,11 @@ export const PISTOLS = {
     // пистолет дальше от лица, чем остальные, ствол почти прямо вперёд — на экране глушитель смотрит к прицелу вверх-влево
     hand: [0.1003, -0.1479, -0.5343], hipRot: [0.0409, 0.0676, -0.0045],
     slots: { optic: ['none'], muzzle: ['none'], under: ['none'], side: ['none', 'flashlight', 'laser'] } },
+  // Glock-18: стартовый пистолет террористов (характеристики — как в CS2: 20 патронов, слабее USP-S, но быстрее)
+  glock: { name: 'Glock-18', model: 'real/glock', len: 0.202, dmg: 30, rpm: 400, mag: 20, reload: 2.2, recoil: 1.15, spread: [0.019, 0.003], vkind: 'usps', magLean: 0.15,
+    // хват, доставание, перезарядка и осмотр — те же, что у USP-S; метки рукояти поставлены так же относительно спуска и задника.
+    // magLean — рукоять Glock наклонена сильнее: магазин выходит вдоль неё
+    hand: [0.1003, -0.1479, -0.5343], hipRot: [0.0409, 0.0676, -0.0045] },
   m1911: { name: 'M1911', model: 'real/pistol', len: 0.22, dmg: 30, rpm: 400, mag: 7, reload: 1.35, recoil: 1.6, spread: [0.02, 0.003] },
 };
 export const PISTOL_IDS = Object.keys(PISTOLS);
@@ -400,7 +405,7 @@ export function buildWeapon(id, cfg, opts = {}) {
 
   if (id === 'sniper' && !opts.lite) awpShroud(body, parts);
 
-  const out = { id, cfg, group, inner, scale: s, scope: null, dot: null, light: null, laser: null, stats: weaponStats(id, cfg), vkind: w.vkind || null };
+  const out = { id, cfg, group, inner, scale: s, scope: null, dot: null, light: null, laser: null, stats: weaponStats(id, cfg), vkind: w.vkind || null, magLean: w.magLean || 0 };
   const mk = (x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); inner.add(o); return o; };
 
   // --- дуло ---

@@ -5,11 +5,11 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612300733';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612300733';
-import { solveArm } from './avatar.js?v=202612300733';
-import { Inert } from './smooth.js?v=202612300733';
-import { uspsMech } from './weapons.js?v=202612300733';
+import { assets, loadGLTF } from './assets.js?v=202612300933';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612300933';
+import { solveArm } from './avatar.js?v=202612300933';
+import { Inert } from './smooth.js?v=202612300933';
+import { uspsMech } from './weapons.js?v=202612300933';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -1524,7 +1524,8 @@ export class ViewAnim {
       const P = I.P, tmp = [0, 0, 0, 0, 0];
       if (P.Magazine && c?.mag) {
         keyed(c.mag, t, tmp);
-        const m = P.Magazine;
+        const m = P.Magazine, ml = wm.magLean;
+        if (ml) { const y = tmp[1], z = tmp[2], cs = Math.cos(ml), sn = Math.sin(ml); tmp[1] = y * cs + z * sn; tmp[2] = z * cs - y * sn; }
         m.o.visible = tmp[4] > 0.5;
         // качание вокруг переднего верхнего края магазина
         const piv = I.magBox ? V(I.magBox.getCenter(_v).x, I.magBox.max.y, I.magBox.min.z) : V();

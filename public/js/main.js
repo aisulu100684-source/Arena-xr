@@ -6,22 +6,22 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612300733';
-import { TouchControls } from './touch.js?v=202612300733';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612300733';
-import { World, MAPS } from './world.js?v=202612300733';
-import { Player } from './player.js?v=202612300733';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612300733';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612300733';
-import { skinTime, trimArt } from './skins.js?v=202612300733';
-import { ViewAnim } from './viewarms.js?v=202612300733';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612300733';
-import { Bot } from './bots.js?v=202612300733';
-import { FX, Audio } from './fx.js?v=202612300733';
-import { HUD } from './hud.js?v=202612300733';
-import { Net } from './net.js?v=202612300733';
-import { initUI, toast } from './ui.js?v=202612300733';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612300733';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612300933';
+import { TouchControls } from './touch.js?v=202612300933';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612300933';
+import { World, MAPS } from './world.js?v=202612300933';
+import { Player } from './player.js?v=202612300933';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612300933';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612300933';
+import { skinTime, trimArt } from './skins.js?v=202612300933';
+import { ViewAnim } from './viewarms.js?v=202612300933';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612300933';
+import { Bot } from './bots.js?v=202612300933';
+import { FX, Audio } from './fx.js?v=202612300933';
+import { HUD } from './hud.js?v=202612300933';
+import { Net } from './net.js?v=202612300933';
+import { initUI, toast } from './ui.js?v=202612300933';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612300933';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -80,7 +80,9 @@ function syncVM() {
   camera.matrixWorld.decompose(vmCam.position, vmCam.quaternion, vmCam.scale);
   vmCam.aspect = camera.aspect;
   vmCam.layers.mask = scopedNow ? 0 : 1 << VM_LAYER;   // в полноэкранном прицеле оружие и руки не рисуем
-  const f = THREE.MathUtils.lerp(fitFov(VM_FOV), camera.fov, W.ads);
+  // нож-бабочка подобран по видео с телефона 20:9 по высоте кадра: на вытянутом экране обзор не сужаем, иначе рука и нож в 1.25 раза ближе, чем в видео
+  const tall = curId() === 'knife' && (curCfg().model || 'butterfly') === 'butterfly';
+  const f = THREE.MathUtils.lerp(tall ? VM_FOV : fitFov(VM_FOV), camera.fov, W.ads);
   if (Math.abs(vmCam.fov - f) > 0.01) vmCam.fov = f;
   vmCam.updateProjectionMatrix(); vmCam.updateMatrixWorld();
 }
@@ -498,7 +500,7 @@ function setLoadout(lo) {
   vanim?.setGloves(loadout.gloves);
   saveLoadout();
 }
-// режим бомбы: пистолет — купленный (M1911 у T, USP у CT, Desert Eagle); null — снова свой из арсенала
+// режим бомбы: пистолет — купленный (Glock-18 у T, USP-S у CT, Desert Eagle); null — снова свой из арсенала
 function setModePistol(model) {
   model = model || null;
   if (model === modePistol) return;
@@ -724,7 +726,7 @@ const me = {
     addDmg(state.dmgTaken, attacker, Math.min(dmg, Math.max(0, player.hp)));
     player.hp -= dmg; state.lastDamage = performance.now();
     hud.setHP(player.hp); hud.damage(dmg);
-    if (player.hp > 0) { if (helm && audio.buf.hsHelmet) audio.sample('hsHelmet', 0.9); else audio.hurtBy(head); }   // насмерть — свой звук в die()
+    if (player.hp > 0) { if (helm && audio.buf.hsHelmet) audio.headshot('hsHelmet'); else audio.hurtBy(head); }   // насмерть — свой звук в die()
     if (state.vr) { haptic(xr.gunCtrl, 0.8, 80); haptic(xr.offCtrl, 0.8, 80); }
     if (player.hp <= 0) { die({ name: attacker?.name || '???', ent: attacker, weapon: attacker?.weaponId, cfg: attacker?.cfg, head }); return true; }
     return false;
@@ -904,8 +906,8 @@ function fire(now, heavy = false, pressed = true) {   // pressed — кнопк�
     }
     hud.showHitAt(h.point, scene);
   }
-  if (hitAny) { hud.hit(headAny); audio.hit(headAny); if (helmAny && audio.buf.hsHelmet) audio.sample('hsHelmet', 0.7); }   // в шлем — «звон»
-  if (wm.vkind !== 'usps') for (const e of ends) fx.tracer(_v2, e);   // у USP-S с глушителем следа пули не видно (как в видео)
+  if (hitAny) { hud.hit(headAny); audio.hit(headAny); if (helmAny && audio.buf.hsHelmet) audio.headshot('hsHelmet'); }   // в шлем — «звон»
+  if (wm.vkind !== 'usps' || !st.silenced) for (const e of ends) fx.tracer(_v2, e);   // у USP-S с глушителем следа пули не видно (как в видео)
   wm.group.getWorldQuaternion(_q1); _v3.set(0, 0, -1).applyQuaternion(_q1);
   if (HANDS.mir && !state.vr) mirrorDir(_v3);
   fx.muzzleFlash(_v2, _v3, st.silenced);
