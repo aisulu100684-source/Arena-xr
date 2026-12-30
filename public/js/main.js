@@ -6,26 +6,26 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301443';
-import { TouchControls } from './touch.js?v=202612301443';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301443';
-import { World, MAPS } from './world.js?v=202612301443';
-import { Player } from './player.js?v=202612301443';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301443';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301443';
-import { skinTime, trimArt } from './skins.js?v=202612301443';
-import { ViewAnim } from './viewarms.js?v=202612301443';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301443';
-import { Bot } from './bots.js?v=202612301443';
-import { NetTrack } from './nettrack.js?v=202612301443';
-import { FX, Audio } from './fx.js?v=202612301443';
-import { HUD } from './hud.js?v=202612301443';
-import { Net } from './net.js?v=202612301443';
-import { initUI, toast } from './ui.js?v=202612301443';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612301443';
-import { BombNet } from './bombnet.js?v=202612301443';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612301443';
-import { FfaMode } from './shop.js?v=202612301443';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301549';
+import { TouchControls } from './touch.js?v=202612301549';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301549';
+import { World, MAPS } from './world.js?v=202612301549';
+import { Player } from './player.js?v=202612301549';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301549';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301549';
+import { skinTime, trimArt } from './skins.js?v=202612301549';
+import { ViewAnim } from './viewarms.js?v=202612301549';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301549';
+import { Bot } from './bots.js?v=202612301549';
+import { NetTrack } from './nettrack.js?v=202612301549';
+import { FX, Audio } from './fx.js?v=202612301549';
+import { HUD } from './hud.js?v=202612301549';
+import { Net } from './net.js?v=202612301549';
+import { initUI, toast } from './ui.js?v=202612301549';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612301549';
+import { BombNet } from './bombnet.js?v=202612301549';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612301549';
+import { FfaMode } from './shop.js?v=202612301549';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -1339,8 +1339,8 @@ function updateGame(dt, now, real = dt) {
   // --- перезарядка ---
   if (W.reloadT > 0 && !dbg.freeze) { W.reloadT -= dt; if (W.reloadT <= 0) { W.ammo[id] = w.mag; hud.setAmmo(w.mag, w.mag, false); } }
   // --- прицеливание и стрельба ---
-  // AWP: после выстрела прицел отпускается, пока правая рука передёргивает затвор, и возвращается сам (как в CS2)
-  const cyc = !state.vr && vanim?.playing === 'cycle' ? vanim.t * vanim.clip.dur : -1, bolting = id === 'sniper' && ((cyc > 0.07 && cyc < 1.2) || (!state.vr && vanim?.playing === 'draw'));   // и пока достаёт — тоже
+  // AWP: выстрел из прицела его не снимает. Навести заново нельзя, только пока передёргивается затвор после выстрела от бедра и пока винтовку достают
+  const cyc = !state.vr && vanim?.playing === 'cycle' ? vanim.t * vanim.clip.dur : -1, bolting = id === 'sniper' && ((cyc > 0.07 && cyc < 1.2 && W.ads < 0.5) || (!state.vr && vanim?.playing === 'draw'));
   if (W.reloadQ && cyc < 0) { const q = W.reloadQ; W.reloadQ = null; if (q === id) startReload(); }
   const adsTarget = state.vr || id !== 'sniper' || bolting ? 0 : (inp.ads && player.alive && W.reloadT <= 0 ? 1 : 0);
   if (adsTarget) { W.inspectT = -1; vanim?.stop('inspect'); }
