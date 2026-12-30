@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { bake, read, Inert } from './smooth.js?v=202612301134';
-import { BFLY, BFLY_IDLE, BFLY_HAND } from './bflyanim.js?v=202612301134';
+import { bake, read, Inert } from './smooth.js?v=202612301158';
+import { BFLY, BFLY_IDLE, BFLY_HAND } from './bflyanim.js?v=202612301158';
 
 // Ножи на экране ПК, как в CS2: ведёт кисть, нож — в ней. Позы сняты с кадров роликов CS2 (покой, осмотр с двух сторон, раскрытая ладонь,
 // удары, замах сверху), движение между ними — своё. Всё в системе камеры: X вправо, Y вверх, −Z вперёд, метры.
@@ -99,7 +99,7 @@ const KA = {
   // мачете: как кукри, но дальше от камеры
   machete: { draw: drawHeavy, insp: [at(0, IDLE), at(0.14, mv(IDLE, [0, -0.012, 0.01])), at(0.62, mv(KU, [0.02, -0.03, -0.02]), { h: 'grab' }), at(1.35, mv(KU, [0.016, -0.023, -0.014]), { b: [-0.42, 0.89, -0.14] }), at(2.1, mv(KU, [0.02, -0.03, -0.02]), { b: [-0.54, 0.82, -0.1] }), at(2.3, { h: 'fist' }), at(2.8, mv(V2, [0.05, -0.05, -0.02]), { th: 0.9, b: [-0.4, 0.9, -0.12] }), at(3.6, mv(V2, [0.046, -0.044, -0.014]), { b: [-0.32, 0.93, -0.14] }), at(4.2, mv(V2, [0.05, -0.05, -0.02]), { b: [-0.42, 0.89, -0.1] }), ...back(4.8)] },
   // балисонг: два доставания и осмотры с раскруткой (bflyanim.js); re — осмотр ещё раз из удержания
-  butterfly: { draw: BFLY.dA, draws: [BFLY.dA, BFLY.dB], insp: BFLY.in1, insps: [BFLY.in1, BFLY.in2, BFLY.in3, BFLY.in4].filter(Boolean), re: BFLY.re },
+  butterfly: { draw: BFLY.dA, draws: [BFLY.dA, BFLY.dB], insp: BFLY.in1, insps: [BFLY.in1, BFLY.in2, BFLY.in3, BFLY.in4].filter(Boolean), re: null },
 };
 // размер ножа в руке (vs) и сдвиг хвата вдоль рукояти (go, м): на экране нож такой же длины, как в CS2
 const FIT = { bayonet: { vs: 1.12, go: -0.014 }, m9: { vs: 1.22, go: -0.018 }, extrema: { vs: 1.05, go: -0.01 }, huntsman: { vs: 1.12, go: -0.026 }, skeleton: { vs: 1.3, go: -0.01 }, kukri: { vs: 1.12, go: -0.026 }, stiletto: { vs: 1.26, go: -0.014 }, nomad: { vs: 1.3, go: -0.022 }, machete: { vs: 1 }, butterfly: { vs: 1.12, go: -0.018 } };
@@ -152,6 +152,28 @@ function sample(T, t, out) {
   return out;
 }
 
+// балисонг: осмотр ещё раз из удержания. Как в видео, концовок две, выпадает любая: первая — BFLY.re (ею кончается осмотр 3),
+// вторая — нож на раскрытой ладони и переброс в кулак (ею кончаются осмотры 1, 2 и 4), сюда она входит прямо из удержания.
+// splice: клип A до ta, переход g секунд, дальше клип B с tb
+function splice(A, ta, B, tb, g) {
+  const sh = ta + g - tb, cut = (T, t) => { const o = new Float64Array(N), r = new Float64Array(N + 1); sample(T, t, o); r.set(o, 1); return r; };
+  const a = cut(A.tab, ta), b = cut(B.tab, tb), D = new Float64Array(N + 1); a[0] = ta; b[0] = tb;
+  for (const i of [11, 12, 17, 18]) D[i] = 2 * PI * Math.round((a[i] - b[i]) / (2 * PI));   // лишние полные обороты ножа и рукоятей
+  const tab = [...A.tab.filter((r) => r[0] < ta - 0.012), a].map((r) => r.slice());
+  for (const r of [b, ...B.tab.filter((r) => r[0] > tb + 0.012)]) {
+    const c = r.map((x, i) => x + D[i]), p = tab[tab.length - 1]; c[0] = r[0] + sh;
+    if (p[4] * c[4] + p[5] * c[5] + p[6] * c[6] + p[7] * c[7] < 0) for (let i = 4; i < 8; i++) c[i] = -c[i];
+    tab.push(c);
+  }
+  return Object.assign(tab.map((r) => ({ t: r[0] })), { tab, tune: A.tune, hold: B.hold.map((t) => t + sh), snd: [...A.snd.filter((t) => t < ta), ...B.snd.filter((t) => t > tb).map((t) => t + sh)] });
+}
+KA.butterfly.re = [BFLY.re, splice(BFLY.re, 0, BFLY.in2, 0.47, 0.13)]; KA.butterfly.re[1].snd.unshift(0.06);
+// случайный клип из списка; один и тот же — не больше max раз подряд (h — что выпадало)
+function roll(L, h, max) {
+  const M = L.length > 1 && h.length >= max && h.every((r) => r === h[0]) ? L.filter((r) => r !== h[0]) : L, r = M[Math.floor(Math.random() * M.length)];
+  h.push(r); if (h.length > max) h.shift(); return r;
+}
+
 const _s0 = new Float64Array(N), _eu = new THREE.Euler(), _s = new Float64Array(N), _q0 = new THREE.Quaternion(), _qk = new THREE.Quaternion(), _qr = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _p = _v(), _o = _v(), _x = new THREE.Vector3(1, 0, 0), _y = new THREE.Vector3(0, 1, 0), _z = new THREE.Vector3(0, 0, 1);
 const BASE = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1)));   // нож в кисти: клинок к большому пальцу, лезвие к костяшкам
 const relQ = (th, ro, fi, q) => q.copy(_qr.setFromAxisAngle(_z, th)).multiply(BASE).multiply(_qr.setFromAxisAngle(_y, fi)).multiply(_qr.setFromAxisAngle(_x, ro));
@@ -169,7 +191,7 @@ function track(rows, kind) {
 }
 /** Готовит дорожки клипов заранее, по одной за раз, — чтобы первый осмотр или удар не подтормозил. */
 export function warmKnife(C) {
-  const L = [...(C.draws || [C.draw]).map((r) => ['draw', r]), ['hit', C.a1], ['hit', C.a2], ['hit', C.heavy], ...(C.insps || [C.insp]).map((r) => ['insp', r]), ['insp', C.re]].filter(([, r]) => r && !r.bk);
+  const L = [...(C.draws || [C.draw]).map((r) => ['draw', r]), ['hit', C.a1], ['hit', C.a2], ['hit', C.heavy], ...(C.insps || [C.insp]).map((r) => ['insp', r]), ...(C.re || []).map((r) => ['insp', r])].filter(([, r]) => r && !r.bk);
   const next = () => { const x = L.shift(); if (!x) return; track(x[1], x[0]); setTimeout(next, 30); };
   if (L.length) setTimeout(next, 30);
 }
@@ -186,10 +208,11 @@ export function stepKnife(km, C, dt) {
     k.attack += dt; const R = k.heavy ? C.heavy : k.alt ? C.a1 : C.a2;
     if (k.attack < end(R)) { rows = R; kind = 'hit'; t = k.attack; } else k.attack = -1;
   } else if (k.inspect >= 0 && k.draw >= 1) {
-    if (k.inspect === 0 || !k.ins) {   // начало осмотра: ещё раз из удержания — короткий повтор; пока нож раскручивается, нажатие ничего не меняет
+    if (k.inspect === 0 || !k.ins) {   // начало осмотра: ещё раз из удержания — короткий прокрут, один из двух; пока нож раскручивается, нажатие ничего не меняет
       const was = k.rows && k.rows === k.ins ? k.ins : null, H = was?.hold;
       if (H && k.tPrev < H[0]) k.inspect = k.tPrev;
-      else k.ins = H && k.tPrev < H[1] && C.re ? C.re : C.insps ? C.insps[Math.floor(Math.random() * C.insps.length)] : C.insp;
+      else if (H && k.tPrev < H[1] && C.re) k.ins = roll(C.re, k.reH ||= [], 2);
+      else k.ins = roll(C.insps || [C.insp], k.insH ||= [], 1);
     }
     k.inspect += dt;
     if (k.inspect < end(k.ins)) { rows = k.ins; kind = 'insp'; t = k.inspect; } else k.inspect = -1;
