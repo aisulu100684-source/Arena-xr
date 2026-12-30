@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { bake, read, Inert } from './smooth.js?v=202612301158';
-import { BFLY, BFLY_IDLE, BFLY_HAND } from './bflyanim.js?v=202612301158';
+import { bake, read, Inert } from './smooth.js?v=202612301200';
+import { BFLY, BFLY_IDLE, BFLY_HAND } from './bflyanim.js?v=202612301200';
 
 // Ножи на экране ПК, как в CS2: ведёт кисть, нож — в ней. Позы сняты с кадров роликов CS2 (покой, осмотр с двух сторон, раскрытая ладонь,
 // удары, замах сверху), движение между ними — своё. Всё в системе камеры: X вправо, Y вверх, −Z вперёд, метры.
@@ -168,11 +168,8 @@ function splice(A, ta, B, tb, g) {
   return Object.assign(tab.map((r) => ({ t: r[0] })), { tab, tune: A.tune, hold: B.hold.map((t) => t + sh), snd: [...A.snd.filter((t) => t < ta), ...B.snd.filter((t) => t > tb).map((t) => t + sh)] });
 }
 KA.butterfly.re = [BFLY.re, splice(BFLY.re, 0, BFLY.in2, 0.47, 0.13)]; KA.butterfly.re[1].snd.unshift(0.06);
-// случайный клип из списка; один и тот же — не больше max раз подряд (h — что выпадало)
-function roll(L, h, max) {
-  const M = L.length > 1 && h.length >= max && h.every((r) => r === h[0]) ? L.filter((r) => r !== h[0]) : L, r = M[Math.floor(Math.random() * M.length)];
-  h.push(r); if (h.length > max) h.shift(); return r;
-}
+// случайный клип из списка: чистый случай, один и тот же может выпасть сколько угодно раз подряд
+const roll = (L) => L[Math.floor(Math.random() * L.length)];
 
 const _s0 = new Float64Array(N), _eu = new THREE.Euler(), _s = new Float64Array(N), _q0 = new THREE.Quaternion(), _qk = new THREE.Quaternion(), _qr = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _p = _v(), _o = _v(), _x = new THREE.Vector3(1, 0, 0), _y = new THREE.Vector3(0, 1, 0), _z = new THREE.Vector3(0, 0, 1);
 const BASE = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1)));   // нож в кисти: клинок к большому пальцу, лезвие к костяшкам
@@ -211,8 +208,8 @@ export function stepKnife(km, C, dt) {
     if (k.inspect === 0 || !k.ins) {   // начало осмотра: ещё раз из удержания — короткий прокрут, один из двух; пока нож раскручивается, нажатие ничего не меняет
       const was = k.rows && k.rows === k.ins ? k.ins : null, H = was?.hold;
       if (H && k.tPrev < H[0]) k.inspect = k.tPrev;
-      else if (H && k.tPrev < H[1] && C.re) k.ins = roll(C.re, k.reH ||= [], 2);
-      else k.ins = roll(C.insps || [C.insp], k.insH ||= [], 1);
+      else if (H && k.tPrev < H[1] && C.re) k.ins = roll(C.re);
+      else k.ins = roll(C.insps || [C.insp]);
     }
     k.inspect += dt;
     if (k.inspect < end(k.ins)) { rows = k.ins; kind = 'insp'; t = k.inspect; } else k.inspect = -1;
