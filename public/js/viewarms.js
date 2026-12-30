@@ -5,11 +5,11 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612301200';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612301200';
-import { solveArm } from './avatar.js?v=202612301200';
-import { Inert } from './smooth.js?v=202612301200';
-import { uspsMech } from './weapons.js?v=202612301200';
+import { assets, loadGLTF } from './assets.js?v=202612301221';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612301221';
+import { solveArm } from './avatar.js?v=202612301221';
+import { Inert } from './smooth.js?v=202612301221';
+import { uspsMech } from './weapons.js?v=202612301221';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { bake, read, Inert } from './smooth.js?v=202612301200';
-import { BFLY, BFLY_IDLE, BFLY_HAND } from './bflyanim.js?v=202612301200';
+import { bake, read, Inert } from './smooth.js?v=202612301221';
+import { BFLY, BFLY_IDLE, BFLY_HAND } from './bflyanim.js?v=202612301221';
 
 // Ножи на экране ПК, как в CS2: ведёт кисть, нож — в ней. Позы сняты с кадров роликов CS2 (покой, осмотр с двух сторон, раскрытая ладонь,
 // удары, замах сверху), движение между ними — своё. Всё в системе камеры: X вправо, Y вверх, −Z вперёд, метры.
@@ -152,9 +152,9 @@ function sample(T, t, out) {
   return out;
 }
 
-// балисонг: осмотр ещё раз из удержания. Как в видео, концовок две, выпадает любая: первая — BFLY.re (ею кончается осмотр 3),
-// вторая — нож на раскрытой ладони и переброс в кулак (ею кончаются осмотры 1, 2 и 4), сюда она входит прямо из удержания.
-// splice: клип A до ta, переход g секунд, дальше клип B с tb
+// балисонг: осмотр ещё раз из удержания. Анимаций две, выпадает любая, и показана она целиком: рукоять отлетает (начало BFLY.re),
+// и нож без остановки уходит в полный осмотр — раскрутка, переброс, удержание. Первая — осмотр 3, вторая — осмотр 2.
+// splice: клип A до ta, переход g секунд, дальше клип B с tb (в этих точках рука и нож почти совпадают)
 function splice(A, ta, B, tb, g) {
   const sh = ta + g - tb, cut = (T, t) => { const o = new Float64Array(N), r = new Float64Array(N + 1); sample(T, t, o); r.set(o, 1); return r; };
   const a = cut(A.tab, ta), b = cut(B.tab, tb), D = new Float64Array(N + 1); a[0] = ta; b[0] = tb;
@@ -167,7 +167,7 @@ function splice(A, ta, B, tb, g) {
   }
   return Object.assign(tab.map((r) => ({ t: r[0] })), { tab, tune: A.tune, hold: B.hold.map((t) => t + sh), snd: [...A.snd.filter((t) => t < ta), ...B.snd.filter((t) => t > tb).map((t) => t + sh)] });
 }
-KA.butterfly.re = [BFLY.re, splice(BFLY.re, 0, BFLY.in2, 0.47, 0.13)]; KA.butterfly.re[1].snd.unshift(0.06);
+KA.butterfly.re = [splice(BFLY.re, 0.21, BFLY.in3, 0.18, 0.08), splice(BFLY.re, 0.29, BFLY.in2, 0.17, 0.05)];
 // случайный клип из списка: чистый случай, один и тот же может выпасть сколько угодно раз подряд
 const roll = (L) => L[Math.floor(Math.random() * L.length)];
 
@@ -205,7 +205,7 @@ export function stepKnife(km, C, dt) {
     k.attack += dt; const R = k.heavy ? C.heavy : k.alt ? C.a1 : C.a2;
     if (k.attack < end(R)) { rows = R; kind = 'hit'; t = k.attack; } else k.attack = -1;
   } else if (k.inspect >= 0 && k.draw >= 1) {
-    if (k.inspect === 0 || !k.ins) {   // начало осмотра: ещё раз из удержания — короткий прокрут, один из двух; пока нож раскручивается, нажатие ничего не меняет
+    if (k.inspect === 0 || !k.ins) {   // начало осмотра: ещё раз из удержания — один из двух, тоже целиком; пока нож раскручивается, нажатие ничего не меняет
       const was = k.rows && k.rows === k.ins ? k.ins : null, H = was?.hold;
       if (H && k.tPrev < H[0]) k.inspect = k.tPrev;
       else if (H && k.tPrev < H[1] && C.re) k.ins = roll(C.re);
