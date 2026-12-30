@@ -11,8 +11,8 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/caravan.js).
 import * as THREE from 'three';
-import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202612301308';
-import { teamBots } from './teampick.js?v=202612301308';
+import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202612301354';
+import { teamBots } from './teampick.js?v=202612301354';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -21,8 +21,8 @@ const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Mat
 const inBox = (p, b) => !!b && p.x >= b[0] && p.x <= b[2] && p.z >= b[1] && p.z <= b[3];
 const mmss = (t) => { t = Math.max(0, Math.ceil(t)); return `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`; };
 
-const TM = { freeze: 10, buy: 20, round: 115, bomb: 40, end: 6, over: 10, plant: 3.2, defuse: 10, kit: 5 };
-const WIN = 7, HALF = 6;
+export const TM = { freeze: 10, buy: 20, round: 115, bomb: 40, end: 6, over: 10, plant: 3.2, defuse: 10, kit: 5 };
+export const WIN = 7, HALF = 6;
 const TEAM_NAME = { T: 'Террористы', CT: 'Спецназ' };
 
 // ---------------- модель бомбы (своя, из простых форм): три брикета в ленте, блок с клавиатурой и экраном, провода ----------------
@@ -124,6 +124,7 @@ export class BombMode extends BuyMode {
   }
   get meta() { return this.ctx.world.meta; }
   get frozen() { return this.active && this.phase === 'freeze'; }
+  get isHost() { return true; }   // решения о раундах и бомбе принимаются здесь
   get carrierMe() { return this.active && this.carrier === this.ctx.me; }
 
   // ---------- запуск / остановка ----------
@@ -135,6 +136,12 @@ export class BombMode extends BuyMode {
     const t = teamBots(n, my);
     for (const s of ['T', 'CT']) for (const i of t[s]) c.addBot(i, s, s === my, diff);
     this.ents = [me, ...c.bots];
+    this.setup();
+    this.startMatch();
+  }
+  // предметы на карте и HUD режима
+  setup() {
+    const c = this.ctx;
     if (!this.obj) {
       this.obj = { c4: buildC4(), marker: markerSprite() };
       this.obj.c4.scale.setScalar(1.15); this.obj.c4.visible = false;
@@ -144,7 +151,14 @@ export class BombMode extends BuyMode {
     c.scene.add(this.obj.c4, this.obj.marker);
     this.navCache = {};
     c.hud.bombMode(true); c.hud.ecoMode(true);
-    this.startMatch();
+  }
+  // чьи здоровье, деньги и вещи считаем здесь (в сетевом матче — bombnet.js — у каждого игрока свои)
+  owns() { return true; }
+  // форма и имя по команде
+  look(e) {
+    if (e.isMe) return;
+    e.avatar.setTeamLook(e.team === 'T' ? 'teamT' : 'teamCT', e.team === 'T' ? '#ffc27a' : '#8cc8ff');
+    e.avatar.hideTag = e.team !== this.ctx.me.team;
   }
   stop() {
     if (!this.active) return;
@@ -170,23 +184,26 @@ export class BombMode extends BuyMode {
     const c = this.ctx;
     for (const e of this.ents) {
       e.team = e.team === 'T' ? 'CT' : 'T'; this.resetEnt(e); e.money = ECON.start;
-      if (e.isBot) e.avatar.setTeamLook(e.team === 'T' ? 'teamT' : 'teamCT', e.team === 'T' ? '#ffc27a' : '#8cc8ff');
     }
+    for (const e of this.ents) this.look(e);
     [this.score.T, this.score.CT] = [this.score.CT, this.score.T];
     this.lossLv = { T: ECON.lossStart, CT: ECON.lossStart };
     c.hud.message('Смена сторон', 3);
   }
   newRound() {
-    const c = this.ctx, me = c.me;
+    const c = this.ctx;
     if (this.round === HALF) this.swapSides();
     else for (const e of this.ents) if (!e.alive && this.round > 0) this.resetEnt(e);   // погибшие теряют оружие и броню
     this.round++;
+    this.fillTeams();
     this.closeBuy();
     // по местам: каждый на свою базу
+    this.sp = {};
     const sp = { T: shuffle(this.meta.spawns.T.slice()), CT: shuffle(this.meta.spawns.CT.slice()) };
     for (const e of this.ents) {
       const [x, z] = sp[e.team].pop() || this.meta.spawns[e.team][0];
       const p = this.ground(x, z), yaw = this.meta.yaw[e.team] + (Math.random() - 0.5) * 0.25;
+      this.sp[this.idOf(e)] = [p.x, p.y, p.z, yaw];
       if (e.isMe) c.spawnMe(p, yaw); else { e.spawnAt(p, yaw); e.bm = null; e.plantT = 0; }
     }
     // бомба — случайному террористу
@@ -196,32 +213,44 @@ export class BombMode extends BuyMode {
     this.phase = 'freeze'; this.t = TM.freeze; this.buyT = TM.freeze + TM.buy; this.bombT = 0;
     this.tSite = Math.random() < 0.5 ? 'A' : 'B';
     for (const b of c.bots) { this.botBuy(b); this.armBot(b); }
+    this.planBots();
+    this.roundFx();
+  }
+  fillTeams() { }
+  idOf(e) { return e.id; }
+  // начало раунда у самого игрока
+  roundFx() {
+    const c = this.ctx, me = c.me;
     if (this.vr) this.autoBuy(me);
     c.refillAmmo();
     this.syncMe(me.inv.primary || 'pistol');
-    this.planBots();
     this.spec = null;
     c.hud.banner(null);
     c.audio.tone(660, 0.15, 0.12); setTimeout(() => c.audio.tone(880, 0.15, 0.14), 140);
   }
   endRound(win, why) {
-    const c = this.ctx, me = c.me, lose = win === 'T' ? 'CT' : 'T';
+    const lose = win === 'T' ? 'CT' : 'T';
     this.phase = 'end'; this.t = TM.end;
     this.score[win]++;
-    const winMoney = why === 'bomb' || why === 'defuse' ? ECON.winObj : ECON.win;
-    const lv = this.lossLv[lose], lossMoney = ECON.lossBase + ECON.lossStep * Math.min(lv, ECON.lossMax);
+    const lv = this.lossLv[lose];
     this.lossLv[lose] = Math.min(lv + 1, ECON.lossMax); this.lossLv[win] = Math.max(0, this.lossLv[win] - 1);
     const planted = this.bombState === 'planted' || this.bombState === 'exploded' || this.bombState === 'defused';
-    for (const e of this.ents) {
-      if (e.team === win) this.pay(e, winMoney);
-      else if (why === 'time' && e.team === 'T' && e.alive) this.pay(e, 0);   // выжили, но не заложили бомбу
-      else this.pay(e, lossMoney + (e.team === 'T' && planted ? ECON.plantedLoss : 0));
-    }
+    if (this.score[win] >= WIN) { this.phase = 'over'; this.t = TM.over; }
+    this.end = { win, why, loss: ECON.lossBase + ECON.lossStep * Math.min(lv, ECON.lossMax), planted };
+    for (const e of this.ents) this.payEnd(e);
+    this.endFx();
+  }
+  payEnd(e) {
+    const { win, why, loss, planted } = this.end;
+    if (e.team === win) this.pay(e, why === 'bomb' || why === 'defuse' ? ECON.winObj : ECON.win);
+    else if (why === 'time' && e.team === 'T' && e.alive) this.pay(e, 0);   // выжили, но не заложили бомбу
+    else this.pay(e, loss + (e.team === 'T' && planted ? ECON.plantedLoss : 0));
+  }
+  endFx() {
+    const c = this.ctx, me = c.me, { win, why } = this.end, mine = me.team === win;
     this.defuser = null; this.defT = 0; this.plantT = 0; this.lockMove = false;
     const sub = { elim: 'Все противники уничтожены', time: 'Время вышло — бомба не заложена', bomb: 'Бомба взорвалась', defuse: 'Бомба обезврежена' }[why];
-    const mine = me.team === win;
-    if (this.score[win] >= WIN) {
-      this.phase = 'over'; this.t = TM.over;
+    if (this.phase === 'over') {
       const my = this.score[me.team], their = this.score[me.team === 'T' ? 'CT' : 'T'];
       c.hud.banner(mine ? 'Победа в матче!' : 'Поражение в матче', `${TEAM_NAME[win]}: ${sub.toLowerCase()} · счёт ${my}:${their} · новый матч через ${TM.over} с`, mine ? 'win' : 'lose');
     } else c.hud.banner(win === 'T' ? 'Террористы победили' : 'Спецназ победил', sub + (this.round === HALF ? ' · дальше смена сторон' : ''), mine ? 'win' : 'lose');
@@ -233,11 +262,9 @@ export class BombMode extends BuyMode {
   // inp: { use — E / кнопка «действие», fire — ЛКМ (с бомбой в руках — закладка) }
   update(dt, inp) {
     if (!this.active) return;
-    const c = this.ctx;
     this.t -= dt; if (this.buyT > 0) this.buyT -= dt;
     if (this.phase === 'freeze' && this.t <= 0) {
-      this.phase = 'live'; this.t = TM.round;
-      c.audio.tone(990, 0.16, 0.18, null, null, 'triangle');
+      this.phase = 'live'; this.t = TM.round; this.liveFx();
     }
     if (this.bombState === 'planted') { this.bombT -= dt; this.beep(dt); if (this.bombT <= 0) this.explode(); }
     if ((this.phase === 'end' || this.phase === 'over') && this.t <= 0) { if (this.phase === 'over') this.startMatch(); else this.newRound(); return; }
@@ -248,6 +275,7 @@ export class BombMode extends BuyMode {
     this.specUpdate(dt);
     this.hudTick();
   }
+  liveFx() { this.ctx.audio.tone(990, 0.16, 0.18, null, null, 'triangle'); }
   checkEnd() {
     if (this.phase !== 'live' && this.phase !== 'planted') return;
     let ta = 0, ca = 0;
@@ -288,13 +316,19 @@ export class BombMode extends BuyMode {
     }
     const g = c.world.raycast(_v.set(p.x, e.pos.y + 1.0, p.z), DOWN, 30);
     p.y = g ? g.point.y : e.pos.y;
+    this.placeBomb(e, p, yaw + 0.6);
+  }
+  placeBomb(e, p, yaw) {
     this.bombPos.copy(p); this.bombState = 'dropped'; this.carrier = null;
-    this.showC4(p, yaw + 0.6);
+    this.showC4(p, yaw);
     this.noPick = { e, t: 1.5 };
-    if (e.isMe) {
-      if (c.W.c4) c.equipId(c.me.inv.primary || 'pistol');
-      this.ctx.refreshSlots();
-    }
+    if (e.isMe) this.bombGone();
+  }
+  // у игрока больше нет бомбы: убрать её из рук и из слота
+  bombGone() {
+    const c = this.ctx;
+    if (c.W.c4) c.equipId(c.me.inv?.primary || 'pistol');
+    c.refreshSlots();
   }
   onDeath(e) {
     if (!this.active) return;
@@ -309,29 +343,40 @@ export class BombMode extends BuyMode {
   plant(e) {
     const c = this.ctx, site = this.siteAt(e.pos);
     if (!site || this.carrier !== e || this.phase !== 'live') return;
-    this.bombState = 'planted'; this.site = site; this.carrier = null; this.planter = e;
     this.bombPos.copy(e.pos);
     const g = c.world.raycast(_v.set(e.pos.x, e.pos.y + 0.6, e.pos.z), DOWN, 5); if (g) this.bombPos.y = g.point.y;
-    this.showC4(this.bombPos, (e.isMe ? c.player.yaw : e.yaw) + Math.PI);
-    this.bombT = TM.bomb; this.phase = 'planted'; this.beepT = 0; this.plantT = 0; if (e.isBot) e.plantT = 0;
+    this.site = site; this.planter = e; this.bombT = TM.bomb; this.phase = 'planted';
+    if (e.isBot) e.plantT = 0;
     this.pay(e, ECON.plant);
-    c.hud.message(`Бомба заложена на точке ${site}!`, 3);
-    c.audio.tone(1500, 0.25, 0.1, this.bombPos, c.listener()); setTimeout(() => c.audio.tone(1500, 0.25, 0.1, this.bombPos, c.listener()), 160);
-    if (e.isMe) { c.equipId(c.me.inv.primary || 'pistol'); this.lockMove = false; }
-    this.ctx.refreshSlots();
+    this.plantFx((e.isMe ? c.player.yaw : e.yaw) + Math.PI);
     // боты спецназа: самый близкий идёт разминировать, остальные — прикрывать
     for (const b of c.bots) if (b.bm) { b.bm.post = null; b.bm.cover = null; }
   }
+  plantFx(yaw) {
+    const c = this.ctx, wasMe = this.carrier === c.me;
+    this.bombState = 'planted'; this.carrier = null; this.beepT = 0; this.plantT = 0;
+    this.showC4(this.bombPos, yaw);
+    c.hud.message(`Бомба заложена на точке ${this.site}!`, 3);
+    c.audio.tone(1500, 0.25, 0.1, this.bombPos, c.listener()); setTimeout(() => c.audio.tone(1500, 0.25, 0.1, this.bombPos, c.listener()), 160);
+    if (wasMe) { this.lockMove = false; this.bombGone(); } else c.refreshSlots();
+  }
   defuse(e) {
-    const c = this.ctx;
-    this.bombState = 'defused'; this.defuser = null; this.defT = 0;
-    this.obj.glow.visible = false; this.obj.c4.userData.lcd.draw(0);
-    this.pay(e, ECON.defuse);
-    c.audio.tone(700, 0.2, 0.15); setTimeout(() => c.audio.tone(500, 0.2, 0.25), 150);
-    if (e.isMe) this.lockMove = false;
+    this.pay(e, ECON.defuse); this.saver = e;
+    this.defuseFx();
     if (this.phase === 'planted') this.endRound('CT', 'defuse');
   }
+  defuseFx() {
+    const c = this.ctx;
+    if (this.defuser === c.me) this.lockMove = false;
+    this.bombState = 'defused'; this.defuser = null; this.defT = 0;
+    this.obj.glow.visible = false; this.obj.c4.userData.lcd.draw(0);
+    c.audio.tone(700, 0.2, 0.15); setTimeout(() => c.audio.tone(500, 0.2, 0.25), 150);
+  }
   explode() {
+    this.blast();
+    if (this.phase === 'planted') this.endRound('T', 'bomb');
+  }
+  blast() {
     const c = this.ctx, me = c.me;
     this.bombState = 'exploded'; this.obj.c4.visible = false; this.obj.marker.visible = false;
     this.defuser = null; this.defT = 0;
@@ -342,12 +387,12 @@ export class BombMode extends BuyMode {
       if (!e.alive) continue;
       const d = e.pos.distanceTo(this.bombPos), dmg = 500 * Math.exp(-(d * d) / (2 * 13 * 13));
       if (e.isMe) c.shake(Math.min(1, 30 / Math.max(5, d)));
-      if (dmg < 1) continue;
+      if (dmg < 1 || !this.owns(e)) continue;
       const killed = e.isMe ? me.takeDamage(dmg, this.att, false, 'c4') : e.takeDamage(dmg, this.att, false, 'c4');
-      if (killed && !e.isMe) c.hud.kill('C4', e.name, 'c4', false, false);
+      if (killed && !e.isMe) { c.hud.kill('C4', e.name, 'c4', false, false); this.tellDeath(e, 'c4', 'c4', false); }
     }
-    if (this.phase === 'planted') this.endRound('T', 'bomb');
   }
+  tellDeath() { }   // сетевой матч: сообщить остальным
   // писк бомбы: сначала раз в секунду, к концу всё чаще; мигает красный огонёк
   beep(dt) {
     this.beepT -= dt; this.ledT = (this.ledT || 0) - dt;
@@ -361,7 +406,7 @@ export class BombMode extends BuyMode {
   bombTick(dt) {
     const c = this.ctx, me = c.me, o = this.obj;
     if (this.noPick) { this.noPick.t -= dt; if (this.noPick.t <= 0) this.noPick = null; }
-    if (this.bombState === 'dropped') {
+    if (this.bombState === 'dropped' && this.isHost) {
       for (const e of this.ents) {
         if (!e.alive || e.team !== 'T' || (this.noPick && this.noPick.e === e)) continue;
         if (Math.hypot(e.pos.x - this.bombPos.x, e.pos.z - this.bombPos.z) < 0.9 && Math.abs(e.pos.y - this.bombPos.y) < 1.6) { this.pickup(e); break; }

@@ -1,8 +1,8 @@
 // Боты для одиночной игры: ходят по карте, ищут врагов в прямой видимости и стреляют.
 import * as THREE from 'three';
-import { Avatar } from './avatar.js?v=202612301308';
-import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612301308';
-import { randomSkin } from './skins.js?v=202612301308';
+import { Avatar } from './avatar.js?v=202612301354';
+import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612301354';
+import { randomSkin } from './skins.js?v=202612301354';
 
 export const BOT_NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
 const DIFF = [
@@ -134,7 +134,18 @@ export class Bot {
   eye(out) { return out.set(this.pos.x, this.pos.y + 1.55, this.pos.z); }
   chest(out) { return out.set(this.pos.x, this.pos.y + 1.15, this.pos.z); }
 
+  // сетевой матч: бота ведёт другой игрок — здесь только плавно показываем присланное положение
+  netUpdate(dt) {
+    const s = sampleNet(this.net, performance.now());
+    if (s && this.alive) {
+      this.moving = (this.moving || 0) + (Math.min(1.5, Math.hypot(s.x - this.pos.x, s.z - this.pos.z) / Math.max(dt, 1e-3) / 6.5) - (this.moving || 0)) * Math.min(1, dt * 8);
+      this.pos.set(s.x, s.y, s.z); this.yaw = s.yaw; this.pitch = s.pitch;
+    }
+    this.avatar.update(dt, { pos: this.pos, yaw: this.yaw, pitch: this.alive ? this.pitch : 0, moving: this.moving, shooting: !!(s && s.f & 4) });
+  }
+
   update(dt, now) {
+    if (this.net) return this.netUpdate(dt);
     if (!this.alive) {
       // в режиме бомбы погибшие ждут следующего раунда
       if (!this.team) { this.respawnT -= dt; if (this.respawnT <= 0) this.spawn(); }
@@ -256,6 +267,14 @@ export class Bot {
   hitTest(o, d, max) { return this.avatar.hitTest(o, d, max); }
   muzzle(out) { return this.avatar.muzzlePos(out); }
   dispose() { this.avatar.dispose(); }
+}
+
+// положение по сети с задержкой 110 мс: между двумя последними снимками ({ t, x, y, z, yaw, pitch, w, f })
+export function sampleNet(b, now) {
+  if (!b.length) return null;
+  const rt = now - 110; let i = b.length - 1; while (i > 0 && b[i - 1].t > rt) i--;
+  const s1 = b[i], s0 = b[Math.max(0, i - 1)], k = s1.t === s0.t ? 1 : Math.max(0, Math.min(1, (rt - s0.t) / (s1.t - s0.t))), m = (n) => s0[n] + (s1[n] - s0[n]) * k;
+  return { x: m('x'), y: m('y'), z: m('z'), yaw: lerpAngle(s0.yaw, s1.yaw, k), pitch: m('pitch'), w: s1.w, f: s1.f };
 }
 
 function lerpAngle(a, b, t) {

@@ -1,11 +1,11 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612301308';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612301308';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612301308';
-import { skinsFor, rarityOf } from './skins.js?v=202612301308';
-import { GLOVES } from './charmat.js?v=202612301308';
-import { MAPS } from './world.js?v=202612301308';
-import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612301308';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612301354';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612301354';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612301354';
+import { skinsFor, rarityOf } from './skins.js?v=202612301354';
+import { GLOVES } from './charmat.js?v=202612301354';
+import { MAPS } from './world.js?v=202612301354';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612301354';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -83,6 +83,20 @@ export function initUI(app) {
   $('server').addEventListener('change', () => { setServerSetting($('server').value); resetNetMode(); refreshRooms(); });
   $('nick').value = settings.name || '';
   $('nick').addEventListener('change', () => { settings.name = $('nick').value.trim().slice(0, 16); saveSettings('name'); });
+  // режим новой комнаты: у «Закладки бомбы» — своя карта, размер команд и сложность ботов
+  function syncOnline() {
+    const bomb = $('online-mode').value === 'bomb', M = $('online-map');
+    $('online-bomb').classList.toggle('hidden', !bomb);
+    for (const o of M.options) o.disabled = bomb && !MAPS[o.value].bomb;
+    if (bomb && !MAPS[M.value].bomb) M.value = bombMaps[0];
+  }
+  $('online-mode').value = settings.onlineMode === 'bomb' && bombMaps.length ? 'bomb' : 'ffa';
+  $('online-size').value = settings.teamSize ?? 3; $('online-diff').value = settings.botDiff ?? 1;
+  $('online-mode').addEventListener('change', () => { settings.onlineMode = $('online-mode').value; saveSettings('onlineMode'); syncOnline(); });
+  $('online-size').addEventListener('change', () => { settings.teamSize = +$('online-size').value; saveSettings('teamSize'); });
+  $('online-diff').addEventListener('change', () => { settings.botDiff = +$('online-diff').value; $('bots-diff').value = settings.botDiff; saveSettings('botDiff'); });
+  $('bots-diff').addEventListener('change', () => { $('online-diff').value = settings.botDiff; });
+  syncOnline();
   async function refreshRooms() {
     const list = await fetchRooms();
     const el = $('rooms');
@@ -92,16 +106,16 @@ export function initUI(app) {
       : `Общий сервер: связь есть (${ns.open} из ${ns.total} узлов). Сейчас на сайте ещё игроков: ${Math.max(0, ns.peers)}.`;
     if (list === null) { el.innerHTML = '<p class="muted">Сервер не найден. Укажите адрес игрового сервера в поле «Сервер» (или запустите игру через npm start).</p>'; return; }
     if (!list.length) { el.innerHTML = '<p class="muted">Нет открытых комнат — создайте свою.</p>'; return; }
-    el.innerHTML = list.map(r => `<div class="room" data-room="${esc(r.name)}" data-map="${MAPS[r.map] ? r.map : 'sponza'}"><span>${esc(r.name)}</span><span class="muted">${esc(MAPS[r.map]?.name || r.map)} · ${r.players}/16</span></div>`).join('');
+    el.innerHTML = list.map(r => `<div class="room" data-room="${esc(r.name)}" data-map="${MAPS[r.map] ? r.map : 'sponza'}" data-mode="${r.mode === 'bomb' ? 'bomb' : 'ffa'}"><span>${esc(r.name)}</span><span class="muted">${r.mode === 'bomb' ? 'Закладка бомбы' : esc(MAPS[r.map]?.name || r.map)} · ${r.players}/${r.mode === 'bomb' ? 10 : 16}</span></div>`).join('');
   }
   $('rooms-refresh').addEventListener('click', refreshRooms);
-  $('rooms').addEventListener('click', (e) => { const r = e.target.closest('.room'); if (!r) return; $('room').value = r.dataset.room; if (r.dataset.map) $('online-map').value = r.dataset.map; });
+  $('rooms').addEventListener('click', (e) => { const r = e.target.closest('.room'); if (!r) return; $('room').value = r.dataset.room; $('online-mode').value = r.dataset.mode; if (r.dataset.map) $('online-map').value = r.dataset.map; syncOnline(); });
   $('btn-connect').addEventListener('click', async () => {
     settings.name = $('nick').value.trim().slice(0, 16); saveSettings('name');
     $('btn-connect').disabled = true; $('net-status').textContent = 'Подключение…'; $('online-go').classList.add('hidden');
     try {
-      const info = await app.connectOnline({ name: settings.name || 'Игрок', room: $('room').value.trim() || 'main', map: $('online-map').value });
-      $('net-status').textContent = `Комната «${info.room}», карта: ${MAPS[info.map]?.name}. Игроков в комнате: ${info.players.length + 1}.`;
+      const info = await app.connectOnline({ name: settings.name || 'Игрок', room: $('room').value.trim() || 'main', map: $('online-map').value, mode: $('online-mode').value });
+      $('net-status').textContent = `Комната «${info.room}», ${info.mode === 'bomb' ? 'закладка бомбы' : 'каждый сам за себя'}, карта: ${MAPS[info.map]?.name}. Игроков в комнате: ${info.players.length + 1}.`;
       $('online-go').classList.remove('hidden');
     } catch (err) {
       $('net-status').textContent = err.message || String(err);

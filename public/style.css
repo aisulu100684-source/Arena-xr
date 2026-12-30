@@ -372,7 +372,7 @@ html.touch-play #hud:has(#bm-banner:not(.hidden)) #killfeed{visibility:hidden}
 html.touch-play #score-top{display:none}
 .card.off{opacity:.35;cursor:not-allowed}
 #bm-top i{white-space:nowrap}
-@media (max-width:900px){body.bm #score-top{display:none}}
+@media (max-width:1040px){body.bm #score-top{display:none}}
 @media (max-width:760px){#bm-top i::after{content:''}#bm-top i::before{content:'👤 '}}
 /* телефон: кнопки вида — под карточкой оружия */
 html.touch-play .t-light,html.touch-play .t-hands{top:92px}
@@ -420,6 +420,8 @@ html.touch-play .wc u svg{width:20px;height:20px}
 .tp-col li i{flex:none;width:var(--row);background:#23262c;color:#8d929a;display:flex;align-items:center;justify-content:center;font-style:normal}
 .tp-col li svg{width:78%;height:78%;fill:var(--c)}
 .tp-col li span{align-self:center;padding:0 calc(1.7*var(--u));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp-col li small{margin-left:.5em;font-size:.78em;opacity:.55}
+.tp-side:disabled{opacity:.45;cursor:default}
 .tp-col li.free{background:rgba(20,22,26,.5)}
 .tp-col li.me{background:#f1f1f1}
 .tp-col li.me svg{fill:#f1f1f1}
@@ -435,3 +437,4 @@ html.touch-play .wc u svg{width:20px;height:20px}
 .tp-btn svg{width:calc(3.6*var(--u));height:calc(3.6*var(--u));fill:#efefef;stroke:#3a3a3a;stroke-width:2.6;stroke-linecap:round}
 .tp-btn svg.ln{fill:none;stroke:#efefef;stroke-width:2.2}
 @media(max-aspect-ratio:1/1){#team-pick{--u:1vw}.tp-side{padding-top:12vh}.tp-map{display:none}.tp-bar{height:auto;padding:1vh 4vw max(2vh,env(safe-area-inset-bottom))}.tp-btn{flex:1;height:48px}}
+#online-bomb.hidden{display:none}

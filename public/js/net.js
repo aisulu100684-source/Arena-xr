@@ -4,7 +4,7 @@
 //    поэтому игроки обмениваются состоянием через presence, а каждый игрок сам
 //    проверяет и засчитывает попадания по себе (те же лимиты, что и на сервере).
 
-const WEAPON_LIMITS = {
+export const WEAPON_LIMITS = {
   pistol: { max: 53 * 2.0, rpm: 420, pellets: 1 },
   smg: { max: 19 * 1.8, rpm: 850, pellets: 1 },
   ak: { max: 31 * 4.0, rpm: 600, pellets: 1 },   // в голову — насмерть с одного выстрела
@@ -13,10 +13,11 @@ const WEAPON_LIMITS = {
   sniper: { max: 115 * 2.5, rpm: 45, pellets: 1 },
   knife: { max: 180, rpm: 150, pellets: 1 },
 };
-const SLOT_KEYS = ['optic', 'muzzle', 'under', 'side', 'skin'];
+const SLOT_KEYS = ['optic', 'muzzle', 'under', 'side', 'skin', 'model'];
 // карты, на которых можно играть онлайн (неизвестное имя — Спонза)
 const mapKey = (m) => (m === 'arena' || m === 'caravan') ? m : 'sponza';
-const MAX_PLAYERS = 16;
+const MAX_PLAYERS = 16, MAX_BOMB = 10;   // закладка бомбы — до 5 на 5
+const modeKey = (m) => m === 'bomb' ? 'bomb' : 'ffa';
 
 const clean = (s, n) => String(s ?? '').replace(/[<>&"'`\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, n);
 const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -56,7 +57,7 @@ let p2pApi, p2pMod = null;
 /** Для индикатора в меню: null, если режим не P2P или модуль ещё не загружен. */
 export function netStatus() { return p2pMod ? p2pMod.p2pStatus() : null; }
 function getP2P() {
-  if (!p2pApi) p2pApi = import('./p2p.js?v=202612301308').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
+  if (!p2pApi) p2pApi = import('./p2p.js?v=202612301354').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
   return p2pApi;
 }
 // Какой онлайн использовать: свой сервер (server.js) или общий P2P-сервер.
@@ -88,7 +89,7 @@ export class Net {
     return this.connectRoom(opts);
   }
 
-  connectWS({ name, room, map, loadout }) {
+  connectWS({ name, room, map, mode, loadout }) {
     return new Promise((resolve, reject) => {
       const base = serverBase();
       if (location.protocol === 'https:' && base.startsWith('http:')) { reject(new Error('Сайт открыт по HTTPS, поэтому адрес сервера тоже должен начинаться с https://')); return; }
@@ -97,7 +98,7 @@ export class Net {
       try { ws = new WebSocket(url); } catch (e) { reject(new Error('WebSocket недоступен')); return; }
       this.ws = ws;
       const timer = setTimeout(() => { ws.close(); reject(new Error('Сервер не отвечает')); }, 7000);
-      ws.onopen = () => { this.connected = true; this.send({ t: 'join', name, room, map, loadout }); };
+      ws.onopen = () => { this.connected = true; this.send({ t: 'join', name, room, map, mode, loadout }); };
       ws.onerror = () => { clearTimeout(timer); reject(new Error(serverSetting() ? 'Не удалось подключиться к серверу ' + base + '. Проверьте адрес; бесплатный сервер на Render просыпается до минуты — попробуйте ещё раз.' : 'Сервер для онлайна не указан. Впишите адрес сервера (например, https://arena-xr.onrender.com) в поле «Сервер».')); };
       ws.onclose = () => { this.connected = false; this.emit('close'); };
       ws.onmessage = (ev) => {
@@ -111,12 +112,12 @@ export class Net {
     });
   }
 
-  async connectRoom({ name, room, map, loadout }) {
+  async connectRoom({ name, room, map, mode, loadout }) {
     const api = await getP2P();
     if (!api) throw new Error('Не удалось запустить онлайн: обновите страницу и попробуйте ещё раз.');
     const t = new RoomTransport(this, api);
     this.room = t;
-    try { return await t.join({ name, room, map, loadout }); }
+    try { return await t.join({ name, room, map, mode, loadout }); }
     catch (e) { t.close(); this.room = null; throw e; }
   }
 
@@ -145,10 +146,11 @@ class RoomTransport {
     this.me = null; this.dirty = new Set(); this.q = 1; this.dmgIn = new Map();
   }
 
-  async join({ name, room, map, loadout }) {
+  async join({ name, room, map, mode, loadout }) {
+    mode = modeKey(mode); this.max = mode === 'bomb' ? MAX_BOMB : MAX_PLAYERS;
     const display = clean(room, 24) || 'main';
     let g;
-    try { g = await this.api.join(roomKey(display + '|' + mapKey(map))); }
+    try { g = await this.api.join(roomKey(display + '|' + mapKey(map) + (mode === 'bomb' ? '|bomb' : ''))); }
     catch { throw new Error('Не удалось войти в комнату. Попробуйте ещё раз.'); }
     this.g = g;
     // ждём, пока станет известно, кто уже в комнате
@@ -162,7 +164,7 @@ class RoomTransport {
       this.unsubs.push(u);
     });
     const others = g.peers().filter(p => !p.sameTab && p.presence && typeof p.presence.n === 'string');
-    if (others.length >= MAX_PLAYERS) throw new Error(`Комната заполнена (${MAX_PLAYERS} игроков)`);
+    if (others.length >= this.max) throw new Error(`Комната заполнена (${this.max} игроков)`);
     const first = others.slice().sort((a, b) => num(a.presence.since, 9e15) - num(b.presence.since, 9e15))[0];
     const mapId = first ? mapKey(first.presence.mp) : mapKey(map);
     const mePeer = g.peers().find(p => p.sameTab);
@@ -180,12 +182,13 @@ class RoomTransport {
       clearTimeout(this.dropT);
       if (!ok) this.dropT = setTimeout(() => this.lost(), 8000);
     }, () => this.lost()));
+    this.unsubs.push(g.onData((id, d) => this.net.emit('ev', { t: 'ev', id, d })));   // события режима «Закладка бомбы»
     this.flushT = setInterval(() => this.flush(), 40);
     this.trimT = setInterval(() => this.trim(), 250);
     // в общем лобби — чтобы другие видели комнату в списке
-    this.api.presence({ arena: { room: display, map: mapId } }).catch(() => {});
+    this.api.presence({ arena: { room: display, map: mapId, mode } }).catch(() => {});
     this.net.connected = true;
-    return { id: this.net.id, room: display, map: mapId, players };
+    return { id: this.net.id, room: display, map: mapId, mode, since: this.me.since, players };
   }
 
   track(p) {
@@ -196,7 +199,7 @@ class RoomTransport {
   }
   publicPlayer(p) {
     const pr = p.presence;
-    return { id: p.peer, name: clean(pr.n, 16) || 'Игрок', hp: Math.max(0, Math.min(100, num(pr.hp, 100))), alive: pr.al !== false, kills: num(pr.k) | 0, deaths: num(pr.d) | 0, loadout: sanitizeLoadout(pr.lo), st: sanitizeSt(pr.st) };
+    return { id: p.peer, since: num(pr.since, 9e15), name: clean(pr.n, 16) || 'Игрок', hp: Math.max(0, Math.min(100, num(pr.hp, 100))), alive: pr.al !== false, kills: num(pr.k) | 0, deaths: num(pr.d) | 0, loadout: sanitizeLoadout(pr.lo), st: sanitizeSt(pr.st) };
   }
 
   onPeers(change) {
@@ -212,7 +215,7 @@ class RoomTransport {
       const pr = p.presence;
       let k = this.known.get(p.peer);
       if (!k) {
-        if (this.known.size >= MAX_PLAYERS - 1) continue;
+        if (this.known.size >= this.max - 1) continue;
         this.track(p);
         this.net.emit('join', { t: 'join', p: this.publicPlayer(p) });
         continue;
@@ -280,6 +283,7 @@ class RoomTransport {
   send(m) {
     const me = this.me; if (!me) return;
     switch (m.t) {
+      case 'ev': this.g?.data(m.d, m.to); break;
       case 'st': { const s = sanitizeSt(m.s); if (s) { me.st = s.map(r3); this.mark('st'); } break; }
       case 'loadout': me.lo = sanitizeLoadout(m.loadout); this.mark('lo'); break;
       case 'shot':
@@ -350,8 +354,9 @@ export async function fetchRooms() {
     for (const p of api.peers()) {
       const a = p.presence?.arena; if (!a || typeof a !== 'object') continue;
       const name = clean(a.room, 24); if (!name) continue;
-      const r = rooms.get(name) || { name, map: mapKey(a.map), players: 0 };
-      r.players++; rooms.set(name, r);
+      const map = mapKey(a.map), mode = modeKey(a.mode), key = name + '|' + map + '|' + mode;
+      const r = rooms.get(key) || { name, map, mode, players: 0 };
+      r.players++; rooms.set(key, r);
     }
     return [...rooms.values()];
   }

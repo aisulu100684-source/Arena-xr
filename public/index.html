@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Arena XR — шутер для Meta Quest 3 и ПК</title>
-<meta name="arena-ver" content="202612301308">
-<link rel="stylesheet" href="style.css?v=202612301308">
+<meta name="arena-ver" content="202612301354">
+<link rel="stylesheet" href="style.css?v=202612301354">
 <script type="importmap">
 {
   "imports": {
@@ -109,7 +109,14 @@
         <label>Ваш ник <input id="nick" maxlength="16" placeholder="Игрок"></label>
         <label>Комната <input id="room" maxlength="24" value="Общая"></label>
       </div>
-      <label>Карта (для новой комнаты) <select id="online-map"></select></label>
+      <div class="row2">
+        <label>Режим <select id="online-mode"><option value="ffa">Каждый сам за себя</option><option value="bomb">Закладка бомбы</option></select></label>
+        <label>Карта (для новой комнаты) <select id="online-map"></select></label>
+      </div>
+      <div class="row2" id="online-bomb">
+        <label>Размер команд <select id="online-size"><option value="1">1 на 1</option><option value="2">2 на 2</option><option value="3">3 на 3</option><option value="4">4 на 4</option><option value="5">5 на 5</option></select></label>
+        <label>Боты на пустых местах <select id="online-diff"><option value="0">Новичок</option><option value="1">Боец</option><option value="2">Ветеран</option><option value="3">Элита</option></select></label>
+      </div>
       <label id="server-row">Сервер <input id="server" placeholder="общий сервер — оставьте пустым" autocomplete="off" spellcheck="false"></label>
       <p id="p2p-status" class="muted small-note"></p>
       <div class="rooms-head"><span>Открытые комнаты</span><button id="rooms-refresh" class="small">Обновить</button></div>
@@ -208,7 +215,7 @@
 </div>
 
 <div id="toast"></div>
-<script src="config.js?v=202612301308"></script>
-<script type="module" src="js/main.js?v=202612301308"></script>
+<script src="config.js?v=202612301354"></script>
+<script type="module" src="js/main.js?v=202612301354"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Экран выбора стороны в режиме «Закладка бомбы»: слева террористы, справа спецназ, на фоне — карта.
-import { ICONS } from './teamicons.js?v=202612301308';
-import { BOT_NAMES } from './bots.js?v=202612301308';
+import { ICONS } from './teamicons.js?v=202612301354';
+import { BOT_NAMES } from './bots.js?v=202612301354';
 
 const svg = (inner, cls = '') => `<svg class="${cls}" viewBox="0 0 512 512" aria-hidden="true">${inner}</svg>`;
 const path = (d, tf = '') => `<path d="${d}"${tf ? ` transform="${tf}"` : ''}/>`;
@@ -20,41 +20,57 @@ export function teamBots(n, my) {
   return t;
 }
 
-let root = null, timer = 0;
-export function closeTeamPick() { clearTimeout(timer); removeEventListener('keydown', onKey, true); root?.remove(); root = null; }
+// состав для игры с ботами
+export function botRoster(n, my) {
+  const t = teamBots(n, my), L = (s) => t[s].map((i) => ({ name: BOT_NAMES[i % BOT_NAMES.length], bot: true }));
+  return { T: L('T'), CT: L('CT'), size: Math.floor(n / 2) + 1 };
+}
+
+let root = null, timer = 0, liveT = 0;
+export function cancelTeamPick() { cancel?.(); }
+export function closeTeamPick() { clearTimeout(timer); clearInterval(liveT); removeEventListener('keydown', onKey, true); root?.remove(); root = null; }
 let cancel = null;
 function onKey(e) { if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel?.(); } }
 
-export function openTeamPick({ mapName, n, me, onPick, onCancel }) {
+// roster(my) — кто в командах ({ T: [{ name, bot }], CT, size }); live — состав меняется, обновлять (онлайн)
+export function openTeamPick({ mapName, me, roster, live, onPick, onCancel }) {
   closeTeamPick();
-  const size = Math.floor(n / 2) + 1;
-  root = document.createElement('div'); root.id = 'team-pick'; root.style.setProperty('--rows', size);
-  const row = (icon, name, cls = '') => `<li class="${cls}"><i>${icon ? svg(path(icon)) : '?'}</i><span>${esc(name)}</span></li>`;
+  root = document.createElement('div'); root.id = 'team-pick';
+  const row = (icon, name, cls = '', bot = false) => `<li class="${cls}"><i>${icon ? svg(path(icon)) : '?'}</i><span>${esc(name)}${bot ? '<small>бот</small>' : ''}</span></li>`;
   const fill = (my) => {
-    const t = teamBots(n, my);
+    const t = roster(my);
+    root.style.setProperty('--rows', t.size);
     for (const s of ['T', 'CT']) {
-      const el = root.querySelector(`[data-team=${s}]`), rows = t[s].map((i) => row(ICONS[BOT_NAMES[i % BOT_NAMES.length]], BOT_NAMES[i % BOT_NAMES.length]));
+      const el = root.querySelector(`[data-team=${s}]`), rows = t[s].map((p) => row(p.bot ? ICONS[p.name] : ICONS.me, p.name, '', live && p.bot));
       if (my === s) rows.push(row(ICONS.me, me, 'me'));
-      el.querySelector('.tp-n').textContent = `Игроков: ${rows.length} из ${size}`;
-      while (rows.length < size) rows.push(row('', '', 'free'));
-      el.querySelector('ul').innerHTML = rows.join('');
+      const n = `Игроков: ${rows.length} из ${t.size}` + (t[s].full && !my ? ' · мест нет' : '');
+      while (rows.length < t.size) rows.push(row('', '', 'free'));
+      const html = rows.join(''); if (el.dataset.h !== html) { el.dataset.h = html; el.querySelector('ul').innerHTML = html; }
+      el.querySelector('.tp-n').textContent = n;
+      el.disabled = !my && !!t[s].full;
       el.classList.toggle('on', my === s);
     }
+    return t;
   };
   const side = (s) => `<button type="button" class="tp-side" data-team="${s}"><span class="tp-col">${EMBLEM[s]}<b>${TITLE[s]}</b><span class="tp-n"></span><em>Вы в команде</em><ul></ul></span></button>`;
   root.innerHTML = side('T') + side('CT') + `<div class="tp-bar"><div class="tp-map">${svg(path(ICONS.bomb))}<b>Закладка бомбы</b><span>${esc(mapName)}</span></div>
     <button type="button" class="tp-btn tp-cancel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="M8 8l8 8M16 8l-8 8"/></svg>Отмена</button>
     <button type="button" class="tp-btn tp-auto"><svg viewBox="0 0 24 24" class="ln"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1M21 2.5v5h-5"/></svg>Выбрать за меня</button></div>`;
   fill(null);
+  if (live) liveT = setInterval(() => fill(null), 500);
   cancel = () => { if (root?.classList.contains('done')) return; closeTeamPick(); onCancel(); };
   const choose = (my) => {
     if (root.classList.contains('done')) return;
-    root.classList.add('done'); fill(my); removeEventListener('keydown', onKey, true);
+    root.classList.add('done'); clearInterval(liveT); fill(my); removeEventListener('keydown', onKey, true);
     onPick(my);   // матч запускаем прямо в нажатии: иначе браузер не даст захватить мышь или войти в VR
     timer = setTimeout(() => { root?.classList.add('out'); timer = setTimeout(closeTeamPick, 260); }, 750);   // показать, в какой команде игрок
   };
   root.querySelectorAll('.tp-side').forEach((b) => b.addEventListener('click', () => choose(b.dataset.team)));
-  root.querySelector('.tp-auto').addEventListener('click', () => choose(Math.random() < 0.5 ? 'T' : 'CT'));
+  root.querySelector('.tp-auto').addEventListener('click', () => {
+    // туда, где меньше людей; поровну — случайно
+    const t = roster(null), n = (s) => t[s].filter((p) => !p.bot).length, d = n('T') - n('CT');
+    choose(d < 0 || (d === 0 && Math.random() < 0.5) ? 'T' : 'CT');
+  });
   root.querySelector('.tp-cancel').addEventListener('click', () => cancel());
   addEventListener('keydown', onKey, true);
   document.body.append(root);

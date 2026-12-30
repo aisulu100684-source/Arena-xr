@@ -20,6 +20,8 @@ class P2PRoom {
     this.name = name;
     this.room = joinRoom(roomConfig(), name);
     this.state = this.room.makeUserState('p', {}, { maxBytes: 16384 });
+    this.act = this.room.makeAction('ev'); this.dataSubs = new Set();
+    this.act.onMessage((d, ctx) => { const id = ctx.userId ?? ctx.peerId; if (!this.closed && this.map.has(id)) for (const f of this.dataSubs) { try { f(id, d); } catch (e) { console.error(e); } } });
     this.map = new Map(); this.subs = new Set(); this.conn = new Set();
     this.pending = { joined: [], left: [], updated: [] }; this.snap = null; this.sched = false;
     this.mine = {}; this.selfId = null; this.closed = false;
@@ -69,12 +71,15 @@ class P2PRoom {
     queueMicrotask(() => { if (!this.closed && this.subs.has(fn)) fn({ peers: this.peers(), joined: this.peers(), left: [], updated: [] }); });
     return () => this.subs.delete(fn);
   }
+  // быстрые сообщения мимо presence: всем или одному игроку
+  data(d, to) { if (!this.closed) this.act.send(d, to ? { target: to } : undefined)?.catch?.(() => { }); }
+  onData(fn) { this.dataSubs.add(fn); return () => this.dataSubs.delete(fn); }
   onConnection(fn) { queueMicrotask(() => fn(true)); return () => { }; }
   connected() { return true; }
   async leave() {
     if (this.closed) return; this.closed = true;
     for (const u of this.unsubs) { try { u(); } catch { } }
-    this.subs.clear();
+    this.subs.clear(); this.dataSubs.clear();
     try { await this.room.leave(); } catch { }
   }
 }

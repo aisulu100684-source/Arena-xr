@@ -36,11 +36,13 @@ const WEAPON_LIMITS = {
 const rooms = new Map(); // name -> {name, map, players: Map}
 let nextId = 1;
 
-function getRoom(name, map) {
-  let r = rooms.get(name);
+// комнаты с одним именем, но разными режимами — разные комнаты
+function getRoom(name, map, mode) {
+  mode = mode === 'bomb' ? 'bomb' : 'ffa'; const key = name + '|' + mode;
+  let r = rooms.get(key);
   if (!r) {
-    r = { name, map: ['arena', 'caravan'].includes(map) ? map : 'sponza', players: new Map(), created: Date.now() };
-    rooms.set(name, r);
+    r = { name, key, mode, max: mode === 'bomb' ? 10 : 16, map: mode === 'bomb' ? 'caravan' : ['arena', 'caravan'].includes(map) ? map : 'sponza', players: new Map(), created: Date.now() };
+    rooms.set(key, r);
   }
   return r;
 }
@@ -51,7 +53,7 @@ function broadcast(room, obj, exceptId) {
   for (const p of room.players.values()) if (p.id !== exceptId && p.ws.readyState === 1) p.ws.send(s);
 }
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, hp: p.hp, alive: p.alive, kills: p.kills, deaths: p.deaths, loadout: p.loadout, st: p.st };
+  return { id: p.id, since: p.id, name: p.name, hp: p.hp, alive: p.alive, kills: p.kills, deaths: p.deaths, loadout: p.loadout, st: p.st };
 }
 function clean(str, n) { return String(str || '').replace(/[<>&"'`]/g, '').trim().slice(0, n); }
 
@@ -62,14 +64,14 @@ function handleConnection(ws) {
     if (!m || typeof m.t !== 'string') return;
     if (m.t === 'join' && !me) {
       const roomName = clean(m.room, 24) || 'main';
-      room = getRoom(roomName, m.map);
-      if (room.players.size >= 16) { send(ws, { t: 'error', msg: 'Комната заполнена (16 игроков)' }); return; }
+      room = getRoom(roomName, m.map, m.mode);
+      if (room.players.size >= room.max) { send(ws, { t: 'error', msg: `Комната заполнена (${room.max} игроков)` }); return; }
       me = {
         id: nextId++, ws, name: clean(m.name, 16) || 'Игрок', hp: 100, alive: true, kills: 0, deaths: 0,
         loadout: sanitizeLoadout(m.loadout), st: [0, 0, 0, 0, 0, 0, 0], lastHit: 0, dmgWindow: [], spawnAt: Date.now()
       };
       room.players.set(me.id, me);
-      send(ws, { t: 'welcome', id: me.id, room: room.name, map: room.map, players: [...room.players.values()].filter(p => p !== me).map(publicPlayer) });
+      send(ws, { t: 'welcome', id: me.id, room: room.name, map: room.map, mode: room.mode, since: me.id, players: [...room.players.values()].filter(p => p !== me).map(publicPlayer) });
       broadcast(room, { t: 'join', p: publicPlayer(me) }, me.id);
       console.log(`[${room.name}] + ${me.name} (#${me.id}), игроков: ${room.players.size}`);
       return;
@@ -86,6 +88,12 @@ function handleConnection(ws) {
       case 'shot': // для трассеров и звука у остальных
         if (me.alive && Array.isArray(m.o) && Array.isArray(m.e)) broadcast(room, { t: 'shot', id: me.id, o: m.o.slice(0, 3), e: m.e.slice(0, 27), w: clean(m.w, 10), s: !!m.s }, me.id);
         break;
+      case 'ev': { // закладка бомбы: события пересылаем как есть, правила считают сами игроки (bombnet.js)
+        if (room.mode !== 'bomb' || !m.d || typeof m.d !== 'object') break;
+        const out = { t: 'ev', id: me.id, d: m.d };
+        if (m.to != null) { const p = room.players.get(m.to); if (p) send(p.ws, out); } else broadcast(room, out, me.id);
+        break;
+      }
       case 'hit': {
         const target = room.players.get(m.target);
         const lim = WEAPON_LIMITS[m.w];
@@ -132,12 +140,12 @@ function handleConnection(ws) {
       room.players.delete(me.id);
       broadcast(room, { t: 'leave', id: me.id });
       console.log(`[${room.name}] - ${me.name}, игроков: ${room.players.size}`);
-      if (room.players.size === 0) rooms.delete(room.name);
+      if (room.players.size === 0) rooms.delete(room.key);
     }
   });
 }
 
-const SLOT_KEYS = ['optic', 'muzzle', 'under', 'side', 'skin'];
+const SLOT_KEYS = ['optic', 'muzzle', 'under', 'side', 'skin', 'model'];
 function sanitizeLoadout(l) {
   const out = {};
   if (!l || typeof l !== 'object') return out;
@@ -165,7 +173,7 @@ function handler(req, res) {
   if (url === '/api/rooms') {
     // список комнат может запрашивать сайт с другого адреса (например, GitHub Pages)
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
-    res.end(JSON.stringify([...rooms.values()].map(r => ({ name: r.name, map: r.map, players: r.players.size }))));
+    res.end(JSON.stringify([...rooms.values()].map(r => ({ name: r.name, map: r.map, mode: r.mode, players: r.players.size }))));
     return;
   }
   let file = path.normalize(path.join(PUBLIC, url));

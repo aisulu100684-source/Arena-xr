@@ -6,24 +6,25 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301308';
-import { TouchControls } from './touch.js?v=202612301308';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301308';
-import { World, MAPS } from './world.js?v=202612301308';
-import { Player } from './player.js?v=202612301308';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301308';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301308';
-import { skinTime, trimArt } from './skins.js?v=202612301308';
-import { ViewAnim } from './viewarms.js?v=202612301308';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301308';
-import { Bot } from './bots.js?v=202612301308';
-import { FX, Audio } from './fx.js?v=202612301308';
-import { HUD } from './hud.js?v=202612301308';
-import { Net } from './net.js?v=202612301308';
-import { initUI, toast } from './ui.js?v=202612301308';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612301308';
-import { openTeamPick } from './teampick.js?v=202612301308';
-import { FfaMode } from './shop.js?v=202612301308';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301354';
+import { TouchControls } from './touch.js?v=202612301354';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301354';
+import { World, MAPS } from './world.js?v=202612301354';
+import { Player } from './player.js?v=202612301354';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301354';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301354';
+import { skinTime, trimArt } from './skins.js?v=202612301354';
+import { ViewAnim } from './viewarms.js?v=202612301354';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301354';
+import { Bot, sampleNet } from './bots.js?v=202612301354';
+import { FX, Audio } from './fx.js?v=202612301354';
+import { HUD } from './hud.js?v=202612301354';
+import { Net } from './net.js?v=202612301354';
+import { initUI, toast } from './ui.js?v=202612301354';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612301354';
+import { BombNet } from './bombnet.js?v=202612301354';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612301354';
+import { FfaMode } from './shop.js?v=202612301354';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -724,7 +725,7 @@ const me = {
     hud.setHP(player.hp); hud.damage(dmg);
     if (player.hp > 0) { if (helm && audio.buf.hsHelmet) audio.headshot('hsHelmet'); else audio.hurtBy(head); }   // насмерть — свой звук в die()
     if (state.vr) { haptic(xr.gunCtrl, 0.8, 80); haptic(xr.offCtrl, 0.8, 80); }
-    if (player.hp <= 0) { die({ name: attacker?.name || '???', ent: attacker, weapon: attacker?.weaponId, cfg: attacker?.cfg, head }); return true; }
+    if (player.hp <= 0) { die({ name: attacker?.name || '???', ent: attacker, weapon: wid || attacker?.weaponId, cfg: attacker?.cfg, head }); return true; }
     return false;
   },
 };
@@ -733,7 +734,7 @@ const _meH = new THREE.Vector3(), _meA = new THREE.Vector3(), _meB = new THREE.V
 class Remote {
   constructor(p) {
     this.id = p.id; this.name = p.name; this.loadout = validLoadout(p.loadout); this.alive = p.alive; this.hp = p.hp;
-    this.kills = p.kills || 0; this.deaths = p.deaths || 0;
+    this.kills = p.kills || 0; this.deaths = p.deaths || 0; this.since = p.since ?? 0;
     this.avatar = new Avatar(scene, { name: p.name, envMap: settings.envMap ? envMap : null });
     this.pos = V(); this.yaw = 0; this.pitch = 0; this.buf = []; this.moving = 0; this.flags = 1; this.w = 2;
     if (p.st) this.push(p.st, performance.now());
@@ -741,22 +742,27 @@ class Remote {
   }
   push(st, t) { this.buf.push({ t, x: st[0], y: st[1], z: st[2], yaw: st[3], pitch: st[4], w: st[5] | 0, f: st[6] | 0 }); if (this.buf.length > 30) this.buf.shift(); }
   update(dt, now) {
-    const rt = now - 110; const b = this.buf;
-    if (b.length) {
-      let i = b.length - 1; while (i > 0 && b[i - 1].t > rt) i--;
-      const s1 = b[i], s0 = b[Math.max(0, i - 1)];
-      const k = s1.t === s0.t ? 1 : THREE.MathUtils.clamp((rt - s0.t) / (s1.t - s0.t), 0, 1);
-      const nx = s0.x + (s1.x - s0.x) * k, ny = s0.y + (s1.y - s0.y) * k, nz = s0.z + (s1.z - s0.z) * k;
-      const sp = Math.hypot(nx - this.pos.x, nz - this.pos.z) / Math.max(dt, 1e-3);
+    const s = sampleNet(this.buf, now);
+    if (s && this.alive) {
+      const sp = Math.hypot(s.x - this.pos.x, s.z - this.pos.z) / Math.max(dt, 1e-3);
       this.moving += ((sp / 6) - this.moving) * Math.min(1, dt * 8);
-      this.pos.set(nx, ny, nz);
-      let dy = s1.yaw - s0.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-      this.yaw = s0.yaw + dy * k; this.pitch = s0.pitch + (s1.pitch - s0.pitch) * k;
-      this.w = s1.w; this.flags = s1.f;
+      this.pos.set(s.x, s.y, s.z); this.yaw = s.yaw; this.pitch = s.pitch; this.w = s.w; this.flags = s.f;
     }
     const wid = WEAPON_ORDER[this.w] || 'ak';
-    this.avatar.setWeapon(wid, this.loadout[wid]);
+    this.avatar.setWeapon(wid, this.cfg);
     this.avatar.update(dt, { pos: this.pos, yaw: this.yaw, pitch: this.pitch, moving: this.moving, shooting: !!(this.flags & 4), crouch: !!(this.flags & 2) });
+  }
+  get weaponId() { return WEAPON_ORDER[this.w] || 'ak'; }
+  // обвесы и скин текущего оружия; в «Закладке бомбы» модель пистолета — купленная
+  get cfg() {
+    const wid = this.weaponId, c = this.loadout[wid], m = wid === 'pistol' && this.inv?.pistol;
+    if (!m || c.model === m) return c;
+    return (this.pistols ??= {})[m] ??= validLoadout({ pistol: { ...c, model: m, skin: undefined } }).pistol;
+  }
+  // появиться в точке (начало раунда)
+  spawnAt(p, yaw) {
+    this.pos.set(p.x, p.y, p.z); this.yaw = yaw; this.buf.length = 0; this.alive = true; this.hp = 100; this.out = false;
+    this.avatar.root.visible = true; this.avatar.respawn();
   }
   chest(out) { return out.set(this.pos.x, this.pos.y + 1.15, this.pos.z); }
   hitTest(o, d, max) { return this.alive ? this.avatar.hitTest(o, d, max) : null; }
@@ -780,17 +786,20 @@ const game = {
       if (res.entity) {
         const dmg = (WEAPONS[bot.weaponId]?.noFalloff ? bot.stats.dmg : falloff(bot.stats.dmg, res.dist, bot.stats.range)) * (res.head ? bot.stats.head : 1);
         if (res.entity.isMe) { me.takeDamage(dmg, bot, res.head, bot.weaponId); fx.impact(res.point, d.clone().negate(), 'blood'); }
+        else if (bomb.net) { bomb.hit(bot, res.entity, dmg, res.head, bot.weaponId); fx.impact(res.point, d.clone().negate(), 'blood'); }
         else if (res.entity.isBot) { const killed = res.entity.takeDamage(dmg, bot, res.head, bot.weaponId); fx.impact(res.point, d.clone().negate(), 'blood'); if (killed) onKill(bot, res.entity, bot.weaponId, res.head); }
       } else if (res.normal) { fx.impact(res.point, res.normal, 'wall'); fx.dust(res.point, res.normal); }
     }
     for (const e of ends) fx.tracer(mz, e);
     fx.muzzleFlash(mz, dir, bot.stats.silenced);
     audio.shot(bot.weaponId, bot.stats.silenced, mz, listenerPose());
+    if (bomb.net) bomb.botShot(bot, mz.toArray(), ends.flatMap(e => e.toArray()), bot.weaponId, bot.stats.silenced);
   },
 };
 const modeCtx = {
   scene, world, fx, audio, hud, player, me, bots, camera, W, settings, isTouch: !!touch,
   addBot: (i, team, friend, diff) => bots.push(new Bot(game, i, diff, { team, friend })),
+  dropBot: (b) => { b.dispose(); bots.splice(bots.indexOf(b), 1); },
   clearBots: () => { for (const b of bots) b.dispose(); bots.length = 0; },
   spawnMe: (p, yaw) => respawn(p, yaw), equipId, curId, cfgOf: (id) => loadout[id], setModePistol, refillAmmo, refreshSlots, myPrimary: () => userLoadout.primary, myPistol: () => userLoadout.pistol.model === 'glock' ? 'glock' : 'usp', listener: () => listenerPose(),
   resetScore: () => { state.kills = state.deaths = 0; me.kills = me.deaths = 0; hud.setKD(0, 0); },
@@ -805,6 +814,17 @@ const modeCtx = {
   shake: (k) => { W.recTP += (0.02 + Math.random() * 0.03) * k; W.recTY += (Math.random() - 0.5) * 0.05 * k; },
 };
 bomb = new BombMode(modeCtx); ffa = new FfaMode(modeCtx);
+// онлайн «Закладка бомбы» (bombnet.js): на время матча заменяет собой bomb
+const bombLocal = bomb, bombNet = new BombNet({
+  ...modeCtx, net, remotes, onKill, botShot: remoteShot,
+  order: (id) => (id === net.id ? state.netInfo?.since : remotes.get(id)?.since) * 1 || Infinity,   // о ком ещё не знаем — в конец очереди
+  // без тела: ждать входа в матч или следующего раунда
+  deadMe: (p, yaw) => {
+    if (p) player.spawn(p, yaw);
+    player.alive = false; player.hp = 0; state.respawnT = 0; state.specStarted = true; state.killer = { name: '', weapon: '' };
+    W.reloadT = 0; mouseDown = false; vanim?.stop(); hud.deathPanel(null); hud.deathRed(false); hud.setHP(0);
+  },
+});
 
 function listenerPose() { const p = V(), q = new THREE.Quaternion(); camera.getWorldPosition(p); camera.getWorldQuaternion(q); return { pos: p, quat: q }; }
 
@@ -894,7 +914,11 @@ function fire(now, heavy = false, pressed = true) {   // pressed — кнопк�
     } else if (res.normal) { fx.impact(res.point, res.normal, 'wall'); fx.dust(res.point, res.normal); }
   }
   for (const [e, h] of hits) {
-    if (state.mode === 'online') {
+    if (bomb.net) {
+      addDmg(state.dmgGiven, e, Math.min(h.dmg, Math.max(0, e.hp ?? h.dmg)));
+      helmAny ||= !!(h.head && e.helmet && e.armor > 0);
+      bomb.hit(me, e, h.dmg, h.head, id);
+    } else if (state.mode === 'online') {
       if (e instanceof Remote) addDmg(state.dmgGiven, e, Math.min(h.dmg, Math.max(0, e.hp ?? h.dmg)));
       if (e instanceof Remote) net.send({ t: 'hit', target: e.id, dmg: Math.round(h.dmg * 10) / 10, head: h.head, w: id });
     } else if (e.isBot) {
@@ -994,7 +1018,8 @@ function meleeHit(e, dmg, head, point, dir, origin) {
   if (back) dmg *= w.backstab;
   if (head) dmg *= w.head;
   dmg = Math.min(dmg, 180);
-  if (state.mode === 'online') { if (e instanceof Remote) net.send({ t: 'hit', target: e.id, dmg: Math.round(dmg * 10) / 10, head, w: 'knife' }); }
+  if (bomb.net) { addDmg(state.dmgGiven, e, Math.min(dmg, Math.max(0, e.hp))); bomb.hit(me, e, dmg, head, 'knife'); }
+  else if (state.mode === 'online') { if (e instanceof Remote) net.send({ t: 'hit', target: e.id, dmg: Math.round(dmg * 10) / 10, head, w: 'knife' }); }
   else if (e.isBot) { addDmg(state.dmgGiven, e, Math.min(dmg, Math.max(0, e.hp))); if (e.takeDamage(dmg, me, head, 'knife')) onKill(me, e, 'knife', head); }
   fx.impact(point, dir.clone().negate(), 'blood');
   hud.showHitAt(point, scene); hud.hit(head || back); audio.stab();
@@ -1061,10 +1086,12 @@ function die(info) {
   audio.myDeath(!!info.head); hud.deathRed(true);   // в голову — death5 + «попадание в голову 2», иначе — обычный звук смерти
   hud.setKD(state.kills, state.deaths);
   W.reloadT = 0; mouseDown = false; vanim?.stop();
-  bomb.onDeath(me);   // режим бомбы: уронить бомбу, прервать закладку
+  bomb.onDeath(me, info);   // режим бомбы: уронить бомбу, прервать закладку
+  // бот, убивший игрока, тоже получает счёт и деньги (в сетевом матче у других игроков — их собственные)
+  if ((state.mode !== 'online' || bomb.net) && info.ent && info.ent !== me && info.ent.pos && info.weapon !== 'c4') { info.ent.kills = (info.ent.kills || 0) + 1; eco()?.onKill(info.ent, me, info.weapon); }
   // пистолет у каждого свой (у ботов — по команде): имя берём из модели убийцы, а не из своего снаряжения
   const w = info.weapon === 'pistol' && info.cfg?.model ? wdef('pistol', info.cfg) : WEAPONS[info.weapon];
-  if (state.mode !== 'online') hud.kill(info.name, me.name, info.weapon === 'pistol' ? w : info.weapon || '', !!info.head, true);
+  if (state.mode !== 'online' || bomb.net) hud.kill(info.name, me.name, info.weapon === 'pistol' ? w : info.weapon || '', !!info.head, true);
   const e = info.ent, k = e ? (e.id ?? e.name) : null;
   hud.deathPanel({
     name: info.name, head: !!info.head, hp: e && e !== me ? e.hp : null,
@@ -1087,28 +1114,33 @@ function respawn(p0, yaw0) {
   for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
   hud.setHP(100); if (!W.c4) hud.setAmmo(W.ammo[curId()], WEAPONS[curId()].mag, false);
   if (state.vr) placeRig(p, yaw0 ?? rig.rotation.y);
-  if (state.mode === 'online') net.send({ t: 'respawn', p: r3(p) });
+  if (state.mode === 'online' && !bomb.net) net.send({ t: 'respawn', p: r3(p) });
 }
 
 // ================= Онлайн =================
+// выстрел другого игрока или бота, которого ведёт другой игрок: трассеры, попадания в стены, вспышка, звук
+function remoteShot(oa, ea, w, s) {
+  const o = V().fromArray(oa);
+  // след и, если пуля легла в стену/пол, — дырка, искры и пыль по настоящей нормали поверхности
+  // (конец пули в игроке или в небе — без дырки и пыли: раньше они висели на телах и в воздухе)
+  for (let i = 0; i + 2 < ea.length; i += 3) {
+    const e = V().fromArray(ea, i); fx.tracer(o, e);
+    const dd = e.clone().sub(o), L = dd.length(); if (L < 0.05) continue; dd.divideScalar(L);
+    const h = world.bvh ? world.raycast(o, dd, L + 0.1) : null;
+    if (h && h.distance > L - 0.15) { const nn = h.face.normal.clone(); if (nn.dot(dd) > 0) nn.negate(); fx.impact(e, nn, 'wall'); fx.dust(e, nn); }
+  }
+  fx.muzzleFlash(o, V().fromArray(ea, 0).sub(o).normalize(), s);
+  audio.shot(w, s, o, listenerPose());
+}
 function setupNet() {
-  net.on('join', (m) => { if (!remotes.has(m.p.id)) { remotes.set(m.p.id, new Remote(m.p)); hud.message(`${m.p.name} вошёл в игру`, 2); } });
-  net.on('leave', (m) => { const r = remotes.get(m.id); if (r) { hud.message(`${r.name} вышел`, 2); r.dispose(); remotes.delete(m.id); } });
+  net.on('ev', (m) => { if (state.netInfo?.mode === 'bomb') bombNet.recv(m.id, m.d); });
+  net.on('join', (m) => { if (!remotes.has(m.p.id)) { addRemote(m.p); hud.message(`${m.p.name} вошёл в игру`, 2); } });
+  net.on('leave', (m) => { const r = remotes.get(m.id); if (r) { hud.message(`${r.name} вышел`, 2); bombNet.onLeave(r); r.dispose(); remotes.delete(m.id); } });
   net.on('s', (m) => { const now = performance.now(); for (const a of m.p) { if (a[0] === net.id) continue; remotes.get(a[0])?.push(a.slice(1), now); } });
-  net.on('loadout', (m) => { const r = remotes.get(m.id); if (r) r.loadout = validLoadout(m.loadout); });
+  net.on('loadout', (m) => { const r = remotes.get(m.id); if (r) { r.loadout = validLoadout(m.loadout); r.pistols = null; } });
   net.on('shot', (m) => {
     const r = remotes.get(m.id); if (!r) return;
-    const o = V().fromArray(m.o);
-    // след и, если пуля легла в стену/пол, — дырка, искры и пыль по настоящей нормали поверхности
-    // (конец пули в игроке или в небе — без дырки и пыли: раньше они висели на телах и в воздухе)
-    for (let i = 0; i + 2 < m.e.length; i += 3) {
-      const e = V().fromArray(m.e, i); fx.tracer(o, e);
-      const dd = e.clone().sub(o), L = dd.length(); if (L < 0.05) continue; dd.divideScalar(L);
-      const h = world.bvh ? world.raycast(o, dd, L + 0.1) : null;
-      if (h && h.distance > L - 0.15) { const nn = h.face.normal.clone(); if (nn.dot(dd) > 0) nn.negate(); fx.impact(e, nn, 'wall'); fx.dust(e, nn); }
-    }
-    fx.muzzleFlash(o, V().fromArray(m.e, 0).sub(o).normalize(), m.s);
-    audio.shot(m.w, m.s, o, listenerPose());
+    remoteShot(m.o, m.e, m.w, m.s);
     r.flags |= 4;
   });
   net.on('dmg', (m) => {
@@ -1125,18 +1157,20 @@ function setupNet() {
   });
   net.on('score', (m) => { const r = remotes.get(m.id); if (r) { r.kills = m.kills; r.deaths = m.deaths; } });
   net.on('respawn', (m) => { const r = remotes.get(m.id); if (r) { r.alive = true; r.hp = 100; r.avatar.respawn(); r.buf.length = 0; } });
-  net.on('close', () => { if (state.mode === 'online' && state.running) { toast('Соединение с сервером потеряно'); leave(); } });
+  net.on('close', () => { if (state.picking) { cancelTeamPick(); toast('Соединение с сервером потеряно'); $('online-go').classList.add('hidden'); } if (state.mode === 'online' && state.running) { toast('Соединение с сервером потеряно'); leave(); } });
 }
 setupNet();
 
-async function connectOnline({ name, room, map }) {
-  net.close(); clearRemotes();
-  const info = await net.connect({ name, room, map, loadout: userLoadout });
+// в «Закладке бомбы» игрока не видно, пока он не вошёл в матч
+function addRemote(p) { const r = new Remote(p); remotes.set(p.id, r); if (state.netInfo?.mode === 'bomb') bombNet.hide(r); }
+async function connectOnline({ name, room, map, mode }) {
+  net.close(); clearRemotes(); bombNet.reset(); state.netInfo = null;
+  const info = await net.connect({ name, room, map, mode, loadout: userLoadout });
   setupNet();
   state.netInfo = info;
   await selectMap(info.map);
   if (!state.mapReady) throw new Error('карта не загрузилась, нажмите «Повторить»');
-  for (const p of info.players) remotes.set(p.id, new Remote(p));
+  for (const p of info.players) if (!remotes.has(p.id)) addRemote(p);
   return info;
 }
 function clearRemotes() { for (const r of remotes.values()) r.dispose(); remotes.clear(); }
@@ -1144,14 +1178,15 @@ function clearRemotes() { for (const r of remotes.values()) r.dispose(); remotes
 // ================= Запуск/пауза =================
 const pickCam = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
 // закладка бомбы: сначала экран выбора стороны, за ним видна карта
-function pickTeam(vr) {
+function pickTeam(vr, online) {
   const v = world.meta.pick;
   pickCam.position.fromArray(v.pos); pickCam.lookAt(...v.look);
   state.picking = true; $('menu').classList.add('hidden');
   if (!vr) touch?.enterFullscreen();
   openTeamPick({
-    mapName: MAPS[state.mapId]?.name || '', n: settings.bots ?? 5, me: settings.name || 'Вы',
-    onPick: (team) => { state.picking = false; startGame('bomb', vr, team); },
+    mapName: MAPS[state.mapId]?.name || '', me: settings.name || 'Вы', live: online,
+    roster: online ? (my) => bombNet.roster(my, settings.teamSize ?? 3) : (my) => botRoster(settings.bots ?? 5, my),
+    onPick: (team) => { state.picking = false; startGame(online ? 'online' : 'bomb', vr, team); },
     onCancel: () => { state.picking = false; $('menu').classList.remove('hidden'); },
   });
 }
@@ -1159,17 +1194,18 @@ function startGame(mode, vr, team) {
   audio.ensure();
   if (!state.mapReady) { toast('Карта ещё загружается…'); return; }
   if (mode === 'online' && !net.connected) { toast('Сначала подключитесь к комнате'); return; }
-  if (mode === 'bomb' && !world.meta?.sites) { toast('Для закладки бомбы нужна карта «Караван-сарай»'); return; }
-  if (mode === 'bomb' && !team) { pickTeam(vr); return; }
+  const netBomb = mode === 'online' && state.netInfo?.mode === 'bomb';
+  if ((mode === 'bomb' || netBomb) && !world.meta?.sites) { toast('Для закладки бомбы нужна карта «Караван-сарай»'); return; }
+  if ((mode === 'bomb' || netBomb) && !team) { pickTeam(vr, netBomb); return; }
   let xrPromise = null;
   if (vr) xrPromise = enterVR(); // строго в обработчике клика
-  bomb.stop(); ffa.stop();
+  bomb.stop(); ffa.stop(); bomb = netBomb ? bombNet : bombLocal;
   state.mode = mode; state.running = true; state.paused = false; state.menuOpen = false;
   state.kills = 0; state.deaths = 0; me.kills = 0; me.deaths = 0;
   fx.clearDecals();
   for (const b of bots) b.dispose(); bots.length = 0;
   curModel().group.removeFromParent(); W.c4 = false;
-  touch?.setMode(mode);
+  touch?.setMode(netBomb ? 'bomb' : mode);
   if (mode === 'bots') {
     clearRemotes(); net.close();
     for (let i = 0; i < (settings.bots ?? 5); i++) bots.push(new Bot(game, i, settings.botDiff ?? 1));
@@ -1178,6 +1214,9 @@ function startGame(mode, vr, team) {
     // команды, раунды, деньги и бомба — в bomb.js (он же расставляет всех по базам и выдаёт оружие)
     clearRemotes(); net.close();
     bomb.start({ team, n: settings.bots ?? 5, diff: settings.botDiff ?? 1, vr });
+  } else if (netBomb) {
+    hud.setKD(0, 0); W.prevId = null;
+    bomb.start({ team, size: settings.teamSize ?? 3, diff: settings.botDiff ?? 1, vr });
   } else {
     respawn();
     hud.setKD(0, 0); hud.setHP(100);
@@ -1211,7 +1250,7 @@ function leave() {
   state.running = false; state.paused = false; hud.deathPanel(null);
   if (xr.session) xr.session.end();
   curModel().group.removeFromParent();
-  bomb.stop(); ffa.stop(); W.c4 = false; state.menuOpen = false; touch?.setMode(null);
+  bomb.stop(); ffa.stop(); bomb = bombLocal; W.c4 = false; state.menuOpen = false; touch?.setMode(null);
   for (const b of bots) b.dispose(); bots.length = 0;
   clearRemotes();
   if (state.mode === 'online') { net.close(); state.mapReady = state.mapId === world.id; $('online-go').classList.add('hidden'); $('net-status').textContent = ''; }
@@ -1226,7 +1265,8 @@ function leave() {
 
 // ================= Игровой цикл =================
 const look = new THREE.Euler(0, 0, 0, 'YXZ');
-function updateGame(dt, now) {
+// real — длина кадра и на паузе: сетевой матч с бомбой в это время продолжается
+function updateGame(dt, now, real = dt) {
   let id = curId(), w = WEAPONS[id], wm = curModel();
   let st = wm.stats;
   // --- ввод ---
@@ -1259,7 +1299,7 @@ function updateGame(dt, now) {
   // режим бомбы: раунды, закладка (ЛКМ с бомбой или E) и разминирование (E); в заморозке и при закладке стоять на месте
   if (bomb.active) {
     if (!state.vr) inp.use = keys.has('KeyE') || !!touch?.use;
-    bomb.update(state.paused ? 0 : dt, inp);
+    if (bomb.net) bomb.update(real, state.paused ? {} : inp); else bomb.update(state.paused ? 0 : dt, inp);
     if (bomb.frozen || bomb.lockMove) { inp.mx = inp.my = 0; inp.jump = false; inp.sprint = false; }
     if (bomb.frozen) inp.fire = false;
     id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats;   // оружие могло смениться (закладка, подбор)
@@ -1272,7 +1312,7 @@ function updateGame(dt, now) {
     else player.updateDesktop(dt, inp, speedMul);
   }
   if (player.alive && player.pos.y < world.killY) {
-    if (state.mode === 'online') { net.send({ t: 'fall' }); player.alive = false; state.respawnT = 3; state.killerName = 'гравитация'; audio.myDeath(false); hud.deathRed(true); }
+    if (state.mode === 'online' && !bomb.net) { net.send({ t: 'fall' }); player.alive = false; state.respawnT = 3; state.killerName = 'гравитация'; audio.myDeath(false); hud.deathRed(true); }
     else die({ name: 'гравитация', weapon: 'fall' });
   }
   // --- смерть / возрождение ---
@@ -1439,7 +1479,7 @@ function updateGame(dt, now) {
     laser.visible = laserDot.visible = true;
   } else laser.visible = laserDot.visible = false;
   // --- другие ---
-  for (const b of bots) b.update(dt, now);
+  for (const b of bots) b.update(bomb.net ? real : dt, now);
   const pnow = performance.now();
   for (const r of remotes.values()) r.update(dt, pnow);
   // --- сеть ---
@@ -1685,7 +1725,7 @@ renderer.setAnimationLoop(() => {
   if (state.running) {
     camera.getWorldPosition(viewer.pos); viewer.lodDist = settings.shader >= 2 ? 18 : 9;
     // dbg.steps — автотесты: несколько шагов игры за кадр (медленный программный рендер)
-    if (!state.paused || state.mode === 'online') for (let i = 0, n = dbg.steps || 1; i < n; i++) updateGame(state.paused ? 0 : dt, now);
+    if (!state.paused || state.mode === 'online') for (let i = 0, n = dbg.steps || 1; i < n; i++) updateGame(state.paused ? 0 : dt, now, dt);
     fx.update(dt, viewer.pos); hud.update(dt);
     world.sky.position.copy(rig.position);
     const wm = curModel();
@@ -1746,4 +1786,4 @@ state.arsenalWeapon = 'ak';
 })();
 
 // для отладки и автотестов
-window.__arena = { bomb, get ffa() { return ffa; }, touch, me, equipId, setHands, switchHands, get hands() { return HANDS; }, startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, swapSlot, slots, curId, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };
+window.__arena = { get bomb() { return bomb; }, bombNet, get ffa() { return ffa; }, touch, me, equipId, setHands, switchHands, get hands() { return HANDS; }, startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, swapSlot, slots, curId, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };
