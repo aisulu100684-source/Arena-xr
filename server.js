@@ -78,8 +78,8 @@ function handleConnection(ws) {
     }
     if (!me) return;
     switch (m.t) {
-      case 'st': // состояние игрока: [x,y,z,yaw,pitch,weaponIndex,flags]
-        if (Array.isArray(m.s) && m.s.length === 7 && m.s.every(Number.isFinite)) me.st = m.s.map(v => Math.round(v * 1000) / 1000);
+      case 'st': // состояние игрока: [x,y,z,yaw,pitch,weaponIndex,flags,время отправителя]
+        if (Array.isArray(m.s) && (m.s.length === 7 || m.s.length === 8) && m.s.every(Number.isFinite)) me.st = m.s.map(v => Math.round(v * 1000) / 1000);
         break;
       case 'loadout':
         me.loadout = sanitizeLoadout(m.loadout);

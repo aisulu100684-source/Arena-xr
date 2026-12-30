@@ -32,7 +32,7 @@ function sanitizeLoadout(l) {
   return out;
 }
 function sanitizeSt(s) {
-  if (!Array.isArray(s) || s.length !== 7) return null;
+  if (!Array.isArray(s) || (s.length !== 7 && s.length !== 8)) return null;   // 8-е — время отправителя, мс
   const a = s.map(v => num(v, NaN));
   if (!a.every(Number.isFinite) || a.slice(0, 3).some(v => Math.abs(v) > 5000)) return null;
   return a;
@@ -57,7 +57,7 @@ let p2pApi, p2pMod = null;
 /** Для индикатора в меню: null, если режим не P2P или модуль ещё не загружен. */
 export function netStatus() { return p2pMod ? p2pMod.p2pStatus() : null; }
 function getP2P() {
-  if (!p2pApi) p2pApi = import('./p2p.js?v=202612301415').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
+  if (!p2pApi) p2pApi = import('./p2p.js?v=202612301443').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
   return p2pApi;
 }
 // Какой онлайн использовать: свой сервер (server.js) или общий P2P-сервер.
@@ -136,6 +136,7 @@ export class Net {
 // ---------------- Транспорт «P2P-комнаты» (p2p.js) ----------------
 // Каждый игрок публикует в presence своё состояние целиком:
 //   n имя, since время входа, mp карта, lo обвесы, st [x,y,z,yaw,pitch,оружие,флаги],
+//   (само движение — отдельным быстрым каналом, fast(); в presence st попадает раз в секунду — для тех, кто только вошёл)
 //   hp, al (жив), k/d (счёт), sp (время возрождения),
 //   sh последние выстрелы [{q,o,e,w,s}], hi попадания [[q, цель, урон, голова, оружие]],
 //   kb последняя смерть {q, by, w, h}.
@@ -183,6 +184,10 @@ class RoomTransport {
       if (!ok) this.dropT = setTimeout(() => this.lost(), 8000);
     }, () => this.lost()));
     this.unsubs.push(g.onData((id, d) => this.net.emit('ev', { t: 'ev', id, d })));   // события режима «Закладка бомбы»
+    this.unsubs.push(g.onFast((id, a) => {
+      const k = this.known.get(id), st = k && sanitizeSt(a); if (!st) return;
+      k.fastAt = performance.now(); this.net.emit('s', { t: 's', p: [[id, ...st]] });
+    }));
     this.flushT = setInterval(() => this.flush(), 40);
     this.trimT = setInterval(() => this.trim(), 250);
     // в общем лобби — чтобы другие видели комнату в списке
@@ -223,7 +228,7 @@ class RoomTransport {
       const prev = k.p; k.p = pr;
       if (pr === prev) continue;
       const st = sanitizeSt(pr.st);
-      if (st && pr.st !== prev.st) states.push([p.peer, ...st]);
+      if (st && pr.st !== prev.st && !(now - k.fastAt < 3000)) states.push([p.peer, ...st]);
       if (pr.lo !== prev.lo) this.net.emit('loadout', { t: 'loadout', id: p.peer, loadout: sanitizeLoadout(pr.lo) });
       // выстрелы (трассеры и звук)
       if (Array.isArray(pr.sh)) for (const s of pr.sh) {
@@ -284,7 +289,10 @@ class RoomTransport {
     const me = this.me; if (!me) return;
     switch (m.t) {
       case 'ev': this.g?.data(m.d, m.to); break;
-      case 'st': { const s = sanitizeSt(m.s); if (s) { me.st = s.map(r3); this.mark('st'); } break; }
+      case 'st': { const s = sanitizeSt(m.s); if (!s) break;
+        me.st = s.slice(0, 7).map(r3); this.g?.fast(s);
+        if (!(Date.now() - this.stAt < 1000)) { this.stAt = Date.now(); this.mark('st'); }
+        break; }
       case 'loadout': me.lo = sanitizeLoadout(m.loadout); this.mark('lo'); break;
       case 'shot':
         if (!me.al) break;

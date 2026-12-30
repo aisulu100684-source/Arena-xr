@@ -20,8 +20,8 @@ class P2PRoom {
     this.name = name;
     this.room = joinRoom(roomConfig(), name);
     this.state = this.room.makeUserState('p', {}, { maxBytes: 16384 });
-    this.act = this.room.makeAction('ev'); this.dataSubs = new Set();
-    this.act.onMessage((d, ctx) => { const id = ctx.userId ?? ctx.peerId; if (!this.closed && this.map.has(id)) for (const f of this.dataSubs) { try { f(id, d); } catch (e) { console.error(e); } } });
+    this.act = this.room.makeAction('ev'); this.dataSubs = new Set(); this.links = new Map(); this.fastSubs = new Set();
+    this.act.onMessage((d, ctx) => { const id = ctx.userId ?? ctx.peerId; if (Array.isArray(d?.st)) { this.gotFast(id, d.st); return; } if (!this.closed && this.map.has(id)) for (const f of this.dataSubs) { try { f(id, d); } catch (e) { console.error(e); } } });
     this.map = new Map(); this.subs = new Set(); this.conn = new Set();
     this.pending = { joined: [], left: [], updated: [] }; this.snap = null; this.sched = false;
     this.mine = {}; this.selfId = null; this.closed = false;
@@ -74,12 +74,35 @@ class P2PRoom {
   // быстрые сообщения мимо presence: всем или одному игроку
   data(d, to) { if (!this.closed) this.act.send(d, to ? { target: to } : undefined)?.catch?.(() => { }); }
   onData(fn) { this.dataSubs.add(fn); return () => this.dataSubs.delete(fn); }
+  // Движение: отдельный канал поверх того же соединения, без повторов и очереди — потерянный пакет не задерживает следующие.
+  // Канал одинаково открывают обе стороны (negotiated); пока его нет или связь не прямая — обычным сообщением.
+  fast(a) {
+    if (this.closed) return;
+    const slow = [], bin = new Float64Array(a), peers = this.room.getPeers();
+    for (const [id, p] of Object.entries(peers)) {
+      const pc = p.connection; let l = this.links.get(id);
+      if (pc && l?.pc !== pc) {
+        l = { pc, ch: null }; this.links.set(id, l);
+        try {
+          l.ch = pc.createDataChannel('move', { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 });
+          l.ch.binaryType = 'arraybuffer';
+          l.ch.onmessage = (e) => { if (e.data instanceof ArrayBuffer && e.data.byteLength === 64) this.gotFast(p.userId, Array.from(new Float64Array(e.data))); };
+        } catch { l.ch = null; }
+      }
+      if (pc && l.ch?.readyState === 'open') { if (l.ch.bufferedAmount < 2048) try { l.ch.send(bin); } catch { } }   // очередь копится — этот снимок пропустить
+      else slow.push(id);
+    }
+    for (const id of this.links.keys()) if (!peers[id]) this.links.delete(id);
+    if (slow.length) this.act.send({ st: a }, { target: slow })?.catch?.(() => { });
+  }
+  gotFast(id, a) { if (!this.closed && this.map.has(id)) for (const f of this.fastSubs) f(id, a); }
+  onFast(fn) { this.fastSubs.add(fn); return () => this.fastSubs.delete(fn); }
   onConnection(fn) { queueMicrotask(() => fn(true)); return () => { }; }
   connected() { return true; }
   async leave() {
     if (this.closed) return; this.closed = true;
     for (const u of this.unsubs) { try { u(); } catch { } }
-    this.subs.clear(); this.dataSubs.clear();
+    this.subs.clear(); this.dataSubs.clear(); this.fastSubs.clear(); this.links.clear();
     try { await this.room.leave(); } catch { }
   }
 }

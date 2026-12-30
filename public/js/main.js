@@ -6,25 +6,26 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301415';
-import { TouchControls } from './touch.js?v=202612301415';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301415';
-import { World, MAPS } from './world.js?v=202612301415';
-import { Player } from './player.js?v=202612301415';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301415';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301415';
-import { skinTime, trimArt } from './skins.js?v=202612301415';
-import { ViewAnim } from './viewarms.js?v=202612301415';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301415';
-import { Bot, sampleNet } from './bots.js?v=202612301415';
-import { FX, Audio } from './fx.js?v=202612301415';
-import { HUD } from './hud.js?v=202612301415';
-import { Net } from './net.js?v=202612301415';
-import { initUI, toast } from './ui.js?v=202612301415';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612301415';
-import { BombNet } from './bombnet.js?v=202612301415';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612301415';
-import { FfaMode } from './shop.js?v=202612301415';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301443';
+import { TouchControls } from './touch.js?v=202612301443';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301443';
+import { World, MAPS } from './world.js?v=202612301443';
+import { Player } from './player.js?v=202612301443';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301443';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301443';
+import { skinTime, trimArt } from './skins.js?v=202612301443';
+import { ViewAnim } from './viewarms.js?v=202612301443';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301443';
+import { Bot } from './bots.js?v=202612301443';
+import { NetTrack } from './nettrack.js?v=202612301443';
+import { FX, Audio } from './fx.js?v=202612301443';
+import { HUD } from './hud.js?v=202612301443';
+import { Net } from './net.js?v=202612301443';
+import { initUI, toast } from './ui.js?v=202612301443';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612301443';
+import { BombNet } from './bombnet.js?v=202612301443';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612301443';
+import { FfaMode } from './shop.js?v=202612301443';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -736,16 +737,15 @@ class Remote {
     this.id = p.id; this.name = p.name; this.loadout = validLoadout(p.loadout); this.alive = p.alive; this.hp = p.hp;
     this.kills = p.kills || 0; this.deaths = p.deaths || 0; this.since = p.since ?? 0;
     this.avatar = new Avatar(scene, { name: p.name, envMap: settings.envMap ? envMap : null });
-    this.pos = V(); this.yaw = 0; this.pitch = 0; this.buf = []; this.moving = 0; this.flags = 1; this.w = 2;
+    this.pos = V(); this.yaw = 0; this.pitch = 0; this.track = new NetTrack(); this.moving = 0; this.flags = 1; this.w = 2;
     if (p.st) this.push(p.st, performance.now());
     if (!this.alive) this.avatar.die();
   }
-  push(st, t) { this.buf.push({ t, x: st[0], y: st[1], z: st[2], yaw: st[3], pitch: st[4], w: st[5] | 0, f: st[6] | 0 }); if (this.buf.length > 30) this.buf.shift(); }
+  push(st, now) { this.track.push(st, now); }
   update(dt, now) {
-    const s = sampleNet(this.buf, now);
+    const s = this.track.sample(now);
     if (s && this.alive) {
-      const sp = Math.hypot(s.x - this.pos.x, s.z - this.pos.z) / Math.max(dt, 1e-3);
-      this.moving += ((sp / 6) - this.moving) * Math.min(1, dt * 8);
+      if (s.dt > 0) this.moving += (Math.min(1.6, Math.hypot(s.x - this.pos.x, s.z - this.pos.z) / s.dt / 6) - this.moving) * Math.min(1, s.dt * 8);
       this.pos.set(s.x, s.y, s.z); this.yaw = s.yaw; this.pitch = s.pitch; this.w = s.w; this.flags = s.f;
     }
     const wid = WEAPON_ORDER[this.w] || 'ak';
@@ -761,7 +761,7 @@ class Remote {
   }
   // появиться в точке (начало раунда)
   spawnAt(p, yaw) {
-    this.pos.set(p.x, p.y, p.z); this.yaw = yaw; this.buf.length = 0; this.alive = true; this.hp = 100; this.out = false;
+    this.pos.set(p.x, p.y, p.z); this.yaw = yaw; this.track.clear(); this.alive = true; this.hp = 100; this.out = false;
     this.avatar.root.visible = true; this.avatar.respawn();
   }
   chest(out) { return out.set(this.pos.x, this.pos.y + 1.15, this.pos.z); }
@@ -1153,7 +1153,7 @@ function setupNet() {
     hud.kill(name(m.killer), name(m.victim), m.w, m.head, m.killer === net.id || m.victim === net.id);
   });
   net.on('score', (m) => { const r = remotes.get(m.id); if (r) { r.kills = m.kills; r.deaths = m.deaths; } });
-  net.on('respawn', (m) => { const r = remotes.get(m.id); if (r) { r.alive = true; r.hp = 100; r.avatar.respawn(); r.buf.length = 0; } });
+  net.on('respawn', (m) => { const r = remotes.get(m.id); if (r) { r.alive = true; r.hp = 100; r.avatar.respawn(); r.track.clear(); } });
   net.on('close', () => { if (state.picking) { cancelTeamPick(); toast('Соединение с сервером потеряно'); $('online-go').classList.add('hidden'); } if (state.mode === 'online' && state.running) { toast('Соединение с сервером потеряно'); leave(); } });
 }
 setupNet();
@@ -1450,7 +1450,7 @@ function updateGame(dt, now, real = dt) {
     }
     g.visible = player.alive;
     vanim?.pose(dt, player.alive);
-    hud.crosshair(w.pellets > 1 ? THREE.MathUtils.lerp(st.spreadHip, st.spreadAds, W.ads) * innerHeight * 0.7 : 5, W.ads > 0.6 && !si.iron);   // пули без разброса — прицел не расходится
+    hud.crosshair(w.pellets > 1 ? THREE.MathUtils.lerp(st.spreadHip, st.spreadAds, W.ads) * innerHeight * 0.7 : 5, curId() === 'sniper' || (W.ads > 0.6 && !si.iron));   // у AWP без оптики прицела нет, как в CS;   // пули без разброса — прицел не расходится
     }
   } else {
     updateVRGun(dt, inp, wm);
@@ -1482,11 +1482,11 @@ function updateGame(dt, now, real = dt) {
   for (const r of remotes.values()) r.update(dt, pnow);
   // --- сеть ---
   if (net.connected) {
-    state.netT = (state.netT || 0) - dt;
+    state.netT = (state.netT || 0) - real;   // и на паузе: иначе игрок у остальных «зависает» на бегу
     if (state.netT <= 0) {
-      state.netT = 0.05;
+      state.netT = Math.max(0, state.netT + 0.033);
       const flags = (player.alive ? 1 : 0) | (player.crouching ? 2 : 0) | (W.shootT > 0 ? 4 : 0);
-      net.send({ t: 'st', s: [player.pos.x, player.pos.y, player.pos.z, player.yaw + W.recY, player.pitch + W.recP, W.idx, flags] });
+      net.send({ t: 'st', s: [player.pos.x, player.pos.y, player.pos.z, player.yaw + W.recY, player.pitch + W.recP, W.idx, flags, pnow] });
     }
     hud.setPing(net.ping);
   } else hud.setPing(0);

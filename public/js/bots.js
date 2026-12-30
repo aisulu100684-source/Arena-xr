@@ -1,8 +1,8 @@
 // Боты для одиночной игры: ходят по карте, ищут врагов в прямой видимости и стреляют.
 import * as THREE from 'three';
-import { Avatar } from './avatar.js?v=202612301415';
-import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612301415';
-import { randomSkin } from './skins.js?v=202612301415';
+import { Avatar } from './avatar.js?v=202612301443';
+import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612301443';
+import { randomSkin } from './skins.js?v=202612301443';
 
 export const BOT_NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
 const DIFF = [
@@ -256,14 +256,6 @@ export class Bot {
   hitTest(o, d, max) { return this.avatar.hitTest(o, d, max); }
   muzzle(out) { return this.avatar.muzzlePos(out); }
   dispose() { this.avatar.dispose(); }
-}
-
-// положение по сети с задержкой 110 мс: между двумя последними снимками ({ t, x, y, z, yaw, pitch, w, f })
-export function sampleNet(b, now) {
-  if (!b.length) return null;
-  const rt = now - 110; let i = b.length - 1; while (i > 0 && b[i - 1].t > rt) i--;
-  const s1 = b[i], s0 = b[Math.max(0, i - 1)], k = s1.t === s0.t ? 1 : Math.max(0, Math.min(1, (rt - s0.t) / (s1.t - s0.t))), m = (n) => s0[n] + (s1[n] - s0[n]) * k;
-  return { x: m('x'), y: m('y'), z: m('z'), yaw: lerpAngle(s0.yaw, s1.yaw, k), pitch: m('pitch'), w: s1.w, f: s1.f };
 }
 
 function lerpAngle(a, b, t) {
