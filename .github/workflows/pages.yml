@@ -1,4 +1,4 @@
-# Публикует папку public/ как сайт на GitHub Pages при каждом пуше в main.
+# Публикует игру как сайт на GitHub Pages при каждом пуше в main.
 name: Сайт на GitHub Pages
 on:
   push:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm   # у ubuntu-latest 30.12.2026 очередь стояла больше часа
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -22,6 +22,6 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: public
+          path: .   # как и обычная публикация ветки: корневой index.html ведёт в public/
       - id: deployment
         uses: actions/deploy-pages@v4
