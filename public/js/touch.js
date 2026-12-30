@@ -6,22 +6,20 @@ const BTNS = [
   // id, подпись, класс позиции, режим: hold — пока держишь, toggle — переключатель, tap — одно нажатие
   ['fire', '', 'fire', 'hold'],
   ['fire2', '', 'fire2', 'hold'],
-  ['ads', '◎', 'ads', 'toggle'],
+  ['ads', '◎', 'ads', 'toggle'],     // прицел — только у AWP; с ножом — сильный удар (держать)
   ['reload', 'R', 'reload', 'tap'],
   ['jump', '⤒', 'jump', 'hold'],
   ['crouch', '⤓', 'crouch', 'toggle'],
   ['next', '⇄', 'next', 'tap'],
-  ['inspect', '👁', 'inspect', 'tap'],
   ['light', '🔦', 'light', 'tap'],
   ['hands', '🤚', 'hands', 'tap'],   // сменить руку (как H в CS2)
   ['pause', 'II', 'pause', 'tap'],
   ['use', '✋', 'use', 'hold'],      // заложить / обезвредить бомбу (режим «Закладка бомбы»)
-  ['buy', '$', 'buy', 'tap'],        // магазин
 ];
 const STICK_R = 56;
 
 export class TouchControls {
-  // cb: { look(dx, dy), reload(), next(), inspect(), light(), hands(), pause(), last() — предыдущее оружие, wheel(open, take), wheelMove(dx, dy, dead), swap(), buy() }
+  // cb: { look(dx, dy), reload(), next(), light(), hands(), pause(), tap() — касание карточки оружия, wheel(open, take), wheelMove(dx, dy, dead), buy() }
   constructor(cb) {
     this.cb = cb;
     this.mx = 0; this.my = 0; this.sprint = false;
@@ -47,12 +45,12 @@ export class TouchControls {
     root.addEventListener('touchcancel', (e) => this._end(e), opt);
     root.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // карточка оружия: касание — предыдущее оружие; удержать — колесо, вести палец к нужному и отпустить; ↺ — другое оружие в этот слот
+    // карточка оружия: касание — перезарядка или осмотр; удержать — колесо, вести палец к нужному и отпустить
     const card = document.getElementById('wcard'); let w = null;
     const find = (e) => [...e.changedTouches].find(t => t.identifier === w?.id);
     card?.addEventListener('touchstart', (e) => {
       if (!this.active) return;
-      e.preventDefault(); if (e.target.closest('u')) { this.cb.swap?.(); return; }
+      e.preventDefault();
       if (w) return; const t = e.changedTouches[0];
       w = { id: t.identifier, x: t.clientX, y: t.clientY, t0: e.timeStamp, open: false }; w.T = setTimeout(() => { w.open = !!this.cb.wheel?.(true); }, 180);
     }, opt);
@@ -64,8 +62,10 @@ export class TouchControls {
       if (w.open) this.cb.wheelMove?.(dx, dy, 16);
     }, opt);
     const up = (e) => { if (!find(e)) return; e.preventDefault(); clearTimeout(w.T); const ok = e.type === 'touchend', tap = ok && !w.moved && e.timeStamp - w.t0 < 230;   // время касания, а не таймера: в просевшем кадре колесо могло успеть открыться
-      if (w.open) this.cb.wheel?.(false, ok && !tap); if (tap || (ok && !w.open)) this.cb.last?.(); w = null; };
+      if (w.open) this.cb.wheel?.(false, ok && !tap); if (tap || (ok && !w.open)) this.cb.tap?.(); w = null; };
     card?.addEventListener('touchend', up, opt); card?.addEventListener('touchcancel', up, opt);
+    // деньги с тележкой — магазин
+    document.getElementById('bm-cash')?.addEventListener('touchstart', (e) => { if (this.active) { e.preventDefault(); this.cb.buy?.(); } }, opt);
     // жесты браузера (масштаб двумя пальцами, двойной тап) в игре не нужны
     document.addEventListener('gesturestart', (e) => e.preventDefault());
     this.rotate = document.getElementById('rotate-hint');
@@ -78,7 +78,7 @@ export class TouchControls {
     document.documentElement.classList.toggle('touch-play', on);
     if (!on) this.reset();
   }
-  // режим игры: в «Закладке бомбы» видны кнопки «действие» и «магазин»
+  // режим игры: в «Закладке бомбы» видна кнопка «действие»
   setMode(mode) { this.root.classList.toggle('bm', mode === 'bomb'); if (mode !== 'bomb') this.use = false; }
 
   reset() {
@@ -88,8 +88,15 @@ export class TouchControls {
     this.stick.classList.add('hidden');
     for (const b of Object.values(this.btn)) b.classList.remove('down');
   }
+  // оружие в руках: прицел есть только у AWP, с ножом та же кнопка — сильный удар; при смене оружия прицел снимается
+  setWeapon(id) {
+    this.stab = id === 'knife'; this.unscope();
+    this.btn.ads.textContent = this.stab ? '🗡' : '◎';
+    this.btn.ads.classList.toggle('hidden', id !== 'sniper' && !this.stab);
+  }
+  unscope() { this.ads = false; this.btn.ads.classList.remove('on'); }
   // прицел и присед сбрасываются при смерти/выходе
-  clearToggles() { this.ads = false; this.crouch = false; this.btn.ads.classList.remove('on'); this.btn.crouch.classList.remove('on'); }
+  clearToggles() { this.unscope(); this.crouch = false; this.btn.crouch.classList.remove('on'); }
 
   // полный экран и альбомная ориентация — только из обработчика нажатия
   enterFullscreen() {
@@ -114,6 +121,7 @@ export class TouchControls {
         if (id === 'fire' || id === 'fire2') this.fire = true;
         else if (id === 'jump') this.jump = true;
         else if (id === 'use') this.use = true;
+        else if (id === 'ads' && this.stab) this.ads = true;
         else if (mode === 'toggle') { this[id] = !this[id]; el.classList.toggle('on', this[id]); }
         else this.cb[id]?.();
       } else if (t.clientX < innerWidth * 0.4 && !this._stickId()) {
@@ -162,6 +170,7 @@ export class TouchControls {
         if (!still) this.btn[r.btn].classList.remove('down');
         if (r.btn === 'fire' || r.btn === 'fire2') this.fire = [...this.touches.values()].some(o => o.btn === 'fire' || o.btn === 'fire2');
         if (r.btn === 'jump' && !still) this.jump = false;
+        if (r.btn === 'ads' && this.stab && !still) this.ads = false;
         if (r.btn === 'use' && !still) this.use = false;
       }
     }

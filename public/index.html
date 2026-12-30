@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Arena XR — шутер для Meta Quest 3 и ПК</title>
-<meta name="arena-ver" content="202612301014">
-<link rel="stylesheet" href="style.css?v=202612301014">
+<meta name="arena-ver" content="202612301046">
+<link rel="stylesheet" href="style.css?v=202612301046">
 <script type="importmap">
 {
   "imports": {
@@ -39,14 +39,14 @@
     <div id="ammo-box"><div id="weapon-name">—</div><div><span id="ammo-num">0</span><span id="ammo-max">/0</span></div><div id="att-line"></div></div>
   </div>
   <div id="score-top"><span id="kd">0 / 0</span><span id="ping"></span><span id="fps"></span></div>
-  <div id="weapon-bar"><div class="wc" id="wcard"><p><b></b><i>|</i><em></em></p><svg aria-hidden="true"><path fill-rule="evenodd"/></svg><kbd></kbd><u title="Сменить оружие (X)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></u></div></div>
+  <div id="weapon-bar"><div class="wc" id="wcard"><p><b></b><i>|</i><em></em></p><svg aria-hidden="true"><path fill-rule="evenodd"/></svg><kbd></kbd><u title="Перезарядка (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></u></div></div>
   <svg id="wheel" viewBox="-33 -33 66 66" aria-hidden="true"></svg>
   <div id="scoreboard" class="hidden"><h3>Счёт</h3><table><thead><tr><th>Игрок</th><th>Убийства</th><th>Смерти</th></tr></thead><tbody id="sb-body"></tbody></table></div>
   <div id="click-to-play" class="hidden">Нажмите, чтобы играть</div>
   <!-- режим «Закладка бомбы» -->
   <div id="bm-top"><span class="ct"><b id="bm-ct">0</b><i id="bm-ct-alive">0</i></span><span id="bm-time">0:00</span><span class="t"><i id="bm-t-alive">0</i><b id="bm-t">0</b></span></div>
   <div id="bm-round"></div>
-  <div id="bm-cash"><span id="bm-money">$800</span><span id="bm-money-fx"></span></div>
+  <div id="bm-cash"><svg id="cart" viewBox="0 0 24 24" aria-hidden="true"><path d="M.8 2.2h3.9l.75 3H23.4l-2.7 9.6H8.1l.35 1.6h11.7v2H6.75L3.2 4.2H.8zM9 19.4a1.8 1.8 0 1 1 0 3.6a1.8 1.8 0 0 1 0-3.6zm9 0a1.8 1.8 0 1 1 0 3.6a1.8 1.8 0 0 1 0-3.6z"/></svg><span id="bm-money">$800</span><span id="bm-money-fx"></span></div>
   <div id="bm-prog" class="hidden"><span id="bm-prog-label"></span><div><i id="bm-prog-fill"></i></div></div>
   <div id="bm-banner" class="hidden"><b id="bm-banner-title"></b><span id="bm-banner-sub"></span></div>
   <div id="bm-hint"></div>
@@ -168,12 +168,13 @@
           <ul class="keys">
             <li><kbd>W A S D</kbd> движение</li>
             <li><kbd>Мышь</kbd> обзор, <kbd>ЛКМ</kbd> огонь (можно держать)</li>
-            <li><kbd>ПКМ</kbd> прицеливание (оптика работает по-настоящему)</li>
+            <li><kbd>ПКМ</kbd> прицел — только у AWP</li>
             <li><kbd>Shift</kbd> бег, <kbd>Ctrl</kbd>/<kbd>C</kbd> присесть, <kbd>Пробел</kbd> прыжок</li>
             <li><kbd>R</kbd> перезарядка, <kbd>F</kbd> осмотр оружия, <kbd>L</kbd> фонарь/лазер</li>
             <li><kbd>H</kbd> сменить руку: оружие в левой или правой руке, как в CS2 (клавиша и рука по умолчанию — в настройках)</li>
             <li>При себе одно основное оружие, пистолет и нож: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> или колесо, зажать колесо мыши — выбор по кругу, <kbd>Q</kbd> — предыдущее, <kbd>X</kbd> — другое оружие в этот слот</li>
             <li>Нож: <kbd>ЛКМ</kbd> взмах, <kbd>ПКМ</kbd> мощный укол, удар в спину — x3</li>
+            <li><kbd>B</kbd> магазин: в режимах с ботами оружие покупают на деньги за убийства</li>
             <li><kbd>Tab</kbd> счёт, <kbd>Esc</kbd> пауза</li>
             <li>Закладка бомбы: <kbd>1</kbd> основное, <kbd>2</kbd> пистолет, <kbd>3</kbd> нож, <kbd>4</kbd> бомба; <kbd>B</kbd> магазин; на точке A/B держите <kbd>ЛКМ</kbd> с бомбой или <kbd>E</kbd> — заложить; <kbd>E</kbd> у бомбы — обезвредить; <kbd>G</kbd> — бросить бомбу</li>
           </ul>
@@ -198,10 +199,10 @@
             <li><kbd>Палец слева</kbd> джойстик движения, до упора вперёд — бег</li>
             <li><kbd>Палец справа</kbd> обзор (скорость — в настройках)</li>
             <li><kbd>Красная кнопка</kbd> огонь; не отпуская, ведите пальцем — прицел движется</li>
-            <li><kbd>◎</kbd> прицеливание, <kbd>R</kbd> перезарядка, <kbd>⇄</kbd> следующее оружие</li>
-            <li><kbd>⤒</kbd> прыжок, <kbd>⤓</kbd> присесть, <kbd>👁</kbd> осмотр, <kbd>🔦</kbd> фонарь, <kbd>🤚</kbd> сменить руку</li>
-            <li>Карточка оружия вверху справа: нажать — предыдущее оружие, удержать — колесо выбора (ведите палец к оружию и отпустите), <kbd>↺</kbd> — другое оружие в этот слот; <kbd>II</kbd> — пауза</li>
-            <li>Закладка бомбы: <kbd>$</kbd> — магазин, <kbd>✋</kbd> — держать, чтобы заложить или обезвредить бомбу</li>
+            <li><kbd>◎</kbd> прицел (только у AWP), <kbd>R</kbd> перезарядка, <kbd>⇄</kbd> следующее оружие</li>
+            <li><kbd>⤒</kbd> прыжок, <kbd>⤓</kbd> присесть, <kbd>🔦</kbd> фонарь, <kbd>🤚</kbd> сменить руку</li>
+            <li>Карточка оружия вверху справа: нажать — перезарядка, а с полным магазином — осмотр; удержать — колесо выбора (ведите палец к оружию и отпустите; то же оружие ещё раз — осмотр). Значок <kbd>↺</kbd> — не хватает патронов</li>
+            <li>Зелёная тележка с деньгами под карточкой оружия — магазин. Закладка бомбы: <kbd>✋</kbd> — держать, чтобы заложить или обезвредить бомбу</li>
             <li>Держите телефон горизонтально; игра откроется на весь экран</li>
           </ul>
         </div>
@@ -214,7 +215,7 @@
 </div>
 
 <div id="toast"></div>
-<script src="config.js?v=202612301014"></script>
-<script type="module" src="js/main.js?v=202612301014"></script>
+<script src="config.js?v=202612301046"></script>
+<script type="module" src="js/main.js?v=202612301046"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612301014';
-import { knifeName } from './knife.js?v=202612301014';
-import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612301014';
-import { ICONS } from './icons.js?v=202612301014';
+import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612301046';
+import { knifeName } from './knife.js?v=202612301046';
+import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612301046';
+import { ICONS } from './icons.js?v=202612301046';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,6 +36,8 @@ export class HUD {
   setAmmo(n, max, reloading) {
     $('ammo-num').textContent = max < 0 ? '' : max === 0 ? '∞' : reloading ? '…' : n; $('ammo-max').textContent = max <= 0 ? '' : '/' + max;
     this.ammo = n; this.ammoMax = max; this.reloading = reloading;
+    // ↺ на карточке: не хватает хоть одного патрона; во время перезарядки крутится
+    const c = $('wcard').classList; c.toggle('low', max > 0 && (n < max || !!reloading)); c.toggle('rld', !!reloading);
   }
   setWeapon(id, cfg) {
     const wname = WEAPONS[id].melee ? knifeName(cfg) : WEAPONS[id].name;
@@ -91,8 +93,11 @@ export class HUD {
   // ---------- режим «Закладка бомбы» ----------
   bombMode(on) {
     document.body.classList.toggle('bm', !!on); this.bm = !!on; this._top = ''; this._ar = ''; this._board = '';
-    if (!on) { this.banner(null); this.progress(null); this.hint(''); this.spec(''); this.teamBoard(false); $('bm-money-fx').className = ''; }
+    if (!on) { this.banner(null); this.progress(null); this.hint(''); this.spec(''); this.teamBoard(false); }
   }
+  // деньги, тележка магазина и броня — в обоих режимах с покупками
+  ecoMode(on) { document.body.classList.toggle('eco', !!on); this.eco = !!on; this._ar = ''; $('bm-money-fx').className = ''; this.canBuy(false); }
+  canBuy(on) { if (on !== this._cb) { this._cb = on; $('bm-cash').classList.toggle('can', on); } }
   setMoney(m) { $('bm-money').textContent = '$' + Math.round(m); this.money = m; }
   moneyFlash(d, why) {
     const el = $('bm-money-fx');
@@ -134,23 +139,23 @@ export class HUD {
   hint(t) { if (t === this._hint) return; this._hint = t; $('bm-hint').textContent = t; }
   spec(t) { if (t === this._spec) return; this._spec = t; $('bm-spec').textContent = t; }
   // Оружие в руках — карточка: сверху «оружие | скин» (скин цветом редкости), в середине силуэт, снизу полоса цвета редкости.
-  // Остальные слоты — в колесе (wheel). list: [{ id, cfg, on, sw, hide }] — 1 основное, 2 пистолет, 3 нож, 4 бомба; sw — можно сменить оружие в слоте (↺)
+  // Остальные слоты — в колесе (wheel). list: [{ id, cfg, on }] — 1 основное, 2 пистолет, 3 нож, 4 бомба
   setSlots(list) {
     this.slotList = list.map((s) => {
-      if (!s.id || s.hide) return null;
+      if (!s.id) return null;
       const knife = s.id === 'knife', bomb = s.id === 'c4', c = s.cfg || {}, stock = !c.skin || c.skin === 'default';
-      return { on: s.on, sw: s.sw, bomb, name: (knife && !stock ? '★ ' : '') + (knife ? knifeName(c) : WEAPONS[s.id].name), col: bomb ? '#ffb04a' : rarityOf(c.skin, s.id).color, skin: bomb ? 'Бомба' : SKIN_BY_ID[c.skin]?.name || 'Заводской',
+      return { on: s.on, bomb, name: (knife && !stock ? '★ ' : '') + (knife ? knifeName(c) : WEAPONS[s.id].name), col: bomb ? '#ffb04a' : rarityOf(c.skin, s.id).color, skin: bomb ? 'Бомба' : SKIN_BY_ID[c.skin]?.name || 'Заводской',
         icon: ICONS[knife ? c.model || 'butterfly' : s.id === 'pistol' ? c.model || 'deagle' : s.id] || ICONS.ak };
     });
     const i = this.slotList.findIndex(s => s?.on), s = this.slotList[i], el = $('wcard'); if (!s) return;
-    const key = [i, s.name, s.skin, s.sw].join('|'); if (key === this._card) return;
+    const key = [i, s.name, s.skin].join('|'); if (key === this._card) return;
     const first = !this._card; this._card = key;
     // старый силуэт гаснет, новый проявляется — по 0.1 с
     const put = () => {
       const [w, h, d] = s.icon, svg = el.querySelector('svg');
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.firstElementChild.setAttribute('d', d);
       el.querySelector('b').textContent = s.name; el.querySelector('em').textContent = s.skin; el.querySelector('kbd').textContent = i + 1;
-      el.style.setProperty('--r', s.col); el.classList.toggle('sw', !!s.sw); el.classList.toggle('c4', s.bomb); el.classList.remove('off');
+      el.style.setProperty('--r', s.col); el.classList.toggle('c4', s.bomb); el.classList.remove('off');
     };
     clearTimeout(this._cardT); if (first) put(); else { el.classList.add('off'); this._cardT = setTimeout(put, 100); }
   }
@@ -253,7 +258,7 @@ export class HUD {
     });
     const hp = Math.max(0, Math.round(this.hp ?? 100));
     const r = this.bm && this.round ? this.round : null;
-    v.wrist.draw(`${hp}|${this.k}|${this.d}|${this.weaponName}|${r ? this._top + this.money + this._ar : ''}`, (g, W, H) => {
+    v.wrist.draw(`${hp}|${this.k}|${this.d}|${this.weaponName}|${r ? this._top : ''}${this.eco ? this.money + this._ar : ''}`, (g, W, H) => {
       g.fillStyle = 'rgba(10,13,17,0.85)'; g.beginPath(); g.roundRect(0, 0, W, H, 22); g.fill();
       g.fillStyle = hp > 60 ? '#5fe08a' : hp > 30 ? '#ffc94a' : '#ff4040';
       g.font = 'bold 76px Segoe UI, Roboto, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
@@ -263,8 +268,8 @@ export class HUD {
       g.fillStyle = '#e9edf2'; g.font = '30px Segoe UI, Roboto, sans-serif';
       if (r) {
         g.fillText(`$${this.money ?? 0}  ${r.bomb ? 'C4!' : r.time}  CT ${r.ct}:${r.t} T`, 22, 160);
-        if (this.armor > 0) { g.textAlign = 'right'; g.fillText(`🛡${Math.round(this.armor)}`, W - 22, 66); g.textAlign = 'left'; }
-      } else g.fillText(`Убийства ${this.k ?? 0}  Смерти ${this.d ?? 0}`, 22, 160);
+      } else g.fillText(this.eco ? `$${this.money ?? 0}  У ${this.k ?? 0}  С ${this.d ?? 0}` : `Убийства ${this.k ?? 0}  Смерти ${this.d ?? 0}`, 22, 160);
+      if (this.eco && this.armor > 0) { g.textAlign = 'right'; g.fillText(`🛡${Math.round(this.armor)}`, W - 22, 66); g.textAlign = 'left'; }
       g.fillStyle = '#8d97a5'; g.font = '24px Segoe UI, Roboto, sans-serif'; g.fillText(this.weaponName || '', 22, 198);
     });
     v.gunAmmo.draw(`${this.ammo}|${this.ammoMax}|${this.reloading}`, (g, W, H) => {

@@ -1,8 +1,8 @@
 // Боты для одиночной игры: ходят по карте, ищут врагов в прямой видимости и стреляют.
 import * as THREE from 'three';
-import { Avatar } from './avatar.js?v=202612301014';
-import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612301014';
-import { randomSkin } from './skins.js?v=202612301014';
+import { Avatar } from './avatar.js?v=202612301046';
+import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612301046';
+import { randomSkin } from './skins.js?v=202612301046';
 
 const NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
 const DIFF = [
@@ -52,7 +52,7 @@ export class Bot {
   spawn() {
     const avoid = this.game.allEntities().filter(e => e !== this && e.alive).map(e => e.pos);
     this.spawnAt(this.world.randomSpawn(avoid), Math.random() * Math.PI * 2);
-    this.pickWeapon();
+    if (!this.game.botArm?.(this)) this.pickWeapon();   // «каждый сам за себя»: бот покупает оружие на свои деньги
   }
   // появиться в точке (режим бомбы: в начале раунда на базе своей команды)
   spawnAt(p, yaw) {

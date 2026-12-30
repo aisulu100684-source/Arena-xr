@@ -1,11 +1,11 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612301014';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612301014';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612301014';
-import { skinsFor, rarityOf } from './skins.js?v=202612301014';
-import { GLOVES } from './charmat.js?v=202612301014';
-import { MAPS } from './world.js?v=202612301014';
-import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612301014';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612301046';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612301046';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612301046';
+import { skinsFor, rarityOf } from './skins.js?v=202612301046';
+import { GLOVES } from './charmat.js?v=202612301046';
+import { MAPS } from './world.js?v=202612301046';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612301046';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,7 +57,7 @@ export function initUI(app) {
     $('bots-n-label').textContent = bomb ? 'Ботов всего (делятся на команды)' : 'Количество ботов';
     $('mode-note').textContent = bomb
       ? 'Террористы закладывают бомбу на точке A или B, спецназ защищает и обезвреживает. Раунды, деньги и магазин (B), до 7 побед, смена сторон после 6 раунда. Карта — «Караван-сарай».'
-      : 'Свободный бой: все против всех, возрождение после смерти.';
+      : 'Все против всех, возрождение после смерти. Старт с пистолетом, ножом и $800: оружие и броню покупайте в магазине на деньги за убийства.';
     for (const o of $('bots-map').options) o.disabled = bomb && !MAPS[o.value].bomb;
     for (const c of $('map-cards').querySelectorAll('.card')) c.classList.toggle('off', bomb && !MAPS[c.dataset.map].bomb);
     if (bomb && !MAPS[$('bots-map').value].bomb && bombMaps.length) {

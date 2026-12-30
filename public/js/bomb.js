@@ -11,8 +11,7 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/caravan.js).
 import * as THREE from 'three';
-import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202612301014';
-import { randomSkin } from './skins.js?v=202612301014';
+import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202612301046';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -21,23 +20,9 @@ const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Mat
 const inBox = (p, b) => !!b && p.x >= b[0] && p.x <= b[2] && p.z >= b[1] && p.z <= b[3];
 const mmss = (t) => { t = Math.max(0, Math.ceil(t)); return `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`; };
 
-export const ECON = { start: 800, max: 16000, win: 3250, winObj: 3500, lossBase: 1400, lossStep: 500, lossMax: 4, lossStart: 1, plant: 300, defuse: 300, plantedLoss: 600 };
-const KILL_REWARD = { knife: 1500, shotgun: 900, smg: 600, sniper: 100 };   // остальное оружие — $300
-export const killReward = (w) => KILL_REWARD[w] ?? 300;
 const TM = { freeze: 10, buy: 20, round: 115, bomb: 40, end: 6, over: 10, plant: 3.2, defuse: 10, kit: 5 };
 const WIN = 7, HALF = 6;
-const DEF_PISTOL = { T: 'glock', CT: 'usp' };
 const TEAM_NAME = { T: 'Террористы', CT: 'Спецназ' };
-
-// магазин (как меню закупки CS2): kind — куда идёт покупка; team — только для этой команды
-export const SHOP = [
-  { cat: 'Пистолеты', items: [{ id: 'p-def', kind: 'pistol', price: 200 }, { id: 'deagle', kind: 'pistol', model: 'deagle', price: 700 }] },
-  { cat: 'Пистолет-пулемёт', items: [{ id: 'smg', kind: 'primary', price: 1500 }] },
-  { cat: 'Тяжёлое', items: [{ id: 'shotgun', kind: 'primary', price: 1050 }] },
-  { cat: 'Винтовки', items: [{ id: 'ak', kind: 'primary', price: 2700, team: 'T' }, { id: 'm4', kind: 'primary', price: 2900, team: 'CT' }, { id: 'sniper', kind: 'primary', price: 4750 }] },
-  { cat: 'Снаряжение', items: [{ id: 'vest', kind: 'gear', price: 650, name: 'Бронежилет' }, { id: 'vesthelm', kind: 'gear', price: 1000, name: 'Бронежилет и шлем' }, { id: 'kit', kind: 'gear', price: 400, team: 'CT', name: 'Набор сапёра' }] },
-];
-const ITEMS = Object.fromEntries(SHOP.flatMap(c => c.items).map(i => [i.id, i]));
 
 // ---------------- модель бомбы (своя, из простых форм): три брикета в ленте, блок с клавиатурой и экраном, провода ----------------
 let MATS = null;
@@ -124,14 +109,16 @@ export function c4ViewModel() {
 }
 
 // ================================= режим =================================
-export class BombMode {
+export class BombMode extends BuyMode {
+  mode = 'bomb';
+  note = 'Купленное остаётся, если вы выжили в раунде. Новое основное оружие заменяет прежнее.';
   // ctx: { scene, world, fx, audio, hud, player, me, bots, camera, W, settings, addBot(i, team, friend, diff), clearBots(),
   //        spawnMe(p, yaw), equipId(id, silent), curId(), setModePistol(model), refillAmmo(), resetScore(), listener(),
   //        unlock(), relock(), shake(k), isTouch }
   constructor(ctx) {
-    this.ctx = ctx; this.active = false; this.ents = []; this.phase = 'off';
+    super(ctx); this.ents = []; this.phase = 'off';
     this.bombPos = V(); this.specPos = V(); this.specYaw = 0; this.specPitch = 0;
-    this.buyOpen = false; this.lockMove = false; this.plantT = 0; this.defT = 0;
+    this.lockMove = false; this.plantT = 0; this.defT = 0;
     this.att = { name: 'Бомба', weaponId: 'c4', alive: false, pos: this.bombPos, cfg: {} };   // «убийца» при взрыве
   }
   get meta() { return this.ctx.world.meta; }
@@ -158,7 +145,7 @@ export class BombMode {
     }
     c.scene.add(this.obj.c4, this.obj.marker);
     this.navCache = {};
-    c.hud.bombMode(true);
+    c.hud.bombMode(true); c.hud.ecoMode(true);
     this.startMatch();
   }
   stop() {
@@ -167,10 +154,10 @@ export class BombMode {
     this.active = false; this.phase = 'off';
     this.closeBuy(true); this.carrier = null; this.bombState = null;
     if (this.obj) { this.obj.c4.removeFromParent(); this.obj.marker.removeFromParent(); this.obj.c4.visible = false; }
-    c.hud.bombMode(false); c.hud.progress(null);
+    c.hud.bombMode(false); c.hud.ecoMode(false); c.hud.progress(null);
     for (const e of this.ents) { e.team = null; e.bm = null; }
     this.ents = []; this.lockMove = false;
-    c.setModePistol(null);
+    c.me.inv = null; c.me.armor = 0; c.me.helmet = false; c.setModePistol(null);
   }
 
   // ---------- матч и раунды ----------
@@ -180,7 +167,7 @@ export class BombMode {
     this.ctx.resetScore();
     this.newRound();
   }
-  resetEnt(e) { e.inv = { primary: null, pistol: DEF_PISTOL[e.team] }; e.armor = 0; e.helmet = false; e.kit = false; }
+  defPistol(e) { return DEF_PISTOL[e.team]; }
   swapSides() {
     const c = this.ctx;
     for (const e of this.ents) {
@@ -212,6 +199,7 @@ export class BombMode {
     this.tSite = Math.random() < 0.5 ? 'A' : 'B';
     for (const b of c.bots) { this.botBuy(b); this.armBot(b); }
     if (this.vr) this.autoBuy(me);
+    c.refillAmmo();
     this.syncMe(me.inv.primary || 'pistol');
     this.planBots();
     this.spec = null;
@@ -219,15 +207,6 @@ export class BombMode {
     c.hud.message(`Раунд ${this.round} · ${me.team === 'T' ? 'вы за террористов' : 'вы за спецназ'}${this.carrier === me ? ' · бомба у вас (4)' : ''}`, 3.5);
     c.audio.tone(660, 0.15, 0.12); setTimeout(() => c.audio.tone(880, 0.15, 0.14), 140);
   }
-  // своё оружие после покупки/появления: пистолет нужной модели, полные магазины, взять в руки
-  syncMe(equip) {
-    const c = this.ctx;
-    c.setModePistol(c.me.inv.pistol);
-    c.refillAmmo();
-    if (equip) c.equipId(equip, true); else this.refreshSlots();
-    c.hud.setMoney(c.me.money); c.hud.setArmor(c.me.armor, c.me.helmet, c.me.kit);
-  }
-
   endRound(win, why) {
     const c = this.ctx, me = c.me, lose = win === 'T' ? 'CT' : 'T';
     this.phase = 'end'; this.t = TM.end;
@@ -253,11 +232,6 @@ export class BombMode {
     f.forEach((x, i) => setTimeout(() => c.audio.tone(x, 0.16, 0.22, null, null, 'triangle'), i * 160));
     this.closeBuy();
   }
-  pay(e, amount, why) {
-    e.money = Math.min(ECON.max, e.money + amount);
-    if (e.isMe) { this.ctx.hud.setMoney(e.money); this.ctx.hud.moneyFlash(amount, why); }
-  }
-
   // ---------- кадр ----------
   // inp: { use — E / кнопка «действие», fire — ЛКМ (с бомбой в руках — закладка) }
   update(dt, inp) {
@@ -273,8 +247,7 @@ export class BombMode {
     this.bombTick(dt);
     this.playerAct(dt, inp);
     this.checkEnd();
-    if (this.buyOpen && !this.canBuy(c.me)) this.closeBuy(false);
-    else if (this.buyOpen) this.renderBuy();
+    this.buyTick();
     this.specUpdate(dt);
     this.hudTick();
   }
@@ -304,7 +277,7 @@ export class BombMode {
   pickup(e) {
     const c = this.ctx;
     this.carrier = e; this.bombState = 'carried'; this.obj.c4.visible = false; this.fetcher = null;
-    if (e.isMe) { c.hud.message('Вы подобрали бомбу (4)', 2); c.audio.tone(1200, 0.12, 0.05); this.refreshSlots(); }
+    if (e.isMe) { c.hud.message('Вы подобрали бомбу (4)', 2); c.audio.tone(1200, 0.12, 0.05); this.ctx.refreshSlots(); }
     else if (c.me.team === 'T') c.hud.message(`${e.name} подобрал бомбу`, 2);
   }
   // бросить бомбу (G) или уронить при гибели
@@ -324,7 +297,7 @@ export class BombMode {
     this.noPick = { e, t: 1.5 };
     if (e.isMe) {
       if (c.W.c4) c.equipId(c.me.inv.primary || 'pistol');
-      this.refreshSlots();
+      this.ctx.refreshSlots();
     }
     if (c.me.team === 'T' && this.phase !== 'end') c.hud.message(e.isMe ? 'Вы бросили бомбу' : 'Бомба упала!', 1.8);
   }
@@ -336,7 +309,7 @@ export class BombMode {
   }
   onKill(killer, victim, weapon) {
     if (!this.active || !killer?.team || !victim?.team || killer.team === victim.team) return;
-    this.pay(killer, killReward(weapon), `убийство (${WEAPONS[weapon]?.melee ? 'нож' : WEAPONS[weapon]?.name || weapon})`);
+    this.payKill(killer, weapon);
   }
   plant(e) {
     const c = this.ctx, site = this.siteAt(e.pos);
@@ -350,7 +323,7 @@ export class BombMode {
     c.hud.message(`Бомба заложена на точке ${site}!`, 3);
     c.audio.tone(1500, 0.25, 0.1, this.bombPos, c.listener()); setTimeout(() => c.audio.tone(1500, 0.25, 0.1, this.bombPos, c.listener()), 160);
     if (e.isMe) { c.equipId(c.me.inv.primary || 'pistol'); this.lockMove = false; }
-    this.refreshSlots();
+    this.ctx.refreshSlots();
     // боты спецназа: самый близкий идёт разминировать, остальные — прикрывать
     for (const b of c.bots) if (b.bm) { b.bm.post = null; b.bm.cover = null; }
   }
@@ -444,109 +417,16 @@ export class BombMode {
 
   // ---------- слоты оружия игрока (1 основное, 2 пистолет, 3 нож, 4 бомба) ----------
   slots() { const me = this.ctx.me; return [me.inv?.primary || null, 'pistol', 'knife', this.carrier === me ? 'c4' : null]; }
-  keySlot(n) {
-    const id = this.slots()[n - 1], c = this.ctx;
-    if (id && c.me.alive && id !== c.curId()) c.equipId(id);
-  }
-  cycle(dir) {
-    const c = this.ctx, list = this.slots().filter(Boolean);
-    const i = list.indexOf(c.curId());
-    c.equipId(list[((i < 0 ? 0 : i + dir) % list.length + list.length) % list.length]);
-  }
-  refreshSlots() {
-    if (!this.active) return;
-    const c = this.ctx, cur = c.curId();
-    c.hud.setSlots(this.slots().map((id, i) => ({ id, cfg: c.cfgOf(id), on: !!id && id === cur, hide: i === 3 && !id })));
-  }
-
   // ---------- магазин ----------
   canBuy(e) {
     return this.active && e.alive && (this.phase === 'freeze' || (this.phase === 'live' && this.buyT > 0)) && inBox(e.pos, this.meta.buy[e.team]);
   }
-  itemName(it, e) {
-    if (it.name) return it.name;
-    if (it.kind === 'pistol') return PISTOLS[it.model || DEF_PISTOL[e.team]].name;
-    return WEAPONS[it.id].name;
-  }
-  // цена с учётом того, что уже есть (null — уже есть или нельзя этой команде)
-  priceOf(it, e) {
-    if (it.team && it.team !== e.team) return null;
-    if (it.kind === 'primary') return e.inv.primary === it.id ? null : it.price;
-    if (it.kind === 'pistol') return e.inv.pistol === (it.model || DEF_PISTOL[e.team]) ? null : it.price;
-    if (it.id === 'vest') return e.armor >= 100 ? null : it.price;
-    if (it.id === 'vesthelm') return e.armor >= 100 && e.helmet ? null : e.armor >= 100 ? 350 : e.helmet ? 650 : it.price;
-    if (it.id === 'kit') return e.kit ? null : it.price;
-    return it.price;
-  }
-  buy(it, e) {
-    if (!it || !this.canBuy(e)) return false;
-    const price = this.priceOf(it, e);
-    if (price == null || e.money < price) return false;
-    e.money -= price;
-    if (it.kind === 'primary') e.inv.primary = it.id;
-    else if (it.kind === 'pistol') e.inv.pistol = it.model || DEF_PISTOL[e.team];
-    else if (it.id === 'vest') e.armor = 100;
-    else if (it.id === 'vesthelm') { e.armor = 100; e.helmet = true; }
-    else if (it.id === 'kit') e.kit = true;
-    if (e.isMe) {
-      const c = this.ctx;
-      this.syncMe(it.kind === 'primary' ? it.id : it.kind === 'pistol' ? 'pistol' : null);
-      c.audio.tone(1300, 0.12, 0.05); setTimeout(() => c.audio.tone(1700, 0.12, 0.06), 70);
-      c.hud.moneyFlash(-price, this.itemName(it, e));
-    }
-    return true;
-  }
-  toggleBuy() { if (this.buyOpen) this.closeBuy(); else this.openBuy(); }
-  openBuy() {
-    const c = this.ctx;
-    if (!this.active || this.buyOpen) return;
-    if (this.vr) return;
-    if (!this.canBuy(c.me)) { c.hud.message(!c.me.alive ? 'Погибшие не покупают' : this.buyT <= 0 || this.phase === 'planted' || this.phase === 'end' ? 'Время закупки вышло' : 'Покупать можно только на своей базе', 1.6); return; }
-    this.ensureBuyUI();
-    this.buyOpen = true; this.ui.root.classList.remove('hidden');
-    this.renderBuy(true);
-    c.unlock();
-  }
-  // silent — закрыть без возврата к игре (пауза, смерть, конец раунда); иначе снова захватить мышь
-  closeBuy(silent) {
-    if (!this.buyOpen) return;
-    this.buyOpen = false; this.ui?.root.classList.add('hidden');
-    this.ctx.relock(!silent);
-  }
-  ensureBuyUI() {
-    if (this.ui) return;
-    const root = document.createElement('div'); root.id = 'buy'; root.className = 'hidden';
-    root.innerHTML = `<div class="buy-box"><div class="buy-head"><b>Магазин</b><span id="buy-money"></span><span id="buy-time"></span><button type="button" id="buy-close">Закрыть${this.ctx.isTouch ? '' : ' (B)'}</button></div>
-      <div id="buy-cats"></div><p class="buy-note">Купленное остаётся, если вы выжили в раунде. Новое основное оружие заменяет прежнее.</p></div>`;
-    document.body.appendChild(root);
-    root.addEventListener('click', (ev) => {
-      const b = ev.target.closest('[data-buy]');
-      if (b) { this.buy(ITEMS[b.dataset.buy], this.ctx.me); this.renderBuy(true); return; }
-      if (ev.target.id === 'buy-close' || ev.target === root) this.closeBuy();
-    });
-    root.addEventListener('contextmenu', (e) => e.preventDefault());
-    this.ui = { root, money: root.querySelector('#buy-money'), time: root.querySelector('#buy-time'), cats: root.querySelector('#buy-cats') };
-  }
-  renderBuy(full) {
-    const me = this.ctx.me, ui = this.ui; if (!ui) return;
-    ui.money.textContent = '$' + me.money;
-    ui.time.textContent = 'осталось ' + Math.max(0, Math.ceil(this.buyT)) + ' с';
-    const key = me.money + '|' + JSON.stringify(me.inv) + me.armor + me.helmet + me.kit + me.team;
-    if (!full && key === this._buyKey) return;
-    this._buyKey = key;
-    ui.cats.innerHTML = SHOP.map((cat) => {
-      const items = cat.items.filter(it => !it.team || it.team === me.team);
-      return `<div class="buy-cat"><h4>${cat.cat}</h4>${items.map((it) => {
-        const p = this.priceOf(it, me), owned = p == null, poor = !owned && me.money < p;
-        return `<button type="button" data-buy="${it.id}" class="buy-item${owned ? ' owned' : ''}${poor ? ' poor' : ''}" ${owned || poor ? 'disabled' : ''}>
-          <span>${this.itemName(it, me)}</span><b>${owned ? 'есть' : '$' + p}</b></button>`;
-      }).join('')}</div>`;
-    }).join('');
-  }
+  whyNot() { return this.buyT <= 0 || this.phase === 'planted' || this.phase === 'end' ? 'Время закупки вышло' : 'Покупать можно только на своей базе'; }
+  timeText() { return 'осталось ' + Math.max(0, Math.ceil(this.buyT)) + ' с'; }
   // VR: закупка сама (меню в очках не открыть) — как у ботов, но всегда лучшее по деньгам
   autoBuy(e) {
     const T = e.team === 'T', pistolRound = this.round === 1 || this.round === HALF + 1;
-    const b = (id) => this.buy(ITEMS[id], e);
+    const b = (id) => this.buy(id, e);
     if (pistolRound) { b('vest'); return; }
     if (!e.inv.primary) {
       if (e.money >= (T ? 2700 : 2900) + 1000) b(T ? 'ak' : 'm4');
@@ -554,11 +434,11 @@ export class BombMode {
     }
     if (e.money >= 1000 || (e.armor >= 100 && e.money >= 350)) b('vesthelm'); else b('vest');
     if (!T && e.money >= 400) b('kit');
-    if (e.isMe) this.ctx.hud.message('Автозакупка: ' + [e.inv.primary ? WEAPONS[e.inv.primary].name : PISTOLS[e.inv.pistol].name, e.armor ? (e.helmet ? 'броня и шлем' : 'броня') : null, e.kit ? 'набор сапёра' : null].filter(Boolean).join(', '), 3);
+    if (e.isMe) this.told(e);
   }
   // закупка ботов: пистолетный раунд — броня или пистолет; дальше винтовка, если хватает с бронёй, иначе «форс» или экономия
   botBuy(b) {
-    const T = b.team === 'T', buy = (id) => this.buy(ITEMS[id], b), r = Math.random();
+    const T = b.team === 'T', buy = (id) => this.buy(id, b), r = Math.random();
     if (this.round === 1 || this.round === HALF + 1) {
       if (r < 0.45) buy('vest'); else if (r < 0.75) buy('deagle'); else if (!T && r < 0.9) buy('kit');
       return;
@@ -572,12 +452,6 @@ export class BombMode {
     if (b.inv.primary) { if (b.money >= 1000 || (b.armor >= 100 && b.money >= 350)) buy('vesthelm'); else if (b.armor < 100) buy('vest'); }
     if (!T && b.inv.primary && !b.kit && b.money >= 400 && Math.random() < 0.7) buy('kit');
   }
-  armBot(b) {
-    const id = b.inv.primary || 'pistol', model = id === 'pistol' ? b.inv.pistol : undefined, wm = wdef(id, { model }).model;
-    const skin = (b.skins ??= {})[wm] ??= randomSkin(id, wm);   // свой скин на каждый ствол на весь матч
-    b.arm(id, { optic: id === 'sniper' ? 'builtin' : 'none', muzzle: 'none', under: 'none', side: 'none', skin, model });
-  }
-
   // вид бомбы от первого лица: внизу перед камерой, клавиатурой к себе; при закладке опускается и «набирается код»
   poseView(wm, dt, k) {
     const g = wm.group, U = wm.model.userData, p = this.act === 'plant' ? Math.min(1, this.plantT / TM.plant) : 0;
@@ -642,7 +516,7 @@ export class BombMode {
     const useKey = vr ? 'левый курок' : touch ? '✋' : 'E';
     let hint = '';
     if (!me.alive) hint = '';
-    else if (this.canBuy(me) && !vr) hint = touch ? 'Магазин — кнопка $' : 'B — магазин';
+    else if (this.canBuy(me) && !vr) hint = touch ? 'Магазин — зелёная тележка' : 'B — магазин';
     if (me.alive && this.carrier === me && this.phase === 'live') hint = this.siteAt(me.pos) ? `Точка ${this.siteAt(me.pos)}: держите ${vr ? 'курок с бомбой в руке' : touch ? 'огонь с бомбой (4)' : 'ЛКМ с бомбой (4)'} или ${useKey} — заложить` : (hint ? hint + ' · ' : '') + `Бомба у вас (4) — несите на точку A или B${vr || touch ? '' : ' · G — бросить'}`;
     if (me.alive && me.team === 'CT' && this.bombState === 'planted' && this.nearBomb(me) && this.act !== 'defuse') hint = `Держите ${useKey} — обезвредить бомбу`;
     hud.hint(hint);
