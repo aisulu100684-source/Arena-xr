@@ -6,23 +6,23 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301221';
-import { TouchControls } from './touch.js?v=202612301221';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301221';
-import { World, MAPS } from './world.js?v=202612301221';
-import { Player } from './player.js?v=202612301221';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301221';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301221';
-import { skinTime, trimArt } from './skins.js?v=202612301221';
-import { ViewAnim } from './viewarms.js?v=202612301221';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301221';
-import { Bot } from './bots.js?v=202612301221';
-import { FX, Audio } from './fx.js?v=202612301221';
-import { HUD } from './hud.js?v=202612301221';
-import { Net } from './net.js?v=202612301221';
-import { initUI, toast } from './ui.js?v=202612301221';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612301221';
-import { FfaMode } from './shop.js?v=202612301221';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301234';
+import { TouchControls } from './touch.js?v=202612301234';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301234';
+import { World, MAPS } from './world.js?v=202612301234';
+import { Player } from './player.js?v=202612301234';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301234';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301234';
+import { skinTime, trimArt } from './skins.js?v=202612301234';
+import { ViewAnim } from './viewarms.js?v=202612301234';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301234';
+import { Bot } from './bots.js?v=202612301234';
+import { FX, Audio } from './fx.js?v=202612301234';
+import { HUD } from './hud.js?v=202612301234';
+import { Net } from './net.js?v=202612301234';
+import { initUI, toast } from './ui.js?v=202612301234';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612301234';
+import { FfaMode } from './shop.js?v=202612301234';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -791,7 +791,7 @@ const modeCtx = {
   scene, world, fx, audio, hud, player, me, bots, camera, W, settings, isTouch: !!touch,
   addBot: (i, team, friend, diff) => bots.push(new Bot(game, i, diff, { team, friend })),
   clearBots: () => { for (const b of bots) b.dispose(); bots.length = 0; },
-  spawnMe: (p, yaw) => respawn(p, yaw), equipId, curId, cfgOf: (id) => loadout[id], setModePistol, refillAmmo, refreshSlots, myPistol: () => userLoadout.pistol.model === 'glock' ? 'glock' : 'usp', listener: () => listenerPose(),
+  spawnMe: (p, yaw) => respawn(p, yaw), equipId, curId, cfgOf: (id) => loadout[id], setModePistol, refillAmmo, refreshSlots, myPrimary: () => userLoadout.primary, myPistol: () => userLoadout.pistol.model === 'glock' ? 'glock' : 'usp', listener: () => listenerPose(),
   resetScore: () => { state.kills = state.deaths = 0; me.kills = me.deaths = 0; hud.setKD(0, 0); },
   specOn: () => !player.alive && state.respawnT <= 0 && !state.vr,
   unlock: () => { state.menuOpen = true; mouseDown = rightDown = false; hud.clickToPlay(false); if (document.pointerLockElement) document.exitPointerLock(); },
@@ -1167,7 +1167,7 @@ function startGame(mode, vr) {
     respawn();
     hud.setKD(0, 0); hud.setHP(100);
     W.prevId = null; equipId(slots().includes(curId()) ? curId() : loadout.primary, true);
-    if (mode === 'bots') ffa.start({ vr });   // деньги, пистолет и нож, остальное — в магазине
+    if (mode === 'bots') ffa.start({ vr, cash: settings.ffaCash === 800 ? 800 : 16000 });   // деньги, пистолет и нож, остальное — в магазине
     W.prevId = null;
   }
   $('menu').classList.add('hidden'); $('pause-box').classList.add('hidden');

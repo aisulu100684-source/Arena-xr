@@ -1,11 +1,11 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612301221';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612301221';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612301221';
-import { skinsFor, rarityOf } from './skins.js?v=202612301221';
-import { GLOVES } from './charmat.js?v=202612301221';
-import { MAPS } from './world.js?v=202612301221';
-import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612301221';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612301234';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612301234';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612301234';
+import { skinsFor, rarityOf } from './skins.js?v=202612301234';
+import { GLOVES } from './charmat.js?v=202612301234';
+import { MAPS } from './world.js?v=202612301234';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612301234';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,11 +53,11 @@ export function initUI(app) {
   let dmMap = MAPS[settings.lastMap] ? settings.lastMap : savedMap;
   function syncMode() {
     const bomb = $('bots-mode').value === 'bomb';
-    $('team-row').classList.toggle('hidden', !bomb);
+    $('team-row').classList.toggle('hidden', !bomb); $('cash-row').classList.toggle('hidden', bomb);
     $('bots-n-label').textContent = bomb ? 'Ботов всего (делятся на команды)' : 'Количество ботов';
     $('mode-note').textContent = bomb
       ? 'Террористы закладывают бомбу на точке A или B, спецназ защищает и обезвреживает. Раунды, деньги и магазин (B), до 7 побед, смена сторон после 6 раунда. Карта — «Караван-сарай».'
-      : 'Все против всех, возрождение после смерти. Старт с пистолетом, ножом и $800: оружие и броню покупайте в магазине на деньги за убийства.';
+      : 'Все против всех, возрождение после смерти. Оружие покупайте в магазине, после гибели оно остаётся у вас. ' + ($('bots-cash').value === '800' ? 'Старт с $800, деньги дают за убийства.' : 'Денег $16 000, после гибели они снова полные.');
     for (const o of $('bots-map').options) o.disabled = bomb && !MAPS[o.value].bomb;
     for (const c of $('map-cards').querySelectorAll('.card')) c.classList.toggle('off', bomb && !MAPS[c.dataset.map].bomb);
     if (bomb && !MAPS[$('bots-map').value].bomb && bombMaps.length) {
@@ -70,6 +70,8 @@ export function initUI(app) {
   }
   $('bots-mode').value = settings.botMode === 'bomb' && bombMaps.length ? 'bomb' : 'bots';
   $('bots-team').value = ['T', 'CT'].includes(settings.team) ? settings.team : 'auto';
+  $('bots-cash').value = settings.ffaCash === 800 ? '800' : '16000';
+  $('bots-cash').addEventListener('change', () => { settings.ffaCash = +$('bots-cash').value; saveSettings('ffaCash'); syncMode(); });
   $('bots-mode').addEventListener('change', () => { settings.botMode = $('bots-mode').value; saveSettings('botMode'); syncMode(); });
   $('bots-team').addEventListener('change', () => { settings.team = $('bots-team').value; saveSettings('team'); });
   $('bots-n').value = settings.bots ?? 5; $('bots-n-out').textContent = $('bots-n').value;

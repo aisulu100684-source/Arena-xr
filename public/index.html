@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Arena XR — шутер для Meta Quest 3 и ПК</title>
-<meta name="arena-ver" content="202612301221">
-<link rel="stylesheet" href="style.css?v=202612301221">
+<meta name="arena-ver" content="202612301234">
+<link rel="stylesheet" href="style.css?v=202612301234">
 <script type="importmap">
 {
   "imports": {
@@ -87,6 +87,9 @@
         </label>
         <label id="team-row">Команда
           <select id="bots-team"><option value="auto">Случайно</option><option value="T">Террористы</option><option value="CT">Спецназ</option></select>
+        </label>
+        <label id="cash-row">Деньги
+          <select id="bots-cash"><option value="16000">$16 000</option><option value="800">$800, как в CS2</option></select>
         </label>
       </div>
       <p id="mode-note" class="muted small-note"></p>
@@ -172,7 +175,7 @@
             <li><kbd>H</kbd> сменить руку: оружие в левой или правой руке, как в CS2 (клавиша и рука по умолчанию — в настройках)</li>
             <li>При себе одно основное оружие, пистолет и нож: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> или колесо, зажать колесо мыши — выбор по кругу, <kbd>Q</kbd> — предыдущее, <kbd>X</kbd> — другое оружие в этот слот</li>
             <li>Нож: <kbd>ЛКМ</kbd> взмах, <kbd>ПКМ</kbd> мощный укол, удар в спину — x3</li>
-            <li><kbd>B</kbd> магазин: в режимах с ботами оружие покупают на деньги за убийства</li>
+            <li><kbd>B</kbd> магазин: в режимах с ботами оружие покупают за деньги</li>
             <li><kbd>Tab</kbd> счёт, <kbd>Esc</kbd> пауза</li>
             <li>Закладка бомбы: <kbd>1</kbd> основное, <kbd>2</kbd> пистолет, <kbd>3</kbd> нож, <kbd>4</kbd> бомба; <kbd>B</kbd> магазин; на точке A/B держите <kbd>ЛКМ</kbd> с бомбой или <kbd>E</kbd> — заложить; <kbd>E</kbd> у бомбы — обезвредить; <kbd>G</kbd> — бросить бомбу</li>
           </ul>
@@ -213,7 +216,7 @@
 </div>
 
 <div id="toast"></div>
-<script src="config.js?v=202612301221"></script>
-<script type="module" src="js/main.js?v=202612301221"></script>
+<script src="config.js?v=202612301234"></script>
+<script type="module" src="js/main.js?v=202612301234"></script>
 </body>
 </html>
