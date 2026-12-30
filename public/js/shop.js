@@ -1,6 +1,6 @@
 // Деньги и магазин — общие для режимов «Закладка бомбы» (bomb.js) и «Каждый сам за себя» (класс FfaMode ниже).
-import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202612301234';
-import { randomSkin } from './skins.js?v=202612301234';
+import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202612301245';
+import { randomSkin } from './skins.js?v=202612301245';
 
 export const ECON = { start: 800, max: 16000, win: 3250, winObj: 3500, lossBase: 1400, lossStep: 500, lossMax: 4, lossStart: 1, plant: 300, defuse: 300, plantedLoss: 600 };
 const KILL_REWARD = { knife: 1500, shotgun: 900, smg: 600, sniper: 100 };   // остальное оружие — $300
@@ -26,8 +26,9 @@ export class BuyMode {
   // ---------- деньги и снаряжение ----------
   resetEnt(e) { e.inv = { primary: null, pistol: this.defPistol(e) }; e.armor = 0; e.helmet = false; e.kit = false; }
   pay(e, amount) {
-    e.money = Math.min(ECON.max, e.money + amount);
-    if (e.isMe) { this.ctx.hud.setMoney(e.money); this.ctx.hud.moneyFlash(amount); }
+    const add = Math.min(amount, ECON.max - e.money);   // выше $16 000 деньги просто не прибавляются
+    e.money += add;
+    if (e.isMe) { this.ctx.hud.setMoney(e.money); if (add || !amount) this.ctx.hud.moneyFlash(add); }
   }
   payKill(killer, weapon) { this.pay(killer, killReward(weapon)); }
   // показать своё: пистолет нужной модели, деньги, броня; equip — что взять в руки
@@ -138,25 +139,20 @@ export class BuyMode {
 }
 
 // ================= «Каждый сам за себя»: оружие покупают =================
-// Деньги выбирают в меню (cash): $16 000 — после гибели снова полные; $800 — как в CS2: копить за убийства, после гибели дают $1400.
-// Купленное игроком оружие остаётся и после гибели, броня — нет. Покупать можно где угодно, пока жив.
-// Боты с $800 после гибели теряют всё, с $16 000 каждый раз покупают заново.
+// У всех $16 000: они тратятся на покупки, а после каждой гибели снова полные. Купленное игроком оружие остаётся и после гибели, броня — нет.
+// Покупать можно где угодно, пока жив. Боты после гибели покупают всё заново.
 export class FfaMode extends BuyMode {
   mode = 'ffa';
-  get note() {
-    return 'Купленное оружие остаётся и после гибели, броню нужно покупать заново. ' + (this.rich ? 'Деньги после гибели снова $16 000.'
-      : 'После гибели дают $1400, за убийства — $300, из ПП $600, из дробовика $900, ножом $1500, из AWP $100.');
-  }
+  note = 'Купленное оружие остаётся и после гибели, броню нужно покупать заново. Деньги после гибели снова $16 000.';
   defPistol(e) { return e.isMe ? this.ctx.myPistol() : (e.pist ??= Math.random() < 0.5 ? 'glock' : 'usp'); }
   canBuy(e) { return this.active && e.alive; }
   whyNot() { return ''; }
   timeText() { return 'в любой момент'; }
 
-  start({ vr, cash = ECON.max }) {
+  start({ vr }) {
     const c = this.ctx, me = c.me;
-    this.cash = cash; this.rich = cash >= ECON.max;
-    this.active = true; this.vr = !!vr; this.fallen = false; me.team = null;
-    for (const e of [me, ...c.bots]) { this.resetEnt(e); e.money = cash; e.lives = 0; }
+    this.active = true; this.vr = !!vr; me.team = null;
+    for (const e of [me, ...c.bots]) { this.resetEnt(e); e.money = ECON.max; }
     c.hud.ecoMode(true);
     this.spawnMe();
   }
@@ -169,33 +165,21 @@ export class FfaMode extends BuyMode {
   }
   update() { if (this.active) this.buyTick(); }
 
-  // деньги после гибели: полные или выплата $1400 (упал сам — без выплаты)
-  refund(e, fallen) { if (this.rich) { if (e.money < this.cash) this.pay(e, this.cash - e.money); } else if (!fallen) this.pay(e, ECON.lossBase); }
-  // игрок появился: оружие прежнее, брони нет
+  // игрок появился: оружие прежнее, деньги полные, брони нет
   spawnMe() {
     const me = this.ctx.me;
-    if (me.lives++ > 0) { me.armor = 0; me.helmet = false; this.refund(me, this.fallen); }
+    me.money = ECON.max; me.armor = 0; me.helmet = false;
     if (this.vr) this.auto(me);   // меню в очках не открыть — закупка сама
     this.syncMe(me.inv.primary || 'pistol');
   }
-  onDeath(info) { this.fallen = !info?.ent; }   // упал сам — без выплаты, иначе прыжки в пропасть давали бы деньги
   onKill(killer, victim, weapon) { if (killer !== victim) this.payKill(killer, weapon); }
   spawnBot(b) {
-    if (b.lives++ > 0) { this.resetEnt(b); this.refund(b); }
-    this.auto(b); this.armBot(b);
+    this.resetEnt(b); b.money = ECON.max; this.auto(b); this.armBot(b);
   }
-  // закупка ботов и в VR: винтовка, если хватает; иначе ПП или дробовик, Desert Eagle — или копят дальше
+  // закупка ботов (кому винтовка, кому AWP, ПП или дробовик) и в VR — основное из арсенала
   auto(e) {
-    const r = Math.random(), $ = e.money, b = (id) => this.buy(id, e), P = e.inv.primary;
-    if (e.isMe && this.rich) { if (!P) b(this.ctx.myPrimary()); }   // в очках — основное из арсенала
-    else if (['ak', 'm4', 'sniper'].includes(P)) { /* лучше уже не купить */ }
-    else if (e.isBot && this.rich && r > 0.8) b(r > 0.9 ? 'smg' : 'shotgun');   // чтобы не у всех были винтовки
-    else if ($ >= 4750 && r < 0.25) b('sniper');
-    else if ($ >= 2900) b(Math.random() < 0.5 ? 'ak' : 'm4');
-    else if (P) { /* копит на винтовку */ }
-    else if ($ >= 1500 && r < 0.45) b(r < 0.28 ? 'smg' : 'shotgun');
-    else if ($ >= 700 && r < 0.55) b('deagle');
-    else if (e.isBot && r > 0.7) return;   // копит на винтовку
-    if (e.money >= 1000) b('vesthelm'); else b('vest');
+    const r = Math.random();
+    if (!e.inv.primary) this.buy(e.isMe ? this.ctx.myPrimary() : r < 0.2 ? 'sniper' : r < 0.5 ? 'ak' : r < 0.8 ? 'm4' : r < 0.9 ? 'smg' : 'shotgun', e);
+    this.buy('vesthelm', e);
   }
 }

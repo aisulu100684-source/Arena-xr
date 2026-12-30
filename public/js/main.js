@@ -6,23 +6,23 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301234';
-import { TouchControls } from './touch.js?v=202612301234';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301234';
-import { World, MAPS } from './world.js?v=202612301234';
-import { Player } from './player.js?v=202612301234';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301234';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301234';
-import { skinTime, trimArt } from './skins.js?v=202612301234';
-import { ViewAnim } from './viewarms.js?v=202612301234';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301234';
-import { Bot } from './bots.js?v=202612301234';
-import { FX, Audio } from './fx.js?v=202612301234';
-import { HUD } from './hud.js?v=202612301234';
-import { Net } from './net.js?v=202612301234';
-import { initUI, toast } from './ui.js?v=202612301234';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612301234';
-import { FfaMode } from './shop.js?v=202612301234';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301245';
+import { TouchControls } from './touch.js?v=202612301245';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301245';
+import { World, MAPS } from './world.js?v=202612301245';
+import { Player } from './player.js?v=202612301245';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301245';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301245';
+import { skinTime, trimArt } from './skins.js?v=202612301245';
+import { ViewAnim } from './viewarms.js?v=202612301245';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301245';
+import { Bot } from './bots.js?v=202612301245';
+import { FX, Audio } from './fx.js?v=202612301245';
+import { HUD } from './hud.js?v=202612301245';
+import { Net } from './net.js?v=202612301245';
+import { initUI, toast } from './ui.js?v=202612301245';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612301245';
+import { FfaMode } from './shop.js?v=202612301245';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -1060,7 +1060,7 @@ function die(info) {
   audio.myDeath(!!info.head); hud.deathRed(true);   // в голову — death5 + «попадание в голову 2», иначе — обычный звук смерти
   hud.setKD(state.kills, state.deaths);
   W.reloadT = 0; mouseDown = false; vanim?.stop();
-  bomb.onDeath(me); ffa.onDeath(info);   // режим бомбы: уронить бомбу, прервать закладку
+  bomb.onDeath(me);   // режим бомбы: уронить бомбу, прервать закладку
   // пистолет у каждого свой (у ботов — по команде): имя берём из модели убийцы, а не из своего снаряжения
   const w = info.weapon === 'pistol' && info.cfg?.model ? wdef('pistol', info.cfg) : WEAPONS[info.weapon];
   if (state.mode !== 'online') hud.kill(info.name, me.name, info.weapon === 'pistol' ? w : info.weapon || '', !!info.head, true);
@@ -1167,7 +1167,7 @@ function startGame(mode, vr) {
     respawn();
     hud.setKD(0, 0); hud.setHP(100);
     W.prevId = null; equipId(slots().includes(curId()) ? curId() : loadout.primary, true);
-    if (mode === 'bots') ffa.start({ vr, cash: settings.ffaCash === 800 ? 800 : 16000 });   // деньги, пистолет и нож, остальное — в магазине
+    if (mode === 'bots') ffa.start({ vr });   // деньги, пистолет и нож, остальное — в магазине
     W.prevId = null;
   }
   $('menu').classList.add('hidden'); $('pause-box').classList.add('hidden');
