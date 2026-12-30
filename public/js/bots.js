@@ -1,8 +1,8 @@
 // Боты для одиночной игры: ходят по карте, ищут врагов в прямой видимости и стреляют.
 import * as THREE from 'three';
-import { Avatar } from './avatar.js?v=202612300647';
-import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612300647';
-import { randomSkin } from './skins.js?v=202612300647';
+import { Avatar } from './avatar.js?v=202612300718';
+import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612300718';
+import { randomSkin } from './skins.js?v=202612300718';
 
 const NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
 const DIFF = [

@@ -2,10 +2,10 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612300647';
-import { KNIFE_CLIPS, stepKnife, warmKnife } from './knifeanim.js?v=202612300647';
-import { bake, read, Inert } from './smooth.js?v=202612300647';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeSagaMaterial, SKIN_BY_ID } from './skins.js?v=202612300647';
+import { assets } from './assets.js?v=202612300718';
+import { KNIFE_CLIPS, stepKnife, warmKnife } from './knifeanim.js?v=202612300718';
+import { bake, read, Inert } from './smooth.js?v=202612300718';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeSagaMaterial, SKIN_BY_ID } from './skins.js?v=202612300718';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.006;      // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
