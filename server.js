@@ -41,7 +41,7 @@ function getRoom(name, map, mode) {
   mode = mode === 'bomb' ? 'bomb' : 'ffa'; const key = name + '|' + mode;
   let r = rooms.get(key);
   if (!r) {
-    r = { name, key, mode, max: mode === 'bomb' ? 10 : 16, map: mode === 'bomb' ? 'caravan' : ['arena', 'caravan'].includes(map) ? map : 'sponza', players: new Map(), created: Date.now() };
+    r = { name, key, mode, max: mode === 'bomb' ? 10 : 16, map: mode === 'bomb' ? (map === 'caravan' ? 'caravan' : 'sands') : ['arena', 'caravan', 'sands'].includes(map) ? map : 'sponza', players: new Map(), created: Date.now() };
     rooms.set(key, r);
   }
   return r;

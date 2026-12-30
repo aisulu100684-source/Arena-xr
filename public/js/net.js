@@ -15,7 +15,7 @@ export const WEAPON_LIMITS = {
 };
 const SLOT_KEYS = ['optic', 'muzzle', 'under', 'side', 'skin', 'model'];
 // карты, на которых можно играть онлайн (неизвестное имя — Спонза)
-const mapKey = (m) => (m === 'arena' || m === 'caravan') ? m : 'sponza';
+const mapKey = (m) => ['arena', 'caravan', 'sands'].includes(m) ? m : 'sponza';
 const MAX_PLAYERS = 16, MAX_BOMB = 10;   // закладка бомбы — до 5 на 5
 const modeKey = (m) => m === 'bomb' ? 'bomb' : 'ffa';
 
@@ -57,7 +57,7 @@ let p2pApi, p2pMod = null;
 /** Для индикатора в меню: null, если режим не P2P или модуль ещё не загружен. */
 export function netStatus() { return p2pMod ? p2pMod.p2pStatus() : null; }
 function getP2P() {
-  if (!p2pApi) p2pApi = import('./p2p.js?v=202612301549').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
+  if (!p2pApi) p2pApi = import('./p2p.js?v=202612301656').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
   return p2pApi;
 }
 // Какой онлайн использовать: свой сервер (server.js) или общий P2P-сервер.

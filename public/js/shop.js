@@ -1,6 +1,6 @@
 // Деньги и магазин — общие для режимов «Закладка бомбы» (bomb.js) и «Каждый сам за себя» (класс FfaMode ниже).
-import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202612301549';
-import { randomSkin } from './skins.js?v=202612301549';
+import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202612301656';
+import { randomSkin } from './skins.js?v=202612301656';
 
 export const ECON = { start: 800, max: 16000, win: 3250, winObj: 3500, lossBase: 1400, lossStep: 500, lossMax: 4, lossStart: 1, plant: 300, defuse: 300, plantedLoss: 600 };
 const KILL_REWARD = { knife: 1500, shotgun: 900, smg: 600, sniper: 100 };   // остальное оружие — $300

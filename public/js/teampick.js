@@ -1,6 +1,6 @@
 // Экран выбора стороны в режиме «Закладка бомбы»: слева террористы, справа спецназ, на фоне — карта.
-import { ICONS } from './teamicons.js?v=202612301549';
-import { BOT_NAMES } from './bots.js?v=202612301549';
+import { ICONS } from './teamicons.js?v=202612301656';
+import { BOT_NAMES } from './bots.js?v=202612301656';
 
 const svg = (inner, cls = '') => `<svg class="${cls}" viewBox="0 0 512 512" aria-hidden="true">${inner}</svg>`;
 const path = (d, tf = '') => `<path d="${d}"${tf ? ` transform="${tf}"` : ''}/>`;
@@ -10,6 +10,8 @@ const EMBLEM = {
   CT: svg(path(ICONS.laurels) + path(ICONS.shield, 'translate(143 120) scale(.44)'), 'tp-emblem'),
 };
 const TITLE = { T: 'Террористы', CT: 'Спецназ' };
+// шрифт заголовков — заранее: с запасным, более широким, «Террористы» не помещаются в свою половину
+for (const f of ["800 20px 'Sofia XC'", "700 20px 'Sofia SC'"]) document.fonts?.load(f, 'ТерCT').catch(() => { });
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // Кто за кого: поровну ботов в обеих командах и место для игрока; лишний бот идёт против игрока.

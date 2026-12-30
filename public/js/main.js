@@ -6,26 +6,26 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301549';
-import { TouchControls } from './touch.js?v=202612301549';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301549';
-import { World, MAPS } from './world.js?v=202612301549';
-import { Player } from './player.js?v=202612301549';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301549';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301549';
-import { skinTime, trimArt } from './skins.js?v=202612301549';
-import { ViewAnim } from './viewarms.js?v=202612301549';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301549';
-import { Bot } from './bots.js?v=202612301549';
-import { NetTrack } from './nettrack.js?v=202612301549';
-import { FX, Audio } from './fx.js?v=202612301549';
-import { HUD } from './hud.js?v=202612301549';
-import { Net } from './net.js?v=202612301549';
-import { initUI, toast } from './ui.js?v=202612301549';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612301549';
-import { BombNet } from './bombnet.js?v=202612301549';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612301549';
-import { FfaMode } from './shop.js?v=202612301549';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301656';
+import { TouchControls } from './touch.js?v=202612301656';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301656';
+import { World, MAPS } from './world.js?v=202612301656';
+import { Player } from './player.js?v=202612301656';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301656';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301656';
+import { skinTime, trimArt } from './skins.js?v=202612301656';
+import { ViewAnim } from './viewarms.js?v=202612301656';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301656';
+import { Bot } from './bots.js?v=202612301656';
+import { NetTrack } from './nettrack.js?v=202612301656';
+import { FX, Audio } from './fx.js?v=202612301656';
+import { HUD } from './hud.js?v=202612301656';
+import { Net } from './net.js?v=202612301656';
+import { initUI, toast } from './ui.js?v=202612301656';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612301656';
+import { BombNet } from './bombnet.js?v=202612301656';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612301656';
+import { FfaMode } from './shop.js?v=202612301656';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -1192,7 +1192,7 @@ function startGame(mode, vr, team) {
   if (!state.mapReady) { toast('Карта ещё загружается…'); return; }
   if (mode === 'online' && !net.connected) { toast('Сначала подключитесь к комнате'); return; }
   const netBomb = mode === 'online' && state.netInfo?.mode === 'bomb';
-  if ((mode === 'bomb' || netBomb) && !world.meta?.sites) { toast('Для закладки бомбы нужна карта «Караван-сарай»'); return; }
+  if ((mode === 'bomb' || netBomb) && !world.meta?.sites) { toast('Для закладки бомбы нужна карта «Пески» или «Караван-сарай»'); return; }
   if ((mode === 'bomb' || netBomb) && !team) { pickTeam(vr, netBomb); return; }
   let xrPromise = null;
   if (vr) xrPromise = enterVR(); // строго в обработчике клика

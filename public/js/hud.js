@@ -1,9 +1,9 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612301549';
-import { knifeName } from './knife.js?v=202612301549';
-import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612301549';
-import { ICONS } from './icons.js?v=202612301549';
+import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612301656';
+import { knifeName } from './knife.js?v=202612301656';
+import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612301656';
+import { ICONS } from './icons.js?v=202612301656';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

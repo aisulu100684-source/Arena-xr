@@ -1,9 +1,9 @@
 // Карта: загрузка, варианты качества материалов, коллизии (BVH), точки появления, свет и небо.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { loadGLTF } from './assets.js?v=202612301549';
-import { settings } from './settings.js?v=202612301549';
-import { NavGrid } from './nav.js?v=202612301549';
+import { loadGLTF } from './assets.js?v=202612301656';
+import { settings } from './settings.js?v=202612301656';
+import { NavGrid } from './nav.js?v=202612301656';
 
 export const MAPS = {
   sponza: {
@@ -20,12 +20,19 @@ export const MAPS = {
     sun: { dir: [0.5, 1, 0.3], color: 0xffffff, intensity: 2.6 }, hemi: [0xdde8ff, 0x445566, 1.2],
     exclude: () => false, connect: false,
   },
+  sands: {
+    name: 'Пески', desc: 'Пустынный город для закладки бомбы: длинная улица с воротами, площадь с балконом, крытые ходы и двор B',
+    build: (q) => import('./maps/sands.js?v=202612301656').then((m) => m.build(q)),
+    probe: [1.6, 3.2], skyTop: 0x3f7ccb, skyHorizon: 0xeadfc6, fog: 0xe4d7ba,
+    sun: { dir: [0.62, 1, 0.42], color: 0xffeccb, intensity: 3.5 }, hemi: [0xdfe4ee, 0xc09a66, 1.2],
+    exclude: (m) => !!m.userData.noCollide, nav: { step: 1.5, probe: [1.6, 3.4] }, bomb: true, env: 0.16,
+  },
   caravan: {
     name: 'Караван-сарай', desc: 'Своя пустынная карта для закладки бомбы: двор A, рынок B, галерея, площадь с колодцем',
-    build: (q) => import('./maps/caravan.js?v=202612301549').then((m) => m.build(q)),
+    build: (q) => import('./maps/caravan.js?v=202612301656').then((m) => m.build(q)),
     probe: [1.6, 3.2], skyTop: 0x4a7fc1, skyHorizon: 0xe8dcc4, fog: 0xe0d4bc,
     sun: { dir: [0.45, 1, 0.35], color: 0xfff1d6, intensity: 3.2 }, hemi: [0xcfe0ff, 0x9a8466, 1.1],
-    exclude: (m) => !!m.userData.noCollide, nav: { step: 1.5, probe: [1.6, 3.2] }, bomb: true,
+    exclude: (m) => !!m.userData.noCollide, nav: { step: 1.5, probe: [1.6, 3.2] }, bomb: true, env: 0.16,
   },
 };
 
@@ -89,7 +96,8 @@ export class World {
       const m = o.userData.origMat;
       if (m.alphaTest > 0) { m.alphaToCoverage = true; }
     });
-    this.bounds = new THREE.Box3().setFromObject(this.root);
+    // границы карты — без дальнего фона (домов за стенами)
+    this.bounds = new THREE.Box3(); this.root.traverse((o) => { if (o.isMesh && !o.userData.backdrop) this.bounds.expandByObject(o, false); });
     this.center = this.bounds.getCenter(new THREE.Vector3());
     this.size = this.bounds.getSize(new THREE.Vector3());
     this.killY = this.bounds.min.y - 15;
@@ -279,6 +287,7 @@ export class World {
       if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
     }
     this.scene.environment = q === 3 && envTexture ? envTexture : null;
+    this.scene.environmentIntensity = this.cfg.env ?? 1;   // на открытых солнечных картах студийный свет слабее — иначе всё белое
     if (this.scene.fog) { this.scene.fog.near = settings.drawDist * 0.3; this.scene.fog.far = settings.drawDist; }
     this.sky.scale.setScalar(settings.drawDist * 0.9);
   }
