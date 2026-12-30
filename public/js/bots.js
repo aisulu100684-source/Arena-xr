@@ -1,10 +1,10 @@
 // Боты для одиночной игры: ходят по карте, ищут врагов в прямой видимости и стреляют.
 import * as THREE from 'three';
-import { Avatar } from './avatar.js?v=202612301245';
-import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612301245';
-import { randomSkin } from './skins.js?v=202612301245';
+import { Avatar } from './avatar.js?v=202612301308';
+import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612301308';
+import { randomSkin } from './skins.js?v=202612301308';
 
-const NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
+export const BOT_NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
 const DIFF = [
   { react: 0.9, err: 0.075, fire: 0.55, view: 40, head: 0.05, speed: 0.8 },
   { react: 0.6, err: 0.045, fire: 0.75, view: 55, head: 0.12, speed: 0.92 },
@@ -18,7 +18,7 @@ export class Bot {
   // opts.team — команда в режиме «Закладка бомбы» ('T' | 'CT'), opts.friend — союзник игрока (имя видно, своего цвета)
   constructor(game, idx, diff, opts = {}) {
     this.game = game; this.world = game.world;
-    this.id = 'bot' + idx; this.name = NAMES[idx % NAMES.length]; this.isBot = true;
+    this.id = 'bot' + idx; this.name = BOT_NAMES[idx % BOT_NAMES.length]; this.isBot = true;
     this.d = DIFF[diff] || DIFF[1];
     this.team = opts.team || null;
     this.avatar = new Avatar(game.scene, {

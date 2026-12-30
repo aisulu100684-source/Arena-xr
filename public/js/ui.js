@@ -1,11 +1,11 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612301245';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612301245';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612301245';
-import { skinsFor, rarityOf } from './skins.js?v=202612301245';
-import { GLOVES } from './charmat.js?v=202612301245';
-import { MAPS } from './world.js?v=202612301245';
-import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612301245';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612301308';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612301308';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612301308';
+import { skinsFor, rarityOf } from './skins.js?v=202612301308';
+import { GLOVES } from './charmat.js?v=202612301308';
+import { MAPS } from './world.js?v=202612301308';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612301308';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,7 +53,6 @@ export function initUI(app) {
   let dmMap = MAPS[settings.lastMap] ? settings.lastMap : savedMap;
   function syncMode() {
     const bomb = $('bots-mode').value === 'bomb';
-    $('team-row').classList.toggle('hidden', !bomb);
     $('bots-n-label').textContent = bomb ? 'Ботов всего (делятся на команды)' : 'Количество ботов';
     $('mode-note').textContent = bomb
       ? 'Террористы закладывают бомбу на точке A или B, спецназ защищает и обезвреживает. Раунды, деньги и магазин (B), до 7 побед, смена сторон после 6 раунда. Карта — «Караван-сарай».'
@@ -69,9 +68,7 @@ export function initUI(app) {
     $('bots-map').dataset.auto = bomb ? '1' : '';
   }
   $('bots-mode').value = settings.botMode === 'bomb' && bombMaps.length ? 'bomb' : 'bots';
-  $('bots-team').value = ['T', 'CT'].includes(settings.team) ? settings.team : 'auto';
   $('bots-mode').addEventListener('change', () => { settings.botMode = $('bots-mode').value; saveSettings('botMode'); syncMode(); });
-  $('bots-team').addEventListener('change', () => { settings.team = $('bots-team').value; saveSettings('team'); });
   $('bots-n').value = settings.bots ?? 5; $('bots-n-out').textContent = $('bots-n').value;
   $('bots-diff').value = settings.botDiff ?? 1;
   $('bots-n').addEventListener('input', () => { $('bots-n-out').textContent = $('bots-n').value; settings.bots = +$('bots-n').value; saveSettings('bots'); });

@@ -1,0 +1,61 @@
+// Экран выбора стороны в режиме «Закладка бомбы»: слева террористы, справа спецназ, на фоне — карта.
+import { ICONS } from './teamicons.js?v=202612301308';
+import { BOT_NAMES } from './bots.js?v=202612301308';
+
+const svg = (inner, cls = '') => `<svg class="${cls}" viewBox="0 0 512 512" aria-hidden="true">${inner}</svg>`;
+const path = (d, tf = '') => `<path d="${d}"${tf ? ` transform="${tf}"` : ''}/>`;
+const STAR = 'M256 0l33 100h105l-85 62 33 100-86-62-86 62 33-100-85-62h105z';
+const EMBLEM = {
+  T: svg(path(ICONS.sabres, 'translate(46 122) scale(.82)') + path(STAR, 'translate(64 0) scale(.75)'), 'tp-emblem'),
+  CT: svg(path(ICONS.laurels) + path(ICONS.shield, 'translate(143 120) scale(.44)'), 'tp-emblem'),
+};
+const TITLE = { T: 'Террористы', CT: 'Спецназ' };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Кто за кого: поровну ботов в обеих командах и место для игрока; лишний бот идёт против игрока.
+// Номера ботов те же, что в игре (bomb.js), — имена на экране и в матче совпадают.
+export function teamBots(n, my) {
+  const k = Math.floor(n / 2), seq = (a, len) => Array.from({ length: len }, (_, i) => a + i), t = { T: seq(0, k), CT: seq(k, k) };
+  if (n % 2 && my) t[my === 'T' ? 'CT' : 'T'].push(n - 1);
+  return t;
+}
+
+let root = null, timer = 0;
+export function closeTeamPick() { clearTimeout(timer); removeEventListener('keydown', onKey, true); root?.remove(); root = null; }
+let cancel = null;
+function onKey(e) { if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel?.(); } }
+
+export function openTeamPick({ mapName, n, me, onPick, onCancel }) {
+  closeTeamPick();
+  const size = Math.floor(n / 2) + 1;
+  root = document.createElement('div'); root.id = 'team-pick'; root.style.setProperty('--rows', size);
+  const row = (icon, name, cls = '') => `<li class="${cls}"><i>${icon ? svg(path(icon)) : '?'}</i><span>${esc(name)}</span></li>`;
+  const fill = (my) => {
+    const t = teamBots(n, my);
+    for (const s of ['T', 'CT']) {
+      const el = root.querySelector(`[data-team=${s}]`), rows = t[s].map((i) => row(ICONS[BOT_NAMES[i % BOT_NAMES.length]], BOT_NAMES[i % BOT_NAMES.length]));
+      if (my === s) rows.push(row(ICONS.me, me, 'me'));
+      el.querySelector('.tp-n').textContent = `Игроков: ${rows.length} из ${size}`;
+      while (rows.length < size) rows.push(row('', '', 'free'));
+      el.querySelector('ul').innerHTML = rows.join('');
+      el.classList.toggle('on', my === s);
+    }
+  };
+  const side = (s) => `<button type="button" class="tp-side" data-team="${s}"><span class="tp-col">${EMBLEM[s]}<b>${TITLE[s]}</b><span class="tp-n"></span><em>Вы в команде</em><ul></ul></span></button>`;
+  root.innerHTML = side('T') + side('CT') + `<div class="tp-bar"><div class="tp-map">${svg(path(ICONS.bomb))}<b>Закладка бомбы</b><span>${esc(mapName)}</span></div>
+    <button type="button" class="tp-btn tp-cancel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="M8 8l8 8M16 8l-8 8"/></svg>Отмена</button>
+    <button type="button" class="tp-btn tp-auto"><svg viewBox="0 0 24 24" class="ln"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1M21 2.5v5h-5"/></svg>Выбрать за меня</button></div>`;
+  fill(null);
+  cancel = () => { if (root?.classList.contains('done')) return; closeTeamPick(); onCancel(); };
+  const choose = (my) => {
+    if (root.classList.contains('done')) return;
+    root.classList.add('done'); fill(my); removeEventListener('keydown', onKey, true);
+    onPick(my);   // матч запускаем прямо в нажатии: иначе браузер не даст захватить мышь или войти в VR
+    timer = setTimeout(() => { root?.classList.add('out'); timer = setTimeout(closeTeamPick, 260); }, 750);   // показать, в какой команде игрок
+  };
+  root.querySelectorAll('.tp-side').forEach((b) => b.addEventListener('click', () => choose(b.dataset.team)));
+  root.querySelector('.tp-auto').addEventListener('click', () => choose(Math.random() < 0.5 ? 'T' : 'CT'));
+  root.querySelector('.tp-cancel').addEventListener('click', () => cancel());
+  addEventListener('keydown', onKey, true);
+  document.body.append(root);
+}

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Arena XR — шутер для Meta Quest 3 и ПК</title>
-<meta name="arena-ver" content="202612301245">
-<link rel="stylesheet" href="style.css?v=202612301245">
+<meta name="arena-ver" content="202612301308">
+<link rel="stylesheet" href="style.css?v=202612301308">
 <script type="importmap">
 {
   "imports": {
@@ -21,7 +21,6 @@
 
 <!-- ===== HUD (ПК) ===== -->
 <div id="hud" class="hidden">
-  <div id="scope-ov"></div>
   <div id="crosshair"><i></i><i></i><i></i><i></i></div>
   <div id="hitmarker"></div>
   <div id="vignette"></div>
@@ -51,6 +50,7 @@
   <div id="bm-spec"></div>
   <div id="bm-board" class="hidden"></div>
 </div>
+<div id="scope-ov"></div>
 <div id="rotate-hint"><b>⟳</b>Поверните телефон горизонтально</div>
 
 <!-- ===== МЕНЮ ===== -->
@@ -81,14 +81,9 @@
     <!-- Играть с ботами -->
     <div class="tab" id="tab-play">
       <h2>Тренировка с ботами</h2>
-      <div class="row2">
-        <label>Режим
+      <label>Режим
           <select id="bots-mode"><option value="bots">Каждый сам за себя</option><option value="bomb">Закладка бомбы</option></select>
-        </label>
-        <label id="team-row">Команда
-          <select id="bots-team"><option value="auto">Случайно</option><option value="T">Террористы</option><option value="CT">Спецназ</option></select>
-        </label>
-      </div>
+      </label>
       <p id="mode-note" class="muted small-note"></p>
       <label>Карта
         <select id="bots-map"></select>
@@ -213,7 +208,7 @@
 </div>
 
 <div id="toast"></div>
-<script src="config.js?v=202612301245"></script>
-<script type="module" src="js/main.js?v=202612301245"></script>
+<script src="config.js?v=202612301308"></script>
+<script type="module" src="js/main.js?v=202612301308"></script>
 </body>
 </html>

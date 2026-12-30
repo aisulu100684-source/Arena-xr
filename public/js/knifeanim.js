@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { bake, read, Inert } from './smooth.js?v=202612301245';
-import { BFLY, BFLY_IDLE, BFLY_HAND } from './bflyanim.js?v=202612301245';
+import { bake, read, Inert } from './smooth.js?v=202612301308';
+import { BFLY, BFLY_IDLE, BFLY_HAND } from './bflyanim.js?v=202612301308';
 
 // Ножи на экране ПК, как в CS2: ведёт кисть, нож — в ней. Позы сняты с кадров роликов CS2 (покой, осмотр с двух сторон, раскрытая ладонь,
 // удары, замах сверху), движение между ними — своё. Всё в системе камеры: X вправо, Y вверх, −Z вперёд, метры.

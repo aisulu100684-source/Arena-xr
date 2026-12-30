@@ -264,10 +264,11 @@ html.touch-play #click-to-play{display:none}
 html.touch .go[data-vr="1"]{display:none}
 
 /* полноэкранный прицел снайперки (как в CS2) */
-#scope-ov{position:absolute;inset:0;pointer-events:none;display:none;background:radial-gradient(circle closest-side,transparent 78%,rgba(0,0,0,.28) 94%,rgba(0,0,0,.85) 99%,#000 100%)}
+/* отдельно от HUD и под ним: сенсорные кнопки должны оставаться видны */
+#scope-ov{position:fixed;inset:0;z-index:4;pointer-events:none;display:none;background:radial-gradient(circle closest-side,transparent 78%,rgba(0,0,0,.28) 94%,rgba(0,0,0,.85) 99%,#000 100%)}
 #scope-ov::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;margin-top:-.5px;background:#000}
 #scope-ov::after{content:'';position:absolute;top:0;bottom:0;left:50%;width:1px;margin-left:-.5px;background:#000}
-body.scoped #scope-ov{display:block}
+body.scoped #hud:not(.hidden)~#scope-ov{display:block}
 body.scoped #crosshair{display:none}
 
 /* ===== режим «Закладка бомбы» ===== */
@@ -370,7 +371,6 @@ html.touch-play #bm-spec{bottom:14px}
 html.touch-play #hud:has(#bm-banner:not(.hidden)) #killfeed{visibility:hidden}
 html.touch-play #score-top{display:none}
 .card.off{opacity:.35;cursor:not-allowed}
-#team-row.hidden{display:none}
 #bm-top i{white-space:nowrap}
 @media (max-width:900px){body.bm #score-top{display:none}}
 @media (max-width:760px){#bm-top i::after{content:''}#bm-top i::before{content:'👤 '}}
@@ -393,3 +393,45 @@ html.touch-play .wc u svg{width:20px;height:20px}
   html.touch-play .t-light,html.touch-play .t-hands{top:74px;width:42px;height:42px}
   html.touch-play .t-jump{bottom:184px}
 }
+
+/* ===== выбор стороны (закладка бомбы) ===== */
+@font-face{font-family:'Sofia XC';font-weight:800;font-display:swap;src:url(assets/fonts/sofia-sans-extra-condensed-cyrillic-800-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Sofia XC';font-weight:800;font-display:swap;src:url(assets/fonts/sofia-sans-extra-condensed-latin-800-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:'Sofia SC';font-weight:700;font-display:swap;src:url(assets/fonts/sofia-sans-semi-condensed-cyrillic-700-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Sofia SC';font-weight:700;font-display:swap;src:url(assets/fonts/sofia-sans-semi-condensed-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+#team-pick{--u:min(1vh,.625vw);--row:min(6.5*var(--u),40*var(--u)/var(--rows) - .7*var(--u));position:fixed;inset:0;z-index:40;display:flex;color:#e9e9e9;font:700 calc(2.6*var(--u))/1.2 'Sofia SC',Inter,'Segoe UI',Roboto,sans-serif;user-select:none;-webkit-user-select:none;transition:opacity .25s}
+#team-pick.done{pointer-events:none}
+#team-pick.out{opacity:0}
+.tp-side,.tp-side:hover{--c:#c9a24b;--g:191,140,40;flex:1;min-width:0;margin:0;padding:calc(6.5*var(--u)) calc(11.1*var(--u)) calc(19.5*var(--u));border:0;border-radius:0;color:inherit;font:inherit;text-align:right;display:flex;justify-content:flex-end;align-items:flex-start;
+ background:linear-gradient(rgba(var(--g),.5),rgba(var(--g),.12) 26%,rgba(var(--g),0) 46%),rgba(12,14,18,.5);transition:none}
+.tp-side[data-team=CT]{--c:#86aede;--g:38,110,170;justify-content:flex-start;text-align:left}
+.tp-side:active,.tp-side.on{background:linear-gradient(rgba(var(--g),.75),rgba(var(--g),.3) 40%,rgba(var(--g),.08) 80%),rgba(12,14,18,.38)}
+@media(hover:hover){.tp-side:hover{background:linear-gradient(rgba(var(--g),.7),rgba(var(--g),.25) 36%,rgba(var(--g),.05) 70%),rgba(12,14,18,.42)}}
+.tp-side:focus-visible{outline:2px solid var(--c);outline-offset:-3px}
+.tp-col{display:block;width:calc(37*var(--u))}
+.tp-emblem{display:block;width:calc(13*var(--u));height:calc(13*var(--u));fill:var(--c);filter:drop-shadow(0 1px 3px rgba(0,0,0,.45))}
+[data-team=T] .tp-emblem{margin-left:auto}
+.tp-col>b{display:block;margin-top:calc(1.2*var(--u));font:800 calc(8*var(--u))/1 'Sofia XC','Roboto Condensed',Impact,sans-serif;text-transform:uppercase;color:#ececec;text-shadow:0 1px 4px rgba(0,0,0,.5);white-space:nowrap}
+.tp-n{display:block;margin-top:calc(.6*var(--u));color:#c3c3c3}
+.tp-side em{display:block;height:calc(4.2*var(--u));padding-top:calc(.8*var(--u));font:800 calc(2.5*var(--u))/1.2 'Sofia XC','Roboto Condensed',sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--c);visibility:hidden}
+.tp-side.on em{visibility:visible}
+.tp-col ul{list-style:none;margin:calc(1.2*var(--u)) 0 0;padding:0;display:grid;gap:calc(.7*var(--u))}
+.tp-col li{display:flex;height:var(--row);background:var(--c);color:#17191c;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.tp-col li i{flex:none;width:var(--row);background:#23262c;color:#8d929a;display:flex;align-items:center;justify-content:center;font-style:normal}
+.tp-col li svg{width:78%;height:78%;fill:var(--c)}
+.tp-col li span{align-self:center;padding:0 calc(1.7*var(--u));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp-col li.free{background:rgba(20,22,26,.5)}
+.tp-col li.me{background:#f1f1f1}
+.tp-col li.me svg{fill:#f1f1f1}
+.tp-bar{position:absolute;left:0;right:0;bottom:0;height:calc(19.5*var(--u));padding:calc(.5*var(--u)) calc(15*var(--u)) 0 calc(11*var(--u));padding-right:max(calc(8*var(--u)),env(safe-area-inset-right));padding-left:max(calc(8*var(--u)),env(safe-area-inset-left));background:rgba(8,9,11,.62);display:flex;align-items:flex-start;gap:calc(1.8*var(--u));pointer-events:none}
+.tp-map{flex:1;height:calc(11*var(--u));display:flex;align-items:center;gap:calc(1.6*var(--u));white-space:nowrap}
+.tp-map svg{width:calc(4.8*var(--u));height:calc(4.8*var(--u));padding:calc(.5*var(--u));box-sizing:border-box;background:linear-gradient(90deg,#c9a24b 50%,#4f7fb5 50%);fill:#fff;border-radius:2px}
+.tp-map span{color:#b5b5b5}
+.tp-btn,.tp-btn:hover{pointer-events:auto;height:calc(11*var(--u));min-height:0;padding:0;display:flex;align-items:center;justify-content:center;gap:calc(2*var(--u));background:rgba(110,110,110,.55);border:1px solid rgba(255,255,255,.22);border-radius:0;color:#efefef;font:700 calc(3*var(--u))/1 'Sofia SC',Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.tp-btn:active{background:rgba(170,170,170,.6)}
+@media(hover:hover){.tp-btn:hover{background:rgba(145,145,145,.6)}}
+.tp-cancel{width:calc(34.7*var(--u))}.tp-auto{width:calc(55.5*var(--u))}
+.done .tp-btn{opacity:.35}
+.tp-btn svg{width:calc(3.6*var(--u));height:calc(3.6*var(--u));fill:#efefef;stroke:#3a3a3a;stroke-width:2.6;stroke-linecap:round}
+.tp-btn svg.ln{fill:none;stroke:#efefef;stroke-width:2.2}
+@media(max-aspect-ratio:1/1){#team-pick{--u:1vw}.tp-side{padding-top:12vh}.tp-map{display:none}.tp-bar{height:auto;padding:1vh 4vw max(2vh,env(safe-area-inset-bottom))}.tp-btn{flex:1;height:48px}}

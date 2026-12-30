@@ -6,23 +6,24 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301245';
-import { TouchControls } from './touch.js?v=202612301245';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301245';
-import { World, MAPS } from './world.js?v=202612301245';
-import { Player } from './player.js?v=202612301245';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301245';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301245';
-import { skinTime, trimArt } from './skins.js?v=202612301245';
-import { ViewAnim } from './viewarms.js?v=202612301245';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301245';
-import { Bot } from './bots.js?v=202612301245';
-import { FX, Audio } from './fx.js?v=202612301245';
-import { HUD } from './hud.js?v=202612301245';
-import { Net } from './net.js?v=202612301245';
-import { initUI, toast } from './ui.js?v=202612301245';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612301245';
-import { FfaMode } from './shop.js?v=202612301245';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301308';
+import { TouchControls } from './touch.js?v=202612301308';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301308';
+import { World, MAPS } from './world.js?v=202612301308';
+import { Player } from './player.js?v=202612301308';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301308';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301308';
+import { skinTime, trimArt } from './skins.js?v=202612301308';
+import { ViewAnim } from './viewarms.js?v=202612301308';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301308';
+import { Bot } from './bots.js?v=202612301308';
+import { FX, Audio } from './fx.js?v=202612301308';
+import { HUD } from './hud.js?v=202612301308';
+import { Net } from './net.js?v=202612301308';
+import { initUI, toast } from './ui.js?v=202612301308';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612301308';
+import { openTeamPick } from './teampick.js?v=202612301308';
+import { FfaMode } from './shop.js?v=202612301308';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -1141,11 +1142,25 @@ async function connectOnline({ name, room, map }) {
 function clearRemotes() { for (const r of remotes.values()) r.dispose(); remotes.clear(); }
 
 // ================= Запуск/пауза =================
-function startGame(mode, vr) {
+const pickCam = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
+// закладка бомбы: сначала экран выбора стороны, за ним видна карта
+function pickTeam(vr) {
+  const v = world.meta.pick;
+  pickCam.position.fromArray(v.pos); pickCam.lookAt(...v.look);
+  state.picking = true; $('menu').classList.add('hidden');
+  if (!vr) touch?.enterFullscreen();
+  openTeamPick({
+    mapName: MAPS[state.mapId]?.name || '', n: settings.bots ?? 5, me: settings.name || 'Вы',
+    onPick: (team) => { state.picking = false; startGame('bomb', vr, team); },
+    onCancel: () => { state.picking = false; $('menu').classList.remove('hidden'); },
+  });
+}
+function startGame(mode, vr, team) {
   audio.ensure();
   if (!state.mapReady) { toast('Карта ещё загружается…'); return; }
   if (mode === 'online' && !net.connected) { toast('Сначала подключитесь к комнате'); return; }
   if (mode === 'bomb' && !world.meta?.sites) { toast('Для закладки бомбы нужна карта «Караван-сарай»'); return; }
+  if (mode === 'bomb' && !team) { pickTeam(vr); return; }
   let xrPromise = null;
   if (vr) xrPromise = enterVR(); // строго в обработчике клика
   bomb.stop(); ffa.stop();
@@ -1162,7 +1177,7 @@ function startGame(mode, vr) {
   if (mode === 'bomb') {
     // команды, раунды, деньги и бомба — в bomb.js (он же расставляет всех по базам и выдаёт оружие)
     clearRemotes(); net.close();
-    bomb.start({ team: settings.team || 'auto', n: settings.bots ?? 5, diff: settings.botDiff ?? 1, vr });
+    bomb.start({ team, n: settings.bots ?? 5, diff: settings.botDiff ?? 1, vr });
   } else {
     respawn();
     hud.setKD(0, 0); hud.setHP(100);
@@ -1686,7 +1701,10 @@ renderer.setAnimationLoop(() => {
     else { renderer.render(scene, camera); renderVM(); }
   } else {
     setScoped(false);
-    renderArsenal(dt);
+    if (state.picking) {
+      pickCam.aspect = innerWidth / innerHeight; pickCam.updateProjectionMatrix();
+      world.sky.position.copy(pickCam.position); renderer.render(scene, pickCam);
+    } else renderArsenal(dt);
   }
 });
 

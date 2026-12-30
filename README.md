@@ -90,6 +90,7 @@ public/js/skins.js   процедурные скины (шейдеры)
 public/js/avatar.js  персонажи, анимации, хитбоксы
 public/js/bots.js    ИИ ботов
 public/js/bomb.js    режим «Закладка бомбы»: раунды, бомба, задачи ботов
+public/js/teampick.js экран выбора стороны перед матчем с бомбой
 public/js/shop.js    деньги и магазин; режим «Каждый сам за себя» с покупкой оружия
 public/js/player.js  движение игрока (ПК и VR)
 public/assets/       модели (glb); реалистичные собираются scripts/build-real-assets.mjs

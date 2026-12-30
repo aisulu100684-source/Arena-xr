@@ -11,7 +11,8 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/caravan.js).
 import * as THREE from 'three';
-import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202612301245';
+import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202612301308';
+import { teamBots } from './teampick.js?v=202612301308';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -126,16 +127,13 @@ export class BombMode extends BuyMode {
   get carrierMe() { return this.active && this.carrier === this.ctx.me; }
 
   // ---------- запуск / остановка ----------
-  start({ team, n, diff, vr }) {
+  start({ team: my, n, diff, vr }) {
     const c = this.ctx, me = c.me;
     this.active = true; this.vr = !!vr;
-    const my = team === 'T' || team === 'CT' ? team : (Math.random() < 0.5 ? 'T' : 'CT'), other = my === 'T' ? 'CT' : 'T';
-    const nMine = Math.floor(n / 2), nOther = n - nMine;
     me.team = my;
     c.clearBots();
-    let i = 0;
-    for (let k = 0; k < nMine; k++) c.addBot(i++, my, true, diff);
-    for (let k = 0; k < nOther; k++) c.addBot(i++, other, false, diff);
+    const t = teamBots(n, my);
+    for (const s of ['T', 'CT']) for (const i of t[s]) c.addBot(i, s, s === my, diff);
     this.ents = [me, ...c.bots];
     if (!this.obj) {
       this.obj = { c4: buildC4(), marker: markerSprite() };
