@@ -1,38 +1,42 @@
 // Карта: загрузка, варианты качества материалов, коллизии (BVH), точки появления, свет и небо.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { loadGLTF } from './assets.js?v=202612311521';
-import { settings } from './settings.js?v=202612311521';
-import { NavGrid } from './nav.js?v=202612311521';
+import { loadGLTF } from './assets.js?v=202612311651';
+import { settings } from './settings.js?v=202612311651';
+import { NavGrid } from './nav.js?v=202612311651';
+import { MapMats } from './mapmat.js?v=202612311651';
+import { REV } from './maps/rev.js?v=202612311651';
+import { META as SANDS } from './maps/meta-sands.js?v=202612311651';
+import { META as CARAVAN } from './maps/meta-caravan.js?v=202612311651';
 
 export const MAPS = {
   sponza: {
     name: 'Палаццо Спонза', desc: 'Детализированный дворец Crytek: арки, колонны, занавеси, внутренний двор',
-    files: ['assets/maps/sponza-lq.glb', 'assets/maps/sponza-hq.glb'], sizes: [4.1e6, 13.3e6],
-    probe: [2.2], skyTop: 0x5e95d6, skyHorizon: 0xd8e4ee, fog: 0xc8d4df,
-    sun: { dir: [0.25, 1, 0.12], color: 0xfff0d8, intensity: 3.4 }, hemi: [0xcfe0ff, 0x6b5a48, 1.15],
-    exclude: (m) => m.material && (m.material.alphaTest > 0 || m.material.transparent),
+    baked: true, size: 3e6,
+    probe: [2.2], skyTop: 0x5e95d6, skyHorizon: 0xdfe4ea, fog: 0xcfd6de,
+    sun: { dir: [0.25, 1, 0.12], color: 0xfff0dc, intensity: 4.6 }, hemi: [0xdfe4ee, 0x9a8466, 1.2],
+    exclude: () => false,
   },
   arena: {
-    name: 'Тренировочная арена', desc: 'Башня, лестницы, мосты и укрытия. Лёгкая карта для слабых настроек',
-    files: ['assets/maps/arena.glb', 'assets/maps/arena.glb'], sizes: [95e3, 95e3],
-    probe: [1.6, 4.2], skyTop: 0x3b6fb5, skyHorizon: 0xcfdced, fog: 0xbfcfe0,
-    sun: { dir: [0.5, 1, 0.3], color: 0xffffff, intensity: 2.6 }, hemi: [0xdde8ff, 0x445566, 1.2],
+    name: 'Тренировочная арена', desc: 'Промзона: башня, лестницы, мосты и укрытия. Самая лёгкая карта',
+    baked: true, size: 1.5e6,
+    probe: [1.6, 4.2], skyTop: 0x3b6fb5, skyHorizon: 0xd6dee6, fog: 0xc6d0da,
+    sun: { dir: [0.5, 0.75, 0.3], color: 0xfff4e4, intensity: 3.6 }, hemi: [0xdfe4ee, 0x8a8d92, 1.2],
     exclude: () => false, connect: false,
   },
   sands: {
     name: 'Пески', desc: 'Пустынный город для закладки бомбы: длинная улица с воротами, площадь с балконом, крытые ходы и двор B',
-    build: (q) => import('./maps/sands.js?v=202612311521').then((m) => m.build(q)),
-    probe: [1.6, 3.2], skyTop: 0x3f7ccb, skyHorizon: 0xeadfc6, fog: 0xe4d7ba,
-    sun: { dir: [0.62, 1, 0.42], color: 0xffeccb, intensity: 3.5 }, hemi: [0xdfe4ee, 0xc09a66, 1.2],
-    exclude: (m) => !!m.userData.noCollide, nav: { step: 1.5, probe: [1.6, 3.4] }, bomb: true, env: 0.16,
+    baked: true, meta: SANDS, size: 3e6,
+    probe: [1.6, 3.2], skyTop: 0x3f7ccb, skyHorizon: 0xeadfc6, fog: 0xd6cdbd,
+    sun: { dir: [0.62, 0.86, 0.42], color: 0xfff0dc, intensity: 3.9 }, hemi: [0xdfe4ee, 0xc09a66, 1.2],
+    exclude: () => false, nav: { step: 1.5, probe: [1.6, 3.4] }, bomb: true, env: 0.16,
   },
   caravan: {
     name: 'Караван-сарай', desc: 'Своя пустынная карта для закладки бомбы: двор A, рынок B, галерея, площадь с колодцем',
-    build: (q) => import('./maps/caravan.js?v=202612311521').then((m) => m.build(q)),
-    probe: [1.6, 3.2], skyTop: 0x4a7fc1, skyHorizon: 0xe8dcc4, fog: 0xe0d4bc,
-    sun: { dir: [0.45, 1, 0.35], color: 0xfff1d6, intensity: 3.2 }, hemi: [0xcfe0ff, 0x9a8466, 1.1],
-    exclude: (m) => !!m.userData.noCollide, nav: { step: 1.5, probe: [1.6, 3.2] }, bomb: true, env: 0.16,
+    baked: true, meta: CARAVAN, size: 3e6,
+    probe: [1.6, 3.2], skyTop: 0x4a7fc1, skyHorizon: 0xe8dcc4, fog: 0xd8cfc0,
+    sun: { dir: [0.45, 0.8, 0.35], color: 0xffeed8, intensity: 3.9 }, hemi: [0xdfe4ee, 0xc09a66, 1.2],
+    exclude: () => false, nav: { step: 1.5, probe: [1.6, 3.2] }, bomb: true, env: 0.16,
   },
 };
 
@@ -60,13 +64,20 @@ export class World {
 
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) } },
-      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }',
-      fragmentShader: `uniform vec3 top, horizon, sunDir; varying vec3 vDir;
+      uniforms: { map: { value: null }, useMap: { value: 0 }, top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) } },
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }',
+      fragmentShader: `uniform vec3 top, horizon, sunDir; uniform sampler2D map; uniform float useMap; varying vec3 vDir;
         void main(){ float h = clamp(vDir.y,0.0,1.0); vec3 c = mix(horizon, top, pow(h,0.55));
           if(vDir.y<0.0) c = mix(horizon, horizon*0.55, clamp(-vDir.y*3.0,0.0,1.0));
           float s = max(dot(normalize(vDir), normalize(sunDir)),0.0); c += vec3(1.0,0.9,0.7)*(pow(s,600.0)*4.0 + pow(s,12.0)*0.25);
-          gl_FragColor = vec4(c,1.0); }`
+          if(useMap>0.5){ vec3 d = normalize(vDir); float el = asin(clamp(d.y,-1.0,1.0))/1.5707963; vec2 uv = vec2(atan(d.z,d.x)/6.2831853+0.5, 1.0-clamp(el,0.004,0.998));
+            vec2 dx = dFdx(uv), dy = dFdy(uv); dx.x -= floor(dx.x+0.5); dy.x -= floor(dy.x+0.5); c = textureGrad(map, uv, dx, dy).rgb*2.4;
+            c = mix(c, horizon, smoothstep(0.09,-0.005,d.y)*0.8); float s2 = max(dot(d,normalize(sunDir)),0.0); c += vec3(1.0,0.93,0.8)*(smoothstep(0.99993,0.99997,s2)*18.0+pow(s2,900.0)*1.2+pow(s2,40.0)*0.10); }
+          gl_FragColor = vec4(c,1.0);
+          if(useMap>0.5){
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          } }`
     }));
     this.sky.frustumCulled = false; this.sky.renderOrder = -1;
     this.group.add(this.sky);
@@ -79,25 +90,28 @@ export class World {
     const tok = this.loadTok = (this.loadTok || 0) + 1;
     if (this.key === key) return;
     // карта из файла (glTF) или построенная кодом (своя карта: план, дома, текстуры на canvas)
-    const made = cfg.build ? await cfg.build(tex) : { root: (await loadGLTF(cfg.files[tex], cfg.sizes[tex])).scene, meta: null };
+    const made = cfg.baked ? await this.loadBaked(id, cfg, tex) : cfg.build ? await cfg.build(tex) : { root: (await loadGLTF(cfg.files[tex], cfg.sizes[tex])).scene, meta: null };
     // пока грузилась эта карта, игрок выбрал другую — опоздавшая загрузка не должна подменить новую
-    if (tok !== this.loadTok) { if (made.root.userData.built) disposeTree(made.root); return; }
+    if (tok !== this.loadTok) { made.mats?.dispose(); if (made.root.userData.built) disposeTree(made.root); return; }
     if (this.root) { this.group.remove(this.root); if (this.root.userData.built) disposeTree(this.root); }
-    this.id = id; this.key = key; this.cfg = cfg; this.meta = made.meta;
+    if (this.mats) this.mats.dispose();
+    this.mats = made.mats || null; this.id = id; this.key = key; this.cfg = cfg; this.meta = made.meta;
     this.root = made.root;
     this.group.add(this.root);
     this.root.updateMatrixWorld(true);
     for (const v of this.matVariants.values()) for (const m of Object.values(v)) m.dispose();
     this.matVariants.clear();
     this.root.traverse((o) => {
-      if (!o.isMesh) return;
+      if (!o.isMesh || this.mats) return;
       o.castShadow = true; o.receiveShadow = true;
       o.userData.origMat = o.userData.origMat || o.material;
       const m = o.userData.origMat;
       if (m.alphaTest > 0) { m.alphaToCoverage = true; }
     });
     // границы карты — без дальнего фона (домов за стенами)
-    this.bounds = new THREE.Box3(); this.root.traverse((o) => { if (o.isMesh && !o.userData.backdrop) this.bounds.expandByObject(o, false); });
+    this.bounds = new THREE.Box3(); this.root.traverse((o) => { if (o.isMesh && !o.userData.backdrop && (!this.mats || o.userData.collider)) this.bounds.expandByObject(o, false); });
+    this.details = null; this._cx = null;
+    if (this.mats) { this.details = []; this.root.traverse((o) => { if (o.isMesh && o.userData.mode === 1) { const s = new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere()); this.details.push([o, s.center, s.radius]); } }); }
     this.center = this.bounds.getCenter(new THREE.Vector3());
     this.size = this.bounds.getSize(new THREE.Vector3());
     this.killY = this.bounds.min.y - 15;
@@ -108,10 +122,24 @@ export class World {
     this.applyQuality();
   }
 
+  // готовая карта: геометрия и просчитанный свет (scripts/maps), фотографические материалы
+  async loadBaked(id, cfg, hq) {
+    const g = await loadGLTF(`assets/maps/${id}.glb?v=${REV[id] || 0}`, cfg.size || 3e6), root = g.scene, names = new Set();
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      o.userData.mode ??= o.parent?.userData.mode; if (!o.userData.name) o.userData.name = o.material.name;
+      const m = o.userData.mode; o.userData.backdrop = m === 2; o.userData.collider = m === 3; if (m === 3) o.visible = false; else names.add(o.userData.name);
+    });
+    const mats = new MapMats(id, !!hq, root.userData.giMax || 2);
+    const [, sky] = await Promise.all([mats.load([...names]), mats.get(`assets/maps/${cfg.sky || id}-sky${hq ? '' : '-s'}.webp?v=${REV[id] || 0}`, { raw: true, flat: true, color: true })]);
+    mats.sky = sky; sky.wrapS = THREE.RepeatWrapping; sky.flipY = false;
+    return { root, meta: cfg.meta || null, mats };
+  }
+
   buildCollider(cfg) {
     const parts = []; let total = 0;
     this.root.traverse((o) => {
-      if (!o.isMesh || cfg.exclude(o)) return;
+      if (!o.isMesh || (this.mats ? !o.userData.collider : cfg.exclude(o))) return;
       const g = o.geometry, idx = g.index, count = idx ? idx.count : g.attributes.position.count;
       parts.push({ o, pos: g.attributes.position, idx, count }); total += count;
     });
@@ -247,7 +275,8 @@ export class World {
     sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 0.5; sc.far = r * 4; sc.updateProjectionMatrix();
     this.sky.material.uniforms.top.value.set(cfg.skyTop);
     this.sky.material.uniforms.horizon.value.set(cfg.skyHorizon);
-    this.sky.material.uniforms.sunDir.value.copy(dir);
+    this.sunDir = dir.clone();
+    const u = this.sky.material.uniforms; u.sunDir.value.copy(dir); u.map.value = this.mats?.sky || null; u.useMap.value = this.mats ? 1 : 0;
     this.scene.fog = new THREE.Fog(cfg.fog, 30, 200);
     this.scene.background = new THREE.Color(cfg.skyHorizon);
   }
@@ -265,11 +294,36 @@ export class World {
     return v[q];
   }
 
+  // освещена ли точка солнцем
+  inSun(p) { return !this.bvh || !this.sunDir || !this.raycast(p, this.sunDir, 90); }
+
+  // тень от солнца на готовых картах — только от игроков и ботов: кадр теней идёт за игроком и поэтому чёткий
+  followShadow(p) {
+    if (!this.mats || !this.sun.castShadow) return;
+    const r = 26, sc = this.sun.shadow.camera, st = 2; const x = Math.round(p.x / st) * st, y = Math.round(p.y / st) * st, z = Math.round(p.z / st) * st;
+    if (sc.right !== r) { sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 1; sc.far = 120; sc.updateProjectionMatrix(); }
+    this.sun.target.position.set(x, y, z); this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir, 60);
+  }
+
+  // на открытых готовых картах видно всю улицу до конца даже на слабых настройках: дальние дома недорогие
+  viewDist() { return this.mats ? Math.max(settings.drawDist, 260) : settings.drawDist; }
+  // мелочь (ставни, провода, предметы) далеко не рисуем: на слабых настройках — от 55 м
+  cullDetails(p) {
+    if (!this.details || (this._cx === (p.x | 0) && this._cz === (p.z | 0) && this._cq === settings.shader)) return;
+    this._cx = p.x | 0; this._cz = p.z | 0; this._cq = settings.shader; const D = settings.shader ? 95 : 55;
+    for (const [o, c, r] of this.details) o.visible = Math.hypot(c.x - p.x, c.z - p.z) - r < D;
+  }
+
   applyQuality(envTexture) {
     if (!this.root) return;
     const q = settings.shader;
     const aniso = Math.min(settings.aniso, this.renderer.capabilities.getMaxAnisotropy());
-    this.root.traverse((o) => {
+    if (this.mats) {
+      this.root.traverse((o) => { if (!o.isMesh || o.userData.collider) return; o.material = this.mats.material(o.userData.name, o.userData.mode, q); o.castShadow = false; o.receiveShadow = settings.shadows > 0; });
+      const an = Math.min(Math.max(settings.aniso, 4), this.renderer.capabilities.getMaxAnisotropy());
+      this.mats.textures().then((L) => { for (const t of L) if (t.anisotropy !== an && t.wrapS === THREE.RepeatWrapping) { t.anisotropy = an; t.needsUpdate = true; } });
+      this.mats.U.farLight.value.copy(this.sun.color).multiplyScalar(0.25).add(new THREE.Color(this.cfg.farLight ?? 0x9fb0c8));
+    } else this.root.traverse((o) => {
       if (!o.isMesh) return;
       const orig = o.userData.origMat;
       o.material = this.variant(orig, q);
@@ -288,7 +342,8 @@ export class World {
     }
     this.scene.environment = q === 3 && envTexture ? envTexture : null;
     this.scene.environmentIntensity = this.cfg.env ?? 1;   // на открытых солнечных картах студийный свет слабее — иначе всё белое
-    if (this.scene.fog) { this.scene.fog.near = settings.drawDist * 0.3; this.scene.fog.far = settings.drawDist; }
-    this.sky.scale.setScalar(settings.drawDist * 0.9);
+    const vd = this.viewDist();
+    if (this.scene.fog) { this.scene.fog.near = this.mats ? 35 : vd * 0.3; this.scene.fog.far = this.mats ? 420 : vd; }
+    this.sky.scale.setScalar(vd * 0.9);
   }
 }

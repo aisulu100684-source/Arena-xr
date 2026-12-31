@@ -6,28 +6,28 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612311521';
-import { TouchControls } from './touch.js?v=202612311521';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612311521';
-import { World, MAPS } from './world.js?v=202612311521';
-import { Player } from './player.js?v=202612311521';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612311521';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612311521';
-import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612311521';
-import { FIRE_DEAGLE } from './deagle.js?v=202612311521';
-import { ViewAnim } from './viewarms.js?v=202612311521';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612311521';
-import { Bot } from './bots.js?v=202612311521';
-import { NetTrack } from './nettrack.js?v=202612311521';
-import { FX } from './fx.js?v=202612311521';
-import { Audio } from './sound.js?v=202612311521';
-import { HUD } from './hud.js?v=202612311521';
-import { Net } from './net.js?v=202612311521';
-import { initUI, toast } from './ui.js?v=202612311521';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612311521';
-import { BombNet } from './bombnet.js?v=202612311521';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612311521';
-import { FfaMode } from './shop.js?v=202612311521';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612311651';
+import { TouchControls } from './touch.js?v=202612311651';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612311651';
+import { World, MAPS } from './world.js?v=202612311651';
+import { Player } from './player.js?v=202612311651';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612311651';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612311651';
+import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612311651';
+import { FIRE_DEAGLE } from './deagle.js?v=202612311651';
+import { ViewAnim } from './viewarms.js?v=202612311651';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612311651';
+import { Bot } from './bots.js?v=202612311651';
+import { NetTrack } from './nettrack.js?v=202612311651';
+import { FX } from './fx.js?v=202612311651';
+import { Audio } from './sound.js?v=202612311651';
+import { HUD } from './hud.js?v=202612311651';
+import { Net } from './net.js?v=202612311651';
+import { initUI, toast } from './ui.js?v=202612311651';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612311651';
+import { BombNet } from './bombnet.js?v=202612311651';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612311651';
+import { FfaMode } from './shop.js?v=202612311651';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -1436,7 +1436,7 @@ function updateGame(dt, now, real = dt) {
     syncDesktopCam();
     const zoom = 1 + ((wm.sightInfo.iron || wm.sightInfo.dot || isFullScope(wm) ? wm.zoom : 1.25) - 1) * W.ads;
     const fov = fitFov(settings.fov) / zoom;
-    if (Math.abs(camera.fov - fov) > 0.01 || camera.far !== settings.drawDist) { camera.fov = fov; camera.far = settings.drawDist; camera.updateProjectionMatrix(); }
+    if (Math.abs(camera.fov - fov) > 0.01 || camera.far !== world.viewDist()) { camera.fov = fov; camera.far = world.viewDist(); camera.updateProjectionMatrix(); }
     // положение оружия: от бедра -> к прицелу
     W.bob += dt * (player.onGround ? player.moving * 9.5 : 0);   // фаза шага ножа
     if (wm.c4) {
@@ -1699,7 +1699,7 @@ function applyGraphics(key) {
     scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); });
   }
   world.applyQuality(envMap);
-  camera.far = settings.drawDist; camera.fov = fitFov(settings.fov); camera.updateProjectionMatrix();
+  camera.far = world.viewDist(); camera.fov = fitFov(settings.fov); camera.updateProjectionMatrix();
   audio.setVolume(settings.volume);
   if (settings.envMap !== lastEnvFlag || settings.scopeRes !== lastScopeRes) { lastEnvFlag = settings.envMap; lastScopeRes = settings.scopeRes; rebuildWeapons(); }
   if (state.vr) renderer.xr.setFoveation(settings.foveation);
@@ -1786,11 +1786,12 @@ renderer.setAnimationLoop(() => {
   touch?.setActive(state.running && !state.paused && !state.vr);
   fpsN++; fpsT += dt; if (fpsT >= 1) { hud.setFps(settings.showFps ? fpsN : 0); fpsN = 0; fpsT = 0; }
   if (state.running) {
+    viewer.inSun ||= (p) => world.inSun(p); viewer.shadows = settings.shadows > 0;
     camera.getWorldPosition(viewer.pos); viewer.lodDist = settings.shader >= 2 ? 18 : 9;
     // dbg.steps — автотесты: несколько шагов игры за кадр (медленный программный рендер)
     if (!state.paused || state.mode === 'online') for (let i = 0, n = dbg.steps || 1; i < n; i++) updateGame(state.paused ? 0 : dt, now, dt);
     fx.update(dt, viewer.pos); hud.update(dt);
-    world.sky.position.copy(rig.position);
+    world.sky.position.copy(rig.position); world.followShadow(rig.position); world.cullDetails(rig.position);
     const wm = curModel();
     setScoped(player.alive && isFullScope(wm) && W.ads > 0.85);
     if (wm.scope && player.alive && !isFullScope(wm) && (state.vr || W.ads > 0.3)) {

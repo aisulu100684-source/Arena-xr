@@ -2,9 +2,9 @@
 // руки держат оружие через IK, корпус наклоняется по направлению взгляда, хитбоксы, ник.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612311521';
-import { buildWeapon, disposeWeapon, WEAPONS } from './weapons.js?v=202612311521';
-import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr, setSoldierCamo } from './charmat.js?v=202612311521';
+import { assets } from './assets.js?v=202612311651';
+import { buildWeapon, disposeWeapon, WEAPONS } from './weapons.js?v=202612311651';
+import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr, setSoldierCamo } from './charmat.js?v=202612311651';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _seg = new THREE.Line3(), _cp = new THREE.Vector3(), _rp = new THREE.Vector3();
 const _sa = new THREE.Vector3(), _sb = new THREE.Vector3();
@@ -59,6 +59,17 @@ export function solveArm(upper, fore, hand, target, pole) {
   aimBone(fore, _H, _T);
 }
 
+// мягкая тень под ногами: без неё на слабых настройках солдат будто висит в воздухе
+let _blob = null;
+function blobShadow() {
+  if (!_blob) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 3, 32, 32, 31);
+    r.addColorStop(0, 'rgba(0,0,0,0.62)'); r.addColorStop(0.45, 'rgba(0,0,0,0.34)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    _blob = { geo: new THREE.PlaneGeometry(1.15, 1.15).rotateX(-Math.PI / 2), mat: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) };
+  }
+  const m = new THREE.Mesh(_blob.geo, _blob.mat); m.position.y = 0.025; m.renderOrder = 1; return m;
+}
+
 export class Avatar {
   constructor(scene, { name = 'Игрок', bot = false, envMap = null, camo = null, tagColor = null } = {}) {
     this.scene = scene; this.envMap = envMap; this.bot = bot; this.name = name;
@@ -91,6 +102,7 @@ export class Avatar {
     this.armR = [bn('DEF-upper_arm.R'), bn('DEF-forearm.R'), bn('DEF-hand.R'), bn('DEF-f_middle.01.R')];
     this.armL = [bn('DEF-upper_arm.L'), bn('DEF-forearm.L'), bn('DEF-hand.L'), bn('DEF-f_middle.01.L')];
 
+    this.blob = blobShadow(); this.root.add(this.blob);
     this.mixer = new THREE.AnimationMixer(this.model);
     this.actions = {};
     for (const clip of src.animations) this.actions[clip.name] = this.mixer.clipAction(clip);
@@ -164,6 +176,9 @@ export class Avatar {
     if (st.shooting) this.shootT = 0.12;
     this.shootT = Math.max(0, this.shootT - dt);
 
+    // в тени дома солдат темнее: луч к солнцу от груди, раз в ~0,1 с
+    if (viewer.inSun && (this._sunT = (this._sunT ?? Math.random() * 0.1) - dt) <= 0) { this._sunT = 0.1; this._sun = viewer.inSun(_v.copy(st.pos).setY(st.pos.y + 1.2)) ? 1 : 0; }
+    { const u = this.mat?.userData.charUniforms?.uSun; if (u) u.value += ((this._sun ?? 1) - u.value) * Math.min(1, dt * 9); }
     if (this.alive) this.locomotion(st);
     this.mixer.update(dt);
     // детализация: близко — подробная модель, далеко — облегчённая
@@ -178,6 +193,7 @@ export class Avatar {
     if (this.weapon) this.weapon.group.visible = this.alive;
     const ch = this.weapon?.charm;   // брелок качается только у тех, кто рядом
     if (ch) { const near = this.alive && this.root.position.distanceTo(viewer.pos) < 11; if (near && !ch.root.visible) ch.reset(); ch.root.visible = near; if (near) { this.weapon.group.updateWorldMatrix(true, false); ch.update(dt, this.weapon.group); } }
+    this.blob.visible = this.alive && !viewer.shadows;
     this.tag.position.y = this.crouch ? 1.65 : 2.1;
     this.tag.visible = this.alive && !this.hideTag;   // в режиме бомбы имена видны только у своих
   }

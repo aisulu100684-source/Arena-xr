@@ -1,16 +1,11 @@
 #!/usr/bin/env bash
-# Как были подготовлены карты (нужно только если хотите пересобрать их из исходников).
-# Исходник Sponza: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Sponza
-# Использование: bash scripts/build-maps.sh путь/к/Sponza.gltf
+# Пересборка карт из исходников (нужна, только если вы меняете карты в scripts/maps).
+#   bash scripts/build-maps.sh <sands|caravan|arena|sponza> <рабочая папка> [папка исходника Sponza]
+# Нужны: node, npm-пакет meshoptimizer (MESHOPT=путь к index.js) и python с numpy, opencv-python, embreex, pyoidn.
+# В рабочей папке должны лежать albedo.json (его пишет textures.py) и <карта>_sky.npy (его пишет sky.py).
+# Черновой расчёт света — добавьте FAST=1 (около минуты, начисто — 3–5 минут).
 set -euo pipefail
-SRC="${1:?Укажите путь к Sponza.gltf}"
-OUT=public/assets/maps
-TMP=$(mktemp -d)
-npx gltf-transform resize "$SRC" "$TMP/hq1.glb" --width 1024 --height 1024
-npx gltf-transform webp "$TMP/hq1.glb" "$TMP/hq2.glb" --quality 82
-npx gltf-transform meshopt "$TMP/hq2.glb" "$OUT/sponza-hq.glb"
-npx gltf-transform resize "$SRC" "$TMP/lq1.glb" --width 512 --height 512
-npx gltf-transform webp "$TMP/lq1.glb" "$TMP/lq2.glb" --quality 75
-npx gltf-transform meshopt "$TMP/lq2.glb" "$OUT/sponza-lq.glb"
-rm -rf "$TMP"
-echo "Готово: $OUT/sponza-hq.glb и $OUT/sponza-lq.glb"
+M="${1:?Укажите карту}"; W="${2:?Укажите рабочую папку}"; S="$(cd "$(dirname "$0")" && pwd)/maps"; OUT="$S/../../public/assets/maps"
+if [ "$M" = sponza ]; then python3 "$S/sponza.py" "${3:?Папка с Sponza.gltf (Khronos glTF-Sample-Assets)}" "$W" "$OUT/tex"; else node "$S/dump.mjs" "$M" "$W"; fi
+python3 "$S/bake.py" "$M" "$W" ${FAST:+--fast}
+python3 "$S/pack.py" "$M" "$W" "$OUT"

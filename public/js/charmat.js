@@ -4,7 +4,7 @@
 // Шейдер красит роли в цвета камуфляжа, прячет невыбранные детали и меняет тон кожи,
 // поэтому из одной модели получается много разных бойцов.
 import * as THREE from 'three';
-import { IS_MOBILE } from './settings.js?v=202612311521';
+import { IS_MOBILE } from './settings.js?v=202612311651';
 
 export const ROLES = ['skin', 'uniform', 'gloves', 'pants', 'boots', 'mask', 'helmet', 'visor', 'vest', 'webbing', 'accent', 'eyes', 'metal'];
 const TINTED = ['uniform', 'gloves', 'pants', 'boots', 'mask', 'helmet', 'vest', 'webbing', 'accent'];
@@ -103,7 +103,7 @@ export function makeSoldierMaterial(src, opts = {}) {
     uPal: { value: pal }, uTint: { value: TINT_MASK }, uHideParts: { value: HIDE_VARIANTS[(seed >>> 7) % 3] },
     uSkinTone: { value: new THREE.Vector3(...face) }, uHair: { value: new THREE.Vector3(...HAIR[(seed >>> 11) % HAIR.length]) },
     uVariant: { value: (seed % 997) / 997 }, uFlash: { value: 0 },
-    uArms: { value: 0 }, uGlove: { value: new THREE.Vector4(0, 0, 0, 0) }, uGlA: { value: new THREE.Vector3() }, uGlB: { value: new THREE.Vector3() }, uGlC: { value: new THREE.Vector3() }, uGlD: { value: new THREE.Vector3() },
+    uSun: { value: 1 }, uArms: { value: 0 }, uGlove: { value: new THREE.Vector4(0, 0, 0, 0) }, uGlA: { value: new THREE.Vector3() }, uGlB: { value: new THREE.Vector3() }, uGlC: { value: new THREE.Vector3() }, uGlD: { value: new THREE.Vector3() },
   };
   const m = src.clone();
   m.userData.charUniforms = u;
@@ -112,7 +112,7 @@ export function makeSoldierMaterial(src, opts = {}) {
     patchVertex(sh, u);
     sh.fragmentShader = /* glsl */`
 uniform vec3 uPal[16]; uniform int uTint; uniform vec3 uSkinTone, uHair; uniform float uVariant, uFlash;
-uniform float uArms; uniform vec4 uGlove; uniform vec3 uGlA, uGlB, uGlC, uGlD;
+uniform float uArms, uSun; uniform vec4 uGlove; uniform vec3 uGlA, uGlB, uGlC, uGlD;
 varying vec4 vGlove;
 varying vec3 vGlove2;
 varying float vRole;
@@ -141,6 +141,7 @@ float ch_tri(vec2 p) {
 float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(ch_hash(i), ch_hash(i+vec2(1,0)), f.x), mix(ch_hash(i+vec2(0,1)), ch_hash(i+vec2(1,1)), f.x), f.y); }
 ` + sh.fragmentShader
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= uSun;').replace('irradiance += getHemisphereLightIrradiance', 'irradiance += ( uArms > 0.5 ? 1.0 : mix( 1.35, 1.5, uSun ) ) * getHemisphereLightIrradiance'))
       .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
   int role = int(vRole + 0.5);
   bool chSkin = role == 0;
@@ -287,7 +288,7 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5 && uGlove.x > 9.5 && uGlove.x < 10.5) normal = nonPerturbedNormal;\n  if (glOn > 0.5) {\n    normal = ch_bump(-vViewPosition, normal, glH, faceDirection);\n    vec3 nx = dFdx(normal), ny = dFdy(normal);   // где рельеф мельче пикселя — блик шире и слабее, без искр\n    roughnessFactor = sqrt(min(1.0, roughnessFactor * roughnessFactor + min(0.5, 0.8 * (dot(nx, nx) + dot(ny, ny)))));\n  }')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.15, 0.1) * uFlash;');
   };
-  m.customProgramCacheKey = () => 'soldier-v17';
+  m.customProgramCacheKey = () => 'soldier-v18';
   return m;
 }
 

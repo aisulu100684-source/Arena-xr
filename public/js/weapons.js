@@ -1,12 +1,12 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612311521';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612311521';
-import { DGL_SLIDE, DGL_CYC } from './deagle.js?v=202612311521';
-import { buildKnife, KNIVES } from './knife.js?v=202612311521';
-import { settings, IS_MOBILE } from './settings.js?v=202612311521';
-import { attachCharm, CHARM_BY_ID } from './charms.js?v=202612311521';
-import { GLOVE_IDS } from './charmat.js?v=202612311521';
+import { assets } from './assets.js?v=202612311651';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612311651';
+import { DGL_SLIDE, DGL_CYC } from './deagle.js?v=202612311651';
+import { buildKnife, KNIVES } from './knife.js?v=202612311651';
+import { settings, IS_MOBILE } from './settings.js?v=202612311651';
+import { attachCharm, CHARM_BY_ID } from './charms.js?v=202612311651';
+import { GLOVE_IDS } from './charmat.js?v=202612311651';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 export const PRIMARIES = ['ak', 'm4', 'sniper', 'smg', 'shotgun'];   // основное оружие: при себе только одно
@@ -614,7 +614,7 @@ export function updateScope(wm, renderer, scene, eye, hideList, mirror = false) 
   const dist = THREE.MathUtils.clamp(eye.distanceTo(_p), 0.06, 0.14);
   const lensAng = 2 * Math.atan(sc.radiusM / dist);
   sc.cam.fov = THREE.MathUtils.radToDeg(lensAng) / sc.zoom;
-  sc.cam.far = settings.drawDist;
+  sc.cam.far = Math.max(settings.drawDist, 240);
   sc.cam.position.copy(_p).addScaledVector(_ax, 0.02);
   sc.cam.quaternion.copy(_q);
   sc.cam.updateProjectionMatrix();
