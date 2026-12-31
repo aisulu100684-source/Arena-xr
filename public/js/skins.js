@@ -1,7 +1,7 @@
 // Процедурные скины оружия: узор считается в шейдере по координатам модели,
 // поэтому работает на моделях без UV-развёртки и выглядит одинаково у всех игроков.
 import * as THREE from 'three';
-import { IS_MOBILE } from './settings.js?v=202612310712';
+import { IS_MOBILE } from './settings.js?v=202612310740';
 
 export const SKINS = [
   { id: 'default', name: 'Заводской', type: 0, css: 'linear-gradient(135deg,#2b2f33,#14171a)' },
@@ -200,6 +200,7 @@ export function makeTexturedSkinMaterial(skinId, src, envMap) {
   if (texCache.has(key)) return texCache.get(key);
   const mat = src.clone();
   mat.envMap = envMap; mat.envMapIntensity = skin.type === 5 ? 1.4 : 0.8;
+  if (skin.type === 0 && src.userData.steel) { mat.color.fromArray(src.userData.steel); mat.envMapIntensity = 0.7; }   // Desert Eagle: заводская сталь темнее, как в CS2
   if (skin.type !== 0) {
     const cols = skin.c.map(h => new THREE.Color(h));
     const uniforms = {

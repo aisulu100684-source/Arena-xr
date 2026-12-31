@@ -6,26 +6,27 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612310712';
-import { TouchControls } from './touch.js?v=202612310712';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612310712';
-import { World, MAPS } from './world.js?v=202612310712';
-import { Player } from './player.js?v=202612310712';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612310712';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612310712';
-import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612310712';
-import { ViewAnim } from './viewarms.js?v=202612310712';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612310712';
-import { Bot } from './bots.js?v=202612310712';
-import { NetTrack } from './nettrack.js?v=202612310712';
-import { FX, Audio } from './fx.js?v=202612310712';
-import { HUD } from './hud.js?v=202612310712';
-import { Net } from './net.js?v=202612310712';
-import { initUI, toast } from './ui.js?v=202612310712';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612310712';
-import { BombNet } from './bombnet.js?v=202612310712';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612310712';
-import { FfaMode } from './shop.js?v=202612310712';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612310740';
+import { TouchControls } from './touch.js?v=202612310740';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612310740';
+import { World, MAPS } from './world.js?v=202612310740';
+import { Player } from './player.js?v=202612310740';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612310740';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612310740';
+import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612310740';
+import { FIRE_DEAGLE } from './deagle.js?v=202612310740';
+import { ViewAnim } from './viewarms.js?v=202612310740';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612310740';
+import { Bot } from './bots.js?v=202612310740';
+import { NetTrack } from './nettrack.js?v=202612310740';
+import { FX, Audio } from './fx.js?v=202612310740';
+import { HUD } from './hud.js?v=202612310740';
+import { Net } from './net.js?v=202612310740';
+import { initUI, toast } from './ui.js?v=202612310740';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612310740';
+import { BombNet } from './bombnet.js?v=202612310740';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612310740';
+import { FfaMode } from './shop.js?v=202612310740';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -336,7 +337,7 @@ const _bq = new THREE.Quaternion(), _bv = new THREE.Vector3();
 function queueBrass(wm, id, now = false) {
   if (state.vr || ((id === 'sniper' || id === 'shotgun') && !now)) return;   // у дробовика и снайперки гильза выходит при передёргивании
   if (wm.ej === undefined) wm.ej = wm.group.getObjectByName('M_Ejection') || null;
-  if (wm.ej) BRASS.pend.push({ t: now ? 0 : wm.vkind === 'usps' ? 0.058 : 0.065, ej: wm.ej, sg: id === 'shotgun' });
+  if (wm.ej) BRASS.pend.push({ t: now ? 0 : wm.vkind === 'usps' ? 0.058 : wm.vkind === 'deagle' ? 0.045 : 0.065, ej: wm.ej, sg: id === 'shotgun' });
 }
 // стреляная гильза дробовика: красный пластик и латунное донце
 function shellMesh() {
@@ -492,7 +493,7 @@ function equipId(id, silent) {
     if (!state.vr && !wm.c4) {
       const d = vanim.play('draw', { empty: !wm.melee && W.ammo[id] === 0 }), r = vanim.clip?.ready;
       if (r) W.nextShot = Math.max(W.nextShot, performance.now() / 1000 + d * r);
-      if ((wm.vkind === 'usps' || id === 'sniper') && vanim.clip) W.kick = 0;   // USP-S: клип доставания по видео сам ведёт пистолет от края экрана — без толчка
+      if ((wm.vkind || id === 'sniper') && vanim.clip) W.kick = 0;   // USP-S: клип доставания по видео сам ведёт пистолет от края экрана — без толчка
     }
   }
   if (wm.c4) wm.drawT = 0;
@@ -965,6 +966,13 @@ function fire(now, heavy = false, pressed = true) {   // pressed — кнопк�
       const k = rec / 1.3, dp = 0.0096 * k * adsK;
       W.burstN = 1; W.lastShotT = now; W.recDelay = 0.06;
       W.recTP += dp; W.recP += dp * 0.6;
+      W.fireT = 0; W.fireK = 1;
+      W.kick += 0.018 * rec * W.ads; W.kickRot += 0.035 * rec * W.ads;
+    } else if (wm.vkind === 'deagle') {
+      // Desert Eagle, как в CS2: камеру сильно подбрасывает и она возвращается сама, пистолет проигрывает свой клип выстрела
+      const dp = 0.0125 * rec * adsK;
+      W.burstN = 1; W.lastShotT = now; W.recDelay = 0.09;
+      W.recTP += dp; W.recP += dp * 0.7;
       W.fireT = 0; W.fireK = 1;
       W.kick += 0.018 * rec * W.ads; W.kickRot += 0.035 * rec * W.ads;
     } else if (id === 'sniper' && vanim) {
@@ -1446,7 +1454,7 @@ function updateGame(dt, now, real = dt) {
     }
     // клип выстрела автомата у бедра (в прицеле — прежний толчок)
     if (W.fireT >= 0) {
-      const a = W.fireK * (1 - W.ads), C = wm.vkind === 'usps' ? FIRE_USPS : FIRE_CLIP;
+      const a = W.fireK * (1 - W.ads), C = wm.vkind === 'usps' ? FIRE_USPS : wm.vkind === 'deagle' ? FIRE_DEAGLE : FIRE_CLIP;
       if (a > 0.001 && !wm.melee) fireClip(g, C, W.fireT, a);
       if (!dbg.freeze) W.fireT += dt;
       if (W.fireT > fireEnd(C)) W.fireT = -1;

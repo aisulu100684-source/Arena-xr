@@ -5,11 +5,12 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612310712';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612310712';
-import { solveArm } from './avatar.js?v=202612310712';
-import { Inert } from './smooth.js?v=202612310712';
-import { uspsMech } from './weapons.js?v=202612310712';
+import { assets, loadGLTF } from './assets.js?v=202612310740';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612310740';
+import { solveArm } from './avatar.js?v=202612310740';
+import { Inert } from './smooth.js?v=202612310740';
+import { deagleDraw, deagleReload, deagleInspect, DGL_R, DGL_RS, DGL_L, DGL_HAND, DGL_PIV } from './deagle.js?v=202612310740';
+import { uspsMech, deagleMech } from './weapons.js?v=202612310740';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -248,12 +249,14 @@ const REST = [0, 0, 0, 0, 0, 0];
 // где стоит опорная точка и как повёрнуто оружие (порядок YXZ: рыск вокруг вертикали камеры, + — ствол влево; тангаж — ствол вверх;
 // крен вокруг ствола, + — верх влево). 'R' — поза покоя, сдвиг от неё: [t, 'R', dx, dy, dz, рыск, тангаж, крен].
 // Большие повороты идут кватернионами, поэтому осмотр не «кувыркается».
+const _rx = new THREE.Quaternion();
 function absTrack(c, wm) {
   const hr = wm.hipRot || [0, 0, 0], rq = new THREE.Quaternion().setFromEuler(new THREE.Euler(hr[0], 0.035 + hr[1], hr[2] - 0.03));
   const piv = V(...c.abs.c), rp = piv.clone().applyQuaternion(rq).add(wm.hip), e = new THREE.Euler(), pos = [], rot = []; let last = null;
   for (const r of c.abs.rows) {
     const rest = r[1] === 'R', v = rest ? [r[2] || 0, r[3] || 0, r[4] || 0, r[5] || 0, r[6] || 0, r[7] || 0] : r.slice(1);
-    const q = new THREE.Quaternion().setFromEuler(e.set(v[4], v[3], v[5], 'YXZ')); if (rest) q.multiply(rq);
+    const q = new THREE.Quaternion().setFromEuler(e.set(v[4], v[3], v[5], 'YXZ')); if (rest) q.multiply(rq); else if (v[6]) q.multiply(_rx.setFromAxisAngle(_x, v[6]));   // v[6] — вращение на пальце вокруг оси скобы
+   
     if (last && last.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w); last = q;
     pos.push(rest ? [r[0], rp.x + v[0], rp.y + v[1], rp.z + v[2]] : [r[0], v[0], v[1], v[2]]); rot.push([r[0], q.x, q.y, q.z, q.w]);
   }
@@ -885,6 +888,7 @@ function drawClip(kind, opts = {}) {
   if (kind === 'bolt') return awpDraw();
   if (kind === 'ak') return akDraw();
   if (kind === 'usps') return uspsDraw(opts.empty);
+  if (kind === 'deagle') return deagleDraw(opts.empty);
   const c = {
     dur: isPistol(kind) ? 0.45 : 0.6,
     gun: [[0, -0.9, 0.35, 0.5, 0.05, -0.22, 0.06], [0.55, 0.06, -0.02, -0.04, 0, 0.004, 0], [0.8, -0.015, 0, 0.01, 0, -0.002, 0], [1, ...REST]],
@@ -895,7 +899,7 @@ function drawClip(kind, opts = {}) {
 
 const KIND = { pistol: 'pistol', smg: 'hk', ak: 'ak', m4: 'ar', shotgun: 'pump', sniper: 'bolt' };
 // пистолеты: у USP-S (vkind 'usps') свои клипы, хват кистей — пистолетный
-const isPistol = (k) => k === 'pistol' || k === 'usps';
+const isPistol = (k) => k === 'pistol' || k === 'usps' || k === 'deagle';
 // постановка левой кисти на цевье: { p: сдвиг от метки, f, n, curl, idx, inset, thumb, td, spread, fc, fr } (система оружия)
 const GRIP_L = {
   // АК: кисть снизу-слева под нижним цевьём, пальцы обхватывают его справа (не лежат сверху и не торчат за ствольной коробкой),
@@ -1439,11 +1443,12 @@ export class ViewAnim {
     let c;
     if (name === 'reload') {
       if (kind === 'usps') c = uspsReload(opts.empty);
+      else if (kind === 'deagle') c = deagleReload(opts.empty);
       else if (isPistol(kind)) c = pistolReload(opts.empty);
       else if (kind === 'pump') c = pumpReload(Math.max(1, opts.n || 1), opts.empty);
       else c = kind === 'ak' ? akReload() : kind === 'bolt' ? awpReload(opts.dur) : magReload(kind, opts.empty);
       c.dur = c.dur || opts.dur || 2;
-    } else if (name === 'inspect') c = kind === 'ak' ? akInspect() : kind === 'usps' ? uspsInspect() : kind === 'bolt' ? awpInspect() : kind === 'hk' ? hkInspect() : kind === 'ar' ? arInspect() : kind === 'pump' ? pumpInspect() : inspectClip(kind);
+    } else if (name === 'inspect') c = kind === 'ak' ? akInspect() : kind === 'usps' ? uspsInspect() : kind === 'deagle' ? deagleInspect(window.__rare ?? Math.random() < 0.2) : kind === 'bolt' ? awpInspect() : kind === 'hk' ? hkInspect() : kind === 'ar' ? arInspect() : kind === 'pump' ? pumpInspect() : inspectClip(kind);
     else if (name === 'cycle') c = kind === 'bolt' ? awpCycle() : kind === 'pump' ? pumpCycle() : null;
     else if (name === 'draw') c = drawClip(kind, opts);
     if (!c) return 0;
@@ -1528,19 +1533,23 @@ export class ViewAnim {
     // --- детали ---
     if (!I.melee && !I.c4) {
       const P = I.P, tmp = [0, 0, 0, 0, 0];
-      if (P.Magazine && c?.mag) {
-        keyed(c.mag, t, tmp);
-        const m = P.Magazine, ml = wm.magLean;
+      const magKey = (o, rows) => {
+        const m = P.Magazine, ml = wm.magLean; keyed(rows, t, tmp);
         if (ml) { const y = tmp[1], z = tmp[2], cs = Math.cos(ml), sn = Math.sin(ml); tmp[1] = y * cs + z * sn; tmp[2] = z * cs - y * sn; }
-        m.o.visible = tmp[4] > 0.5;
+        o.visible = tmp[4] > 0.5;
         // качание вокруг переднего верхнего края магазина
         const piv = I.magBox ? V(I.magBox.getCenter(_v).x, I.magBox.max.y, I.magBox.min.z) : V();
-        const rq = _q.setFromAxisAngle(_x, tmp[3]);
         const p0 = piv.clone().applyQuaternion(m.q).add(m.p);
-        m.o.quaternion.copy(m.q).multiply(rq);
-        m.o.position.copy(p0).add(_v.set(tmp[0], tmp[1], tmp[2])).sub(piv.clone().applyQuaternion(m.o.quaternion));
+        o.quaternion.copy(m.q).multiply(_q.setFromAxisAngle(_x, tmp[3]));
+        o.position.copy(p0).add(_v.set(tmp[0], tmp[1], tmp[2])).sub(piv.clone().applyQuaternion(o.quaternion));
+      };
+      // второй магазин (перезарядка Desert Eagle: старый и новый в одной руке) — копия первого, видна только в клипе
+      if (P.Magazine && c?.mag2 && !wm.mag2) { wm.mag2 = P.Magazine.o.clone(true); wm.mag2.name = 'Magazine2'; P.Magazine.o.parent.add(wm.mag2); wm.mag2.traverse((x) => { if (x.name === 'MagRounds') x.visible = true; }); }
+      if (P.Magazine && c?.mag) {
+        const m = P.Magazine; magKey(m.o, c.mag);
         if (c.drop && !this.dropped && t >= c.drop) { this.dropped = true; this.dropMag(m.o); }
       }
+      if (wm.mag2) { if (c?.mag2) magKey(wm.mag2, c.mag2); else wm.mag2.visible = false; }
       const part = (name, rows, fn) => { const p = P[name]; if (!p || !rows) return; keyed(rows, t, tmp); fn(p, tmp[0]); };
       if (c) {
         part('ChargingHandle', c.ch, (p, v) => { p.o.position.set(p.p.x, p.p.y, p.p.z + v); });
@@ -1548,6 +1557,7 @@ export class ViewAnim {
         if (c.chUp && P.ChargingHandle) P.ChargingHandle.o.quaternion.copy(P.ChargingHandle.q).multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), -0.7 * keyed(c.chUp, t, tmp)[0]));
         // USP-S: затвор, курок, ствол с глушителем и рычаг задержки — вместе (c.catch — рычаг задержки 0..1)
         if (I.kind === 'usps') { if (c.slide) uspsMech(P, keyed(c.slide, t, tmp)[0], c.catch ? keyed(c.catch, t, [0])[0] : 0, 9); }
+        else if (I.kind === 'deagle') { if (c.slide) deagleMech(P, keyed(c.slide, t, tmp)[0], 9); }
         else part('Slide', c.slide, (p, v) => { p.o.position.set(p.p.x, p.p.y, p.p.z + 0.024 * v); });
         part('Pump', c.pump, (p, v) => { p.o.position.set(p.p.x, p.p.y, p.p.z + 0.085 * v); });
         if (P.Bolt && (c.bolt || c.boltRot)) {
@@ -1760,6 +1770,17 @@ const lw = hide ? (hk && kk.inspect >= 0 && kk.attack < 0 ? 11 : 26) : 13, lt = 
     return this.info.gun.worldToLocal(p.o.localToWorld(V(...local))).toArray();
   }
 
+  // хват рукояти: постановка кисти g от метки p (система оружия)
+  gripTarget(g, p) {
+    const T = this.gunTarget([p[0] + g.p[0], p[1] + g.p[1], p[2] + g.p[2]], g.f, g.n, g.curl, g.idx, g.inset, g.thumb, g.td);
+    T.fc = g.fc; T.spread = g.spread; T.fr = g.fr; return T;
+  }
+  // редкий осмотр Desert Eagle: кисть неподвижна у камеры, указательный продет в скобу (точка — от середины скобы)
+  spinTarget() {
+    const c = (window.__dh || DGL_HAND).dglSpin, q = this.camera.getWorldQuaternion(new THREE.Quaternion()), d = (v) => V(...v).normalize().applyQuaternion(q);
+    return { p: this.info.gun.localToWorld(V(...DGL_PIV)).add(V(...c.off).applyQuaternion(q)), f: d(c.f), n: d(c.n), td: d(c.td), curl: c.curl, idx: c.idx, inset: c.inset, thumb: c.thumb, fc: c.fc, spread: c.spread };
+  }
+
   targetR(name) {
     const I = this.info;
     if (name === 'low') {
@@ -1776,6 +1797,10 @@ const lw = hide ? (hk && kk.inspect >= 0 && kk.attack < 0 ? 11 : 26) : 13, lt = 
       T.fc = g.fc; T.spread = g.spread; return T;
     }
     const p = this.markerPos('GripRight', [0, -0.12, 0.1]);
+    if (I.kind === 'deagle') {
+      if (name === 'dglSpin') return this.spinTarget();
+      return this.gripTarget(name === 'gripS' ? window.__drs || DGL_RS : window.__dr || DGL_R, p);
+    }
     if (I.kind === 'usps') {
       const g = name === 'gripS' ? window.__urs || USPS_RS : name === 'gripO' ? window.__uro || USPS_RO : window.__ur || USPS_R, T = this.gunTarget([p[0] + g.p[0], p[1] + g.p[1], p[2] + g.p[2]], g.f, g.n, g.curl, g.idx, g.inset, g.thumb, g.td);
       T.fc = g.fc; T.spread = g.spread; T.fr = g.fr; return T;
@@ -1862,9 +1887,9 @@ const lw = hide ? (hk && kk.inspect >= 0 && kk.attack < 0 ? 11 : 26) : 13, lt = 
         const d = I.P.ChargingHandle ? I.P.ChargingHandle.o.position.z - I.P.ChargingHandle.p.z : 0;
         return this.gunTarget([p[0] - 0.012, p[1] + 0.005, p[2] + d], [0.35, 0.35, -0.85], [1, 0.1, 0], 0.6, 0.55, [0.07, 0.025]);
       }
-      case 'uspsLow': case 'uspsUp': case 'uspsOff': case 'uspsLet': case 'uspsOffD': case 'uspsUpD': {
+      case 'dglOff': case 'uspsLow': case 'uspsUp': case 'uspsOff': case 'uspsLet': case 'uspsOffD': case 'uspsUpD': {
         // USP-S, перезарядка: свободная левая кисть у камеры (ладонь ушла из-под магазина; раскрытая ладонь слева; соскользнула с затвора)
-        const c = (window.__ulh || USPS_HAND)[name], T = this.camTarget(c.p, c.f, c.n, c.curl);
+        const c = (window.__ulh || USPS_HAND)[name] || (window.__dh || DGL_HAND)[name], T = this.camTarget(c.p, c.f, c.n, c.curl);
         const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
         T.idx = c.idx ?? c.curl; if (c.inset) T.inset = c.inset; if (c.thumb != null) T.thumb = c.thumb; if (c.fc) T.fc = c.fc; if (c.spread != null) T.spread = c.spread;
         if (c.td) T.td = V(...c.td).normalize().applyQuaternion(q);
@@ -1875,6 +1900,13 @@ const lw = hide ? (hk && kk.inspect >= 0 && kk.attack < 0 ? 11 : 26) : 13, lt = 
         const c = (window.__ulh || USPS_HAND).uspsCup, p = this.markerPos('GripLeft', [0, -0.07, 0]);
         return this.gunTarget([p[0] + c.p[0], p[1] + c.p[1], p[2] + c.p[2]], c.f, c.n, c.curl, c.idx, c.inset, c.thumb, c.td);
       }
+      case 'dglNew': case 'dglOld': case 'dglPush': {
+        const m = name !== 'dglOld' && this.wm.mag2 || I.P.Magazine?.o, b = I.magBox, c = (window.__dh || DGL_HAND)[name];
+        if (!m || !b) break;
+        m.updateWorldMatrix(true, false);
+        const qm = m.getWorldQuaternion(new THREE.Quaternion()), d = (v) => V(...v).normalize().applyQuaternion(qm);
+        return { p: m.localToWorld(V(b.getCenter(_v).x + c.p[0], b.min.y + c.p[1], b.getCenter(_v3).z + c.p[2])), f: d(c.f), n: d(c.n), td: d(c.td), curl: c.curl, idx: c.idx, inset: c.inset, thumb: c.thumb, fc: c.fc, spread: c.spread };
+      }
       case 'uspsMag': {
         // ладонь под донцем магазина, вверх, большой палец слева-спереди (едет с магазином)
         const m = I.P.Magazine, b = I.magBox, c = (window.__ulh || USPS_HAND).uspsMag;
@@ -1884,10 +1916,10 @@ const lw = hide ? (hk && kk.inspect >= 0 && kk.attack < 0 ? 11 : 26) : 13, lt = 
         const T = { p: pw, f: V(...c.f).normalize().applyQuaternion(qm), n: V(...c.n).normalize().applyQuaternion(qm), curl: c.curl, idx: c.idx, inset: c.inset, thumb: c.thumb, td: V(...c.td).normalize().applyQuaternion(qm) };
         return T;
       }
-      case 'rackFist': case 'uspsRack': case 'uspsRackT': {
+      case 'dglRack': case 'rackFist': case 'uspsRack': case 'uspsRackT': {
         // USP-S при доставании (как в видео): кулак тыльной стороной к камере, костяшки поперёк затвора, предплечье снизу —
         // кисть держит задник затвора и тянет его; точка — от затвора (едет с ним), направления — в системе камеры (отладка — window.__rf)
-        const c = name !== 'rackFist' ? (window.__ulh || USPS_HAND)[name] : window.__rf || RACK_FIST, s = I.slideBox, sl = I.P.Slide;
+        const c = name === 'dglRack' ? (window.__dh || DGL_HAND).dglRack : name !== 'rackFist' ? (window.__ulh || USPS_HAND)[name] : window.__rf || RACK_FIST, s = I.slideBox, sl = I.P.Slide;
         const pw = sl && s ? sl.o.localToWorld(V(s.getCenter(_v).x, s.max.y, s.max.z + c.dz)) : I.gun.localToWorld(V(0, 0, 0.02));
         const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
         pw.add(V(...c.off).applyQuaternion(q));
@@ -1909,6 +1941,7 @@ const lw = hide ? (hk && kk.inspect >= 0 && kk.attack < 0 ? 11 : 26) : 13, lt = 
     // опорная рука: цевьё/хват (у дробовика — едет с цевьём)
     const p = this.markerPos('GripLeft', [0, -0.07, -0.25]);
     p[2] += pump;
+    if (kind === 'deagle') return this.gripTarget(window.__dl || DGL_L, p);
     if (kind === 'usps') {
       const g = window.__ul || USPS_L, T = this.gunTarget([p[0] + g.p[0], p[1] + g.p[1], p[2] + g.p[2]], g.f, g.n, g.curl, g.idx, g.inset, g.thumb, g.td);
       T.fc = g.fc; T.spread = g.spread; T.fr = g.fr; return T;

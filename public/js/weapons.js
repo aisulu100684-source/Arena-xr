@@ -1,11 +1,12 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612310712';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612310712';
-import { buildKnife, KNIVES } from './knife.js?v=202612310712';
-import { settings, IS_MOBILE } from './settings.js?v=202612310712';
-import { attachCharm, CHARM_BY_ID } from './charms.js?v=202612310712';
-import { GLOVE_IDS } from './charmat.js?v=202612310712';
+import { assets } from './assets.js?v=202612310740';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612310740';
+import { DGL_SLIDE, DGL_CYC } from './deagle.js?v=202612310740';
+import { buildKnife, KNIVES } from './knife.js?v=202612310740';
+import { settings, IS_MOBILE } from './settings.js?v=202612310740';
+import { attachCharm, CHARM_BY_ID } from './charms.js?v=202612310740';
+import { GLOVE_IDS } from './charmat.js?v=202612310740';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 export const PRIMARIES = ['ak', 'm4', 'sniper', 'smg', 'shotgun'];   // основное оружие: при себе только одно
@@ -116,7 +117,9 @@ export const SLOT_NAMES = { optic: 'Прицел', muzzle: 'Дуло', under: '�
 // пистолет на выбор: у каждого своя модель и характеристики (остальное — из WEAPONS.pistol)
 // USP-S — пистолет со встроенным глушителем (модель scripts/usps): свои хват у камеры, анимации (vkind) и обвесы без дульных
 export const PISTOLS = {
-  deagle: { name: 'Desert Eagle', model: 'real/deagle', len: 0.27, dmg: 53, rpm: 267, mag: 7, reload: 2.1, recoil: 2.6, spread: [0.022, 0.003] },
+  deagle: { name: 'Desert Eagle', model: 'real/deagle', len: 0.27, dmg: 53, rpm: 267, mag: 7, reload: 2.2, recoil: 2.6, spread: [0.022, 0.003], vkind: 'deagle',
+    // покой — по кадру CS2: мушка, углы дульной части и задника затвора; хват, клипы и выстрел — deagle.js
+    hand: [0.1947, -0.171, -0.5306], hipRot: [0.0167, 0.0701, -0.0082] },
   usp: { name: 'USP-S', model: 'real/usps', len: 0.354, dmg: 35, rpm: 352, mag: 12, reload: 2.2, recoil: 1.3, spread: [0.016, 0.0025], silenced: true, vkind: 'usps',
     // фонарь и лазер — под рамкой перед спусковой скобой (доли длины с глушителем), а не под глушителем
     mounts: { optic: null, under: [0.38, 0.52], sideUnder: true },
@@ -665,6 +668,13 @@ export function uspsMech(P, sl, up, t) {
   if (C) C.o.quaternion.copy(C.q).multiply(_rq.setFromAxisAngle(_ax2.set(1, 0, 0), -0.07 * up));
   if (T) T.o.quaternion.copy(T.q).multiply(_rq.setFromAxisAngle(_ax2.set(1, 0, 0), 0.25 * pulse(t, 0.02, 0.08)));
 }
+// Desert Eagle: ствол неподвижен, затвор уходит назад и толкает взведённый курок ниже
+export function deagleMech(P, sl, t) {
+  const S = P.Slide, H = P.Hammer, T = P.Trigger;
+  if (S) { S.o.position.set(S.p.x, S.p.y, S.p.z + DGL_SLIDE * sl); S.o.quaternion.copy(S.q); }
+  if (H) H.o.quaternion.copy(H.q).multiply(_rq.setFromAxisAngle(_ax2.set(1, 0, 0), 0.55 * ease(sl / 0.5)));
+  if (T) T.o.quaternion.copy(T.q).multiply(_rq.setFromAxisAngle(_ax2.set(1, 0, 0), 0.25 * pulse(t, 0.02, 0.08)));
+}
 /** wm.anim.fire — секунды после выстрела; wm.anim.reload — прогресс перезарядки 0..1 (0 — нет). */
 export function animateWeapon(wm, dt) {
   if (wm.melee) return;
@@ -691,7 +701,12 @@ export function animateWeapon(wm, dt) {
     P.MagRounds && (P.MagRounds.o.visible = A.rounds ?? !A.empty);
     return;
   }
-  if (id === 'pistol') {
+  if (wm.vkind === 'deagle') {
+    // затвор: полный ход за 0.05 с, в передок к 0.13 с; после последнего патрона остаётся на задержке. Клипы двигают детали сами (viewarms.pose)
+    const f = Math.min(t * 60, DGL_CYC.length - 1.001), i = Math.floor(f), cyc = t < 0.14 ? DGL_CYC[i] + (DGL_CYC[i + 1] - DGL_CYC[i]) * (f - i) : 0;
+    deagleMech(P, A.empty && t > 0.05 ? 1 : cyc, t);
+    if (P.MagRounds) P.MagRounds.o.visible = !A.empty || k > 0.5;
+  } else if (id === 'pistol') {
     const lock = k > 0 && k < 0.85 ? 1 : 0;                       // при перезарядке затвор на задержке
     set('Slide', 0.024 * Math.max(back, lock * (1 - ease((k - 0.75) / 0.1))));
     set('Hammer', 0, 0, [1, 0, 0], -0.5 * back);
@@ -713,7 +728,7 @@ export function animateWeapon(wm, dt) {
     set('Bolt', 0.1 * Math.max(slide, rk), 0, [0, 0, 1], 0.8 * Math.max(lift, rk));   // + — рукоять вверх
     set('Shroud', 0.1 * Math.max(slide, rk));
   }
-  set('Trigger', 0, 0, [1, 0, 0], 0.25 * pulse(t, 0.02, 0.08));
+  if (wm.vkind !== 'deagle') set('Trigger', 0, 0, [1, 0, 0], 0.25 * pulse(t, 0.02, 0.08));
   // магазин: вниз и прочь → новый снизу → защёлкнуть
   if (P.Magazine) {
     let dy = 0, vis = true;
