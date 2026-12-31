@@ -115,16 +115,16 @@ add('ric.0', ric(3600, 1500, .42, 1), .7); add('ric.1', ric(2800, 1100, .5, 2), 
 for i, s in enumerate((5, 6, 7)): x = whoosh(.15, 6500, 1600, s); add(f'whiz.{i}', mix((x, 1, .004), (grit(2.2, .03, 2500, 16000, .003, 90 + i), 1.2, 0)), .85)
 for i, r in enumerate((1.25, 1.38)): add(f'hit_head.{i}', part(mix((meat(2 - i, r, 9000), .9, 0), (norm(filt(pitch(stone, 1.9), 700, 9000)), .6, 0), (norm(filt(pitch(metal, 2.1), 2200)), .22, 0), (grit(1.4, .1, 2000, 9000, .016, 80 + i), .5, .004))))
 
-# в меня попали: удар по телу + короткий шлепок; в бронежилете — глухой удар без верхов. Начала ударов совмещены
-X3 = SRC + '/ex3/'
-def smack(f, sec, lo, hi=None, r=1):
-    x = src(f); m = abs(x).max(1); i = max(0, int(np.argmax(m > .5 * m.max())) - 40); x = filt(x[i:i + int((sec * r + .05) * SR)], lo, hi); x = pitch(x, r) if r != 1 else x
-    return norm(fade(x[:int(sec * SR)], .0006, sec * .7), 1)
-HP, JB, FL = X3 + 'independent_nu_ljudbank-hits_and_punches/hits/hit%02d.mp3.flac', X2 + 'Jack_Menhorn_FPS_Placeholder/Jack Menhorn FPS Placeholder/bodyimpact_jack_01.wav', X3 + 'fleshy_fight_sounds/piercing-1%s.wav'
-for i, (n, r) in enumerate(((14, 1), (12, 1.05), (17, 1), (18, .97))):
-    add(f'hurt.{i}', limit(mix((smack(HP % n, .24, 75), 1, 0), (smack(JB, .07, 120, None, .95 + .07 * i), .5, 0), (smack(FL % 'ab'[i % 2], .09, 500, 9000), .32, .001)) * 1.05, .92), .88, 112)
-for i, (n, r) in enumerate(((13, .95), (16, 1), (14, .88), (18, .85))):
-    add(f'hurt_armor.{i}', limit(mix((smack(HP % n, .26, 75, 2600, r), 1, 0), (smack(JB, .09, 100, 2200, .72 + .07 * i), .6, 0)) * 1.1, .92), .88, 112)
+# в меня попали: настоящие попадания пули в тело + влажный шлепок; яркий плотный удар около 0,2 с. В бронежилете — чуть глуше
+VB, SP, GF = SRC + '/fs/761506.mp3', SRC + '/ex3/independent_nu_ljudbank-wet_squish_slurp_impacts/impsplat/impactsplat01.mp3.flac', SRC + '/ex3/fleshy_fight_sounds/gun-1a.wav'
+def bullet(name, t, r, lay, t2, low=0, high=0, lp=None):
+    f = lambda p, a, q: norm(pitch(src(p)[int(a * SR):int((a + .36) * SR)], q), 1)
+    x = mix((f(VB, t, r), 1, 0), (f(lay, t2, .92), 1, 0))[:int(.3 * SR)]
+    if low: x = x + filt(x, None, 180, 1) * (db(low) - 1)
+    if high: x = x + filt(x, 2500, None, 1) * (db(high) - 1)
+    add(name, fade(limit(norm(filt(x, 45, lp), 1.1), .95), .0005, .12), .9, 112)
+for i, (t, r, l, t2, h) in enumerate(((.01, 1.08, GF, .01, 3), (1.32, 1.08, GF, .01, 3), (2.64, .94, SP, .07, 3))): bullet(f'hurt.{i}', t, r, l, t2, 0, h)
+for i, (t, r) in enumerate(((4.08, 1), (4.68, 1), (5.26, 1.08))): bullet(f'hurt_armor.{i}', t, r, SP, .07, 3, 0, 6500)
 
 # ---------- бомба ----------
 def beep(f, sec, dec=.6): t = np.arange(int(sec * SR)) / SR; x = (np.sin(2 * np.pi * f * t) + .28 * np.sin(4 * np.pi * f * t) + .12 * np.sin(6 * np.pi * f * t)) * np.minimum(1, (sec - t) / .012) * np.exp(-t * dec); return fade(np.stack([x, x], 1), .0015, .01)
