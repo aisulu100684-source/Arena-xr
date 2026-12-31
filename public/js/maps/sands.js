@@ -4,7 +4,7 @@
 // Как и «Караван-сарай», строится кодом: сетка 1 м, у каждого участка своя высота пола (или уклон) и, если крытый, потолок.
 import * as THREE from 'three';
 import { rng, rgb, cnv, mkTex, grain, blotches, plaster, pavers, normalMap, sand, trimStone, crateTex, planks, DECALS, decalUV, atlas, fabric, leafTex, barkTex, metalTex, signsTex,
-  Parts, ONE, mul, _m4, _s4, TRS, hquad, abox, lbox, decalQ, awningQ, cylAB, frameAt, stall, cart, palm } from './kit.js?v=202612310826';
+  Parts, ONE, mul, _m4, _s4, TRS, hquad, abox, lbox, decalQ, awningQ, cylAB, frameAt, stall, cart, palm } from './kit.js?v=202612310844';
 
 const X0 = -50, X1 = 48, Z0 = -50, Z1 = 50, NX = X1 - X0, NZ = Z1 - Z0;
 const SAND = 1, PAVE = 2;
