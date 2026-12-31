@@ -23,7 +23,15 @@
 
 21 авторский скин (по три на AK-47, AWP и ножи, по два на M4A1, Desert Eagle, USP-S, M1911, MP5 и M870) нарисован для этого проекта кодом: `scripts/skins`, сборка — `node scripts/skins/build.mjs` (плетёнка скина «Сага» — `scripts/skins/knot.py`). Чужие рисунки и скины из других игр не использованы.
 
-Нож-бабочка (модель и анимации), скины, шейдер камуфляжа солдат, коллиматор, лазер, синтезированные звуки (выстрелы, перезарядка, шаги), эффекты и весь код игры написаны специально для этого проекта.
+Нож-бабочка (модель и анимации), скины, шейдер камуфляжа солдат, коллиматор, лазер, эффекты и весь код игры написаны специально для этого проекта.
+
+## Звуки игры (`public/assets/sounds/sfx.pack`)
+Собраны для этого проекта скриптом `scripts/sounds/build.py` из свободных записей с OpenGameArt; звуки других игр в них не использованы. Свист ножа, рикошеты, писк бомбы и низ взрыва синтезированы.
+- Выстрелы — «The Free Firearm Sound Library», Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney, CC0: https://opengameart.org/content/the-free-firearm-sound-library
+- Перезарядки и щелчки, CC0: https://opengameart.org/content/gun-reload-sounds · https://opengameart.org/content/gun-reload-sound-effects · https://opengameart.org/content/handgun-reload-sound-effect · https://opengameart.org/content/shotgun-reload-sound-effects · https://opengameart.org/content/equipment-clicks-ii · https://opengameart.org/content/equipment-clicks-iii
+- Шаги — «Fantozzi's Footsteps», CC0: https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+- Удары — qubodup, «Impact», CC0: https://opengameart.org/content/impact · взрыв (один слой) — «100 CC0 SFX», CC0: https://opengameart.org/content/100-cc0-sfx
+- Шорох ткани — Vinrax, «Cloth swing sounds», CC-BY 3.0 (обрезано и обработано): https://opengameart.org/content/cloth-swing-sounds
 
 ## Звуки из файлов (`public/assets/sounds`)
 Предоставлены владельцем проекта (метаданные из файлов удалены):

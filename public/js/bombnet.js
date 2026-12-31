@@ -6,9 +6,9 @@
 // • Здоровье, деньги и вещи каждый игрок считает сам и рассылает (pv); гибель — событие die.
 // • Попадание — событие hit тому, в кого попали. rk — номер матча и раунда: сообщения прошлого раунда не учитываются.
 // Сообщения идут через net.send({ t: 'ev', d, to }) — одинаково для сервера (server.js) и для P2P-комнат.
-import { BombMode, TM, HALF } from './bomb.js?v=202612310844';
-import { ECON, DEF_PISTOL } from './shop.js?v=202612310844';
-import { WEAPON_LIMITS } from './net.js?v=202612310844';
+import { BombMode, TM, HALF } from './bomb.js?v=202612311400';
+import { ECON, DEF_PISTOL } from './shop.js?v=202612311400';
+import { WEAPON_LIMITS } from './net.js?v=202612311400';
 
 export const TEAM_MAX = 5;
 const WARM = 30;   // с, разминка перед матчем
@@ -399,7 +399,7 @@ export class BombNet extends BombMode {
     const at = () => this.bombPos.set(g.bp[0], g.bp[1], g.bp[2]);
     if (g.bs === 'carried') {
       this.bombState = 'carried'; this.obj.c4.visible = false;
-      if (this.carrier !== ca || fresh) { this.carrier = ca; if (ca === me && was) c.audio.tone(1200, 0.12, 0.05); if (had && ca !== me) this.bombGone(); else c.refreshSlots(); }
+      if (this.carrier !== ca || fresh) { this.carrier = ca; if (ca === me && was) c.audio.buy(); if (had && ca !== me) this.bombGone(); else c.refreshSlots(); }
     } else if (g.bs === 'dropped') {
       at(); this.carrier = null; this.bombState = 'dropped'; this.showC4(this.bombPos, g.bp[3]); if (had) this.bombGone();
     } else if (g.bs === 'planted') {

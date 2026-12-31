@@ -11,8 +11,8 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/caravan.js).
 import * as THREE from 'three';
-import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202612310844';
-import { teamBots } from './teampick.js?v=202612310844';
+import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202612311400';
+import { teamBots } from './teampick.js?v=202612311400';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -302,7 +302,7 @@ export class BombMode extends BuyMode {
   pickup(e) {
     const c = this.ctx;
     this.carrier = e; this.bombState = 'carried'; this.obj.c4.visible = false; this.fetcher = null;
-    if (e.isMe) { c.audio.tone(1200, 0.12, 0.05); this.ctx.refreshSlots(); }
+    if (e.isMe) { c.audio.buy(); this.ctx.refreshSlots(); }
   }
   // бросить бомбу (G) или уронить при гибели
   dropBomb(e = this.ctx.me, thrown = true) {
@@ -357,7 +357,7 @@ export class BombMode extends BuyMode {
     this.bombState = 'planted'; this.carrier = null; this.beepT = 0; this.plantT = 0;
     this.showC4(this.bombPos, yaw);
     c.hud.message(`Бомба заложена на точке ${this.site}!`, 3);
-    c.audio.tone(1500, 0.25, 0.1, this.bombPos, c.listener()); setTimeout(() => c.audio.tone(1500, 0.25, 0.1, this.bombPos, c.listener()), 160);
+    c.audio.c4('arm', this.bombPos, c.listener(), 1.1);
     if (wasMe) { this.lockMove = false; this.bombGone(); } else c.refreshSlots();
   }
   defuse(e) {
@@ -370,7 +370,7 @@ export class BombMode extends BuyMode {
     if (this.defuser === c.me) this.lockMove = false;
     this.bombState = 'defused'; this.defuser = null; this.defT = 0;
     this.obj.glow.visible = false; this.obj.c4.userData.lcd.draw(0);
-    c.audio.tone(700, 0.2, 0.15); setTimeout(() => c.audio.tone(500, 0.2, 0.25), 150);
+    c.audio.c4('off', this.bombPos, c.listener(), 1.1);
   }
   explode() {
     this.blast();
@@ -401,7 +401,7 @@ export class BombMode extends BuyMode {
     if (this.beepT > 0) return;
     const r = Math.max(0, this.bombT) / TM.bomb;
     this.beepT = 0.1 + 0.9 * Math.pow(r, 1.5); this.ledT = Math.min(0.12, this.beepT * 0.5);
-    this.ctx.audio.tone(this.bombT < 2 ? 3100 : 2600, 0.55, 0.075, this.bombPos, this.ctx.listener(), 'sine');
+    this.ctx.audio.c4('beep', this.bombPos, this.ctx.listener(), 1.1, this.bombT < 2 ? 1.18 : 1);
   }
   bombTick(dt) {
     const c = this.ctx, me = c.me, o = this.obj;
@@ -441,11 +441,11 @@ export class BombMode extends BuyMode {
     if (act === 'plant') {
       if (!c.W.c4) c.equipId('c4', true);
       const k = Math.floor(this.plantT / 0.42); this.plantT += dt;
-      if (Math.floor(this.plantT / 0.42) !== k) c.audio.tone(1700 + Math.random() * 500, 0.12, 0.05);
+      if (Math.floor(this.plantT / 0.42) !== k) c.audio.c4('key');
       if (this.plantT >= TM.plant) this.plant(me);
     } else this.plantT = 0;
     if (act === 'defuse') {
-      if (this.defuser !== me) { this.defuser = me; this.defT = 0; c.audio.tone(900, 0.15, 0.05); }
+      if (this.defuser !== me) { this.defuser = me; this.defT = 0; c.audio.c4('disarm'); }
       this.defT += dt;
       if (this.defT >= (me.kit ? TM.kit : TM.defuse)) this.defuse(me);
     } else if (this.defuser === me) { this.defuser = null; this.defT = 0; }
@@ -607,7 +607,7 @@ export class BombMode extends BuyMode {
       else if (b.target && b.target.alive && b.plantT < TM.plant - 0.8) { B.act = null; b.plantT = 0; }
       else {
         const k = Math.floor(b.plantT / 0.42); b.plantT += dt;
-        if (Math.floor(b.plantT / 0.42) !== k) this.ctx.audio.tone(1700 + Math.random() * 500, 0.1, 0.05, b.pos, this.ctx.listener());
+        if (Math.floor(b.plantT / 0.42) !== k) this.ctx.audio.c4('key', b.pos, this.ctx.listener());
         if (b.plantT >= TM.plant) { this.plant(b); B.act = null; } else return { busy: true, look: V(b.pos.x - Math.sin(b.yaw), 0, b.pos.z - Math.cos(b.yaw)) };
       }
     }

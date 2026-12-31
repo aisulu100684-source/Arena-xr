@@ -1,6 +1,6 @@
 // Деньги и магазин — общие для режимов «Закладка бомбы» (bomb.js) и «Каждый сам за себя» (класс FfaMode ниже).
-import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202612310844';
-import { randomSkin } from './skins.js?v=202612310844';
+import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202612311400';
+import { randomSkin } from './skins.js?v=202612311400';
 
 export const ECON = { start: 800, max: 16000, win: 3250, winObj: 3500, lossBase: 1400, lossStep: 500, lossMax: 4, lossStart: 1, plant: 300, defuse: 300, plantedLoss: 600 };
 const KILL_REWARD = { knife: 1500, shotgun: 900, smg: 600, sniper: 100 };   // остальное оружие — $300
@@ -70,7 +70,7 @@ export class BuyMode {
       const c = this.ctx, gun = it.kind === 'primary' ? it.id : it.kind === 'pistol' ? 'pistol' : null;
       this.syncMe(null);
       if (gun) { c.W.ammo[gun] = WEAPONS[gun].mag; c.equipId(gun, true); }   // новое оружие — с полным магазином, остальное как было
-      c.audio.tone(1300, 0.12, 0.05); setTimeout(() => c.audio.tone(1700, 0.12, 0.06), 70);
+      c.audio.buy();
       c.hud.moneyFlash(-price);
     }
     return true;

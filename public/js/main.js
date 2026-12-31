@@ -6,27 +6,28 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612310844';
-import { TouchControls } from './touch.js?v=202612310844';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612310844';
-import { World, MAPS } from './world.js?v=202612310844';
-import { Player } from './player.js?v=202612310844';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612310844';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612310844';
-import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612310844';
-import { FIRE_DEAGLE } from './deagle.js?v=202612310844';
-import { ViewAnim } from './viewarms.js?v=202612310844';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612310844';
-import { Bot } from './bots.js?v=202612310844';
-import { NetTrack } from './nettrack.js?v=202612310844';
-import { FX, Audio } from './fx.js?v=202612310844';
-import { HUD } from './hud.js?v=202612310844';
-import { Net } from './net.js?v=202612310844';
-import { initUI, toast } from './ui.js?v=202612310844';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612310844';
-import { BombNet } from './bombnet.js?v=202612310844';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612310844';
-import { FfaMode } from './shop.js?v=202612310844';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612311400';
+import { TouchControls } from './touch.js?v=202612311400';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612311400';
+import { World, MAPS } from './world.js?v=202612311400';
+import { Player } from './player.js?v=202612311400';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612311400';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612311400';
+import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612311400';
+import { FIRE_DEAGLE } from './deagle.js?v=202612311400';
+import { ViewAnim } from './viewarms.js?v=202612311400';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612311400';
+import { Bot } from './bots.js?v=202612311400';
+import { NetTrack } from './nettrack.js?v=202612311400';
+import { FX } from './fx.js?v=202612311400';
+import { Audio } from './sound.js?v=202612311400';
+import { HUD } from './hud.js?v=202612311400';
+import { Net } from './net.js?v=202612311400';
+import { initUI, toast } from './ui.js?v=202612311400';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612311400';
+import { BombNet } from './bombnet.js?v=202612311400';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612311400';
+import { FfaMode } from './shop.js?v=202612311400';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -416,7 +417,7 @@ function vmMotion(g, dt) {
 // снайперка с встроенной оптикой на ПК/телефоне: прицел во весь экран, как в CS2
 const isFullScope = (wm) => !state.vr && !!wm.scope && curId() === 'sniper';
 let scopedNow = false;
-function setScoped(on) { if (on !== scopedNow) { scopedNow = on; document.body.classList.toggle('scoped', on); } }
+function setScoped(on) { if (on !== scopedNow) { audio.zoom(on); scopedNow = on; document.body.classList.toggle('scoped', on); } }
 function curModel() {
   if (W.c4) return W.c4m || (W.c4m = c4ViewModel());
   const id = curId();
@@ -501,7 +502,7 @@ function equipId(id, silent) {
   hud.setWeapon(curId(), curCfg()); hud.setAmmo(wm.c4 ? 0 : W.ammo[curId()], wm.c4 ? -1 : WEAPONS[curId()].mag, false);
   refreshSlots();
   if (state.vr) hud.attachGunAmmo(wm);
-  if (!silent) audio.click(900, 0.15);
+  if (!silent) audio.draw(wm.c4 ? 'c4' : curId());
 }
 function effLoadout() { return modePistol ? { ...userLoadout, pistol: setPistolModel(userLoadout.pistol, modePistol) } : userLoadout; }
 function setLoadout(lo) {
@@ -701,7 +702,7 @@ document.addEventListener('pointerlockchange', () => {
   if (!locked && state.running && !state.paused && !state.vr && !state.menuOpen) pause(false);
 });
 
-function toggleLight() { W.light = !W.light; audio.click(1500, 0.12, 0.02); }
+function toggleLight() { W.light = !W.light; audio.click(); }
 // осмотр оружия (F): нож делает флипы, остальное оружие поворачивается боком
 function inspect() {
   const wm = curModel();
@@ -797,11 +798,11 @@ const game = {
         const dmg = (WEAPONS[bot.weaponId]?.noFalloff ? bot.stats.dmg : falloff(bot.stats.dmg, res.dist, bot.stats.range)) * (res.head ? bot.stats.head : 1);
         if (res.entity.isMe) { me.takeDamage(dmg, bot, res.head, bot.weaponId); fx.impact(res.point, d.clone().negate(), 'blood'); }
         else if (res.entity.isBot) { const killed = res.entity.takeDamage(dmg, bot, res.head, bot.weaponId); fx.impact(res.point, d.clone().negate(), 'blood'); if (killed) onKill(bot, res.entity, bot.weaponId, res.head); }
-      } else if (res.normal) { fx.impact(res.point, res.normal, 'wall'); fx.dust(res.point, res.normal); }
+      } else if (res.normal) { fx.impact(res.point, res.normal, 'wall'); fx.dust(res.point, res.normal); if (!i) audio.impact(res.point, listenerPose()); }
     }
     for (const e of ends) fx.tracer(mz, e);
     fx.muzzleFlash(mz, dir, bot.stats.silenced);
-    audio.shot(bot.weaponId, bot.stats.silenced, mz, listenerPose());
+    const ear = listenerPose(); audio.shot(bot.weaponId, bot.stats.silenced, mz, ear, bot.cfg?.model); audio.whiz(mz, ends[0], ear);
   },
 };
 const modeCtx = {
@@ -833,6 +834,33 @@ const bombLocal = bomb, bombNet = new BombNet({
   },
 });
 
+// Шаги, прыжок и приземление — свои, ботов и сетевых игроков. Присевший идёт бесшумно (как в CS2).
+const STEP = { d: 0, vy: 0, air: 0, who: new WeakMap() };
+function stepSounds(dt) {
+  if (dt <= 0) return;
+  const surf = world.id === 'caravan' ? 'sand' : 'stone';
+  let ear = null;   // положение ушей — только когда есть что играть
+  const walk = (o, speed, own, pos) => {
+    if (!(speed > 1.6)) { o.d = Math.min(o.d, 0.8); return; }   // и пока скорость не известна (бот только появился)
+    o.d += speed * dt; const len = speed > 5 ? 2 : 1.65;
+    if (o.d < len) return;
+    o.d %= len; audio.step(surf, Math.min(1, 0.35 + speed / 9), pos, own ? null : ear ??= listenerPose());
+  };
+  if (player.alive) {
+    if (player.onGround) {
+      if (STEP.air > 0.12 && STEP.vy < -4) { audio.land(surf, Math.min(1, -STEP.vy / 11)); STEP.d = 0; }
+      STEP.air = 0; if (!player.crouching) walk(STEP, player.moving * 6.5, true, null);
+    } else { if (STEP.air === 0 && player.vel.y > 5) audio.jump(); STEP.air += dt; STEP.vy = player.vel.y; }
+  }
+  const others = (e, speed, quiet) => {
+    if (!e.alive || quiet) return;
+    let o = STEP.who.get(e); if (!o) STEP.who.set(e, o = { d: 0 });
+    walk(o, speed, false, e.pos);
+  };
+  for (const b of bots) others(b, b.moving * 6.5, !b.onGround);
+  for (const r of remotes.values()) others(r, r.moving * 6, !!(r.flags & 2));
+}
+const wmKind = (wm) => wm.vkind || { ak: 'ak', m4: 'ar', smg: 'hk', sniper: 'bolt', shotgun: 'pump' }[wm.id] || 'pistol';
 function listenerPose() { const p = V(), q = new THREE.Quaternion(); camera.getWorldPosition(p); camera.getWorldQuaternion(q); return { pos: p, quat: q }; }
 
 // направление, отклонённое от dir на (x, y) радиан: вправо и вверх (по горизонту)
@@ -879,7 +907,7 @@ function startReload() {
   let dur = w.reload;
   // на ПК — анимация с руками (у дробовика длина зависит от числа патронов); в VR — простой наклон
   const d = !state.vr && vanim ? vanim.play('reload', { empty: W.ammo[id] === 0, n: w.mag - W.ammo[id], dur }) : 0;
-  if (d) dur = d - 0.02; else audio.reload(dur);   // чуть раньше конца клипа — патроны уже на месте, затвор после пустой перезарядки не мигнёт на задержке
+  if (d) dur = d - 0.02; else audio.reload(dur, wmKind(curModel()));   // чуть раньше конца клипа — патроны уже на месте, затвор после пустой перезарядки не мигнёт на задержке
   W.reloadT = W.reloadDur = dur;
   hud.setAmmo(W.ammo[id], w.mag, true);
 }
@@ -918,7 +946,7 @@ function fire(now, heavy = false, pressed = true) {   // pressed — кнопк�
       const h = hits.get(res.entity) || { dmg: 0, head: false, point: res.point }; h.dmg += dmg; h.head ||= res.head; hits.set(res.entity, h);
       fx.impact(res.point, d.clone().negate(), 'blood');
       hitAny = true; headAny ||= res.head;
-    } else if (res.normal) { fx.impact(res.point, res.normal, 'wall'); fx.dust(res.point, res.normal); }
+    } else if (res.normal) { fx.impact(res.point, res.normal, 'wall'); fx.dust(res.point, res.normal); if (ends.length === 1) audio.impact(res.point, listenerPose()); }
   }
   for (const [e, h] of hits) {
     if (bomb.net) {
@@ -941,7 +969,7 @@ function fire(now, heavy = false, pressed = true) {   // pressed — кнопк�
   if (HANDS.mir && !state.vr) mirrorDir(_v3);
   fx.muzzleFlash(_v2, _v3, st.silenced);
   queueBrass(wm, id);
-  audio.shot(id, st.silenced, null, null);
+  audio.shot(id, st.silenced, null, null, curCfg().model);
   if (net.connected) net.send({ t: 'shot', o: r3(_v2), e: ends.flatMap(r3), w: id, s: st.silenced });
   // отдача
   const crouchBipod = curCfg().under === 'bipod' && player.crouching ? 0.6 : 1;
@@ -1020,7 +1048,7 @@ function resolveMelee(heavy) {
     else if (!res.entity && res.normal && a === 0) wall = { ...res, d };
   }
   if (best) meleeHit(best.entity, heavy ? w.heavy : w.dmg, best.head, best.point, best.d, origin);
-  else if (wall) { fx.impact(wall.point, wall.normal, 'wall'); audio.click(2800, 0.15, 0.03); }
+  else if (wall) { fx.impact(wall.point, wall.normal, 'wall'); audio.knifeWall(); }
 }
 function meleeHit(e, dmg, head, point, dir, origin) {
   const w = WEAPONS.knife;
@@ -1076,7 +1104,7 @@ function vrStab(wm, now) {
   W.stabT = 0.18;
   const res = resolveShot(origin, dir, 1.25, me);
   if (res.entity) meleeHit(res.entity, WEAPONS.knife.dmg, res.head, res.point, dir, origin);
-  else if (res.normal) { fx.impact(res.point, res.normal, 'wall'); audio.click(2800, 0.15, 0.03); }
+  else if (res.normal) { fx.impact(res.point, res.normal, 'wall'); audio.knifeWall(); }
 }
 
 // нож со счётчиком: убийство им прибавляется к числу на клинке и запоминается
@@ -1138,18 +1166,18 @@ function respawn(p0, yaw0) {
 
 // ================= Онлайн =================
 // выстрел другого игрока или бота, которого ведёт другой игрок: трассеры, попадания в стены, вспышка, звук
-function remoteShot(oa, ea, w, s) {
-  const o = V().fromArray(oa);
+function remoteShot(oa, ea, w, s, model) {
+  const o = V().fromArray(oa), ear = listenerPose();
   // след и, если пуля легла в стену/пол, — дырка, искры и пыль по настоящей нормали поверхности
   // (конец пули в игроке или в небе — без дырки и пыли: раньше они висели на телах и в воздухе)
   for (let i = 0; i + 2 < ea.length; i += 3) {
     const e = V().fromArray(ea, i); fx.tracer(o, e);
     const dd = e.clone().sub(o), L = dd.length(); if (L < 0.05) continue; dd.divideScalar(L);
     const h = world.bvh ? world.raycast(o, dd, L + 0.1) : null;
-    if (h && h.distance > L - 0.15) { const nn = h.face.normal.clone(); if (nn.dot(dd) > 0) nn.negate(); fx.impact(e, nn, 'wall'); fx.dust(e, nn); }
+    if (h && h.distance > L - 0.15) { const nn = h.face.normal.clone(); if (nn.dot(dd) > 0) nn.negate(); fx.impact(e, nn, 'wall'); fx.dust(e, nn); if (!i) audio.impact(e, ear); }
   }
   fx.muzzleFlash(o, V().fromArray(ea, 0).sub(o).normalize(), s);
-  audio.shot(w, s, o, listenerPose());
+  audio.shot(w, s, o, ear, model); if (ea.length > 2) audio.whiz(o, V().fromArray(ea), ear);
 }
 function setupNet() {
   net.on('ev', (m) => { if (state.netInfo?.mode === 'bomb') bombNet.recv(m.id, m.d); });
@@ -1159,7 +1187,7 @@ function setupNet() {
   net.on('loadout', (m) => { const r = remotes.get(m.id); if (r) { r.loadout = validLoadout(m.loadout); r.pistols = null; } });
   net.on('shot', (m) => {
     const r = remotes.get(m.id); if (!r) return;
-    remoteShot(m.o, m.e, m.w, m.s);
+    remoteShot(m.o, m.e, m.w, m.s, remotes.get(m.id)?.cfg?.model);
     r.flags |= 4;
   });
   net.on('dmg', (m) => {
@@ -1502,6 +1530,7 @@ function updateGame(dt, now, real = dt) {
   for (const b of bots) b.update(dt, now);
   const pnow = performance.now();
   for (const r of remotes.values()) r.update(dt, pnow);
+  stepSounds(dt);
   // --- сеть ---
   if (net.connected) {
     state.netT = (state.netT || 0) - real;   // и на паузе: иначе игрок у остальных «зависает» на бегу
@@ -1816,4 +1845,4 @@ state.arsenalWeapon = 'ak';
 })();
 
 // для отладки и автотестов
-window.__arena = { setModePistol, get gun() { return curModel(); }, get bomb() { return bomb; }, bombNet, get ffa() { return ffa; }, touch, me, equipId, setHands, switchHands, get hands() { return HANDS; }, startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, swapSlot, slots, curId, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };
+window.__arena = { setModePistol, audio, get gun() { return curModel(); }, get bomb() { return bomb; }, bombNet, get ffa() { return ffa; }, touch, me, equipId, setHands, switchHands, get hands() { return HANDS; }, startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, swapSlot, slots, curId, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };

@@ -5,12 +5,12 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202612310844';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612310844';
-import { solveArm } from './avatar.js?v=202612310844';
-import { Inert } from './smooth.js?v=202612310844';
-import { deagleDraw, deagleReload, deagleInspect, DGL_R, DGL_RS, DGL_L, DGL_HAND, DGL_PIV } from './deagle.js?v=202612310844';
-import { uspsMech, deagleMech } from './weapons.js?v=202612310844';
+import { assets, loadGLTF } from './assets.js?v=202612311400';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202612311400';
+import { solveArm } from './avatar.js?v=202612311400';
+import { Inert } from './smooth.js?v=202612311400';
+import { deagleDraw, deagleReload, deagleInspect, DGL_R, DGL_RS, DGL_L, DGL_HAND, DGL_PIV } from './deagle.js?v=202612311400';
+import { uspsMech, deagleMech } from './weapons.js?v=202612311400';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -1526,7 +1526,7 @@ export class ViewAnim {
 
   fire(ev) {
     const a = this.audio;
-    if (a?.foley) a.foley(ev);
+    if (a?.foley) a.foley(ev, this.info?.kind);
     this.onEvent?.(ev);
   }
 

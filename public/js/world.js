@@ -1,9 +1,9 @@
 // Карта: загрузка, варианты качества материалов, коллизии (BVH), точки появления, свет и небо.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { loadGLTF } from './assets.js?v=202612310844';
-import { settings } from './settings.js?v=202612310844';
-import { NavGrid } from './nav.js?v=202612310844';
+import { loadGLTF } from './assets.js?v=202612311400';
+import { settings } from './settings.js?v=202612311400';
+import { NavGrid } from './nav.js?v=202612311400';
 
 export const MAPS = {
   sponza: {
@@ -22,14 +22,14 @@ export const MAPS = {
   },
   sands: {
     name: 'Пески', desc: 'Пустынный город для закладки бомбы: длинная улица с воротами, площадь с балконом, крытые ходы и двор B',
-    build: (q) => import('./maps/sands.js?v=202612310844').then((m) => m.build(q)),
+    build: (q) => import('./maps/sands.js?v=202612311400').then((m) => m.build(q)),
     probe: [1.6, 3.2], skyTop: 0x3f7ccb, skyHorizon: 0xeadfc6, fog: 0xe4d7ba,
     sun: { dir: [0.62, 1, 0.42], color: 0xffeccb, intensity: 3.5 }, hemi: [0xdfe4ee, 0xc09a66, 1.2],
     exclude: (m) => !!m.userData.noCollide, nav: { step: 1.5, probe: [1.6, 3.4] }, bomb: true, env: 0.16,
   },
   caravan: {
     name: 'Караван-сарай', desc: 'Своя пустынная карта для закладки бомбы: двор A, рынок B, галерея, площадь с колодцем',
-    build: (q) => import('./maps/caravan.js?v=202612310844').then((m) => m.build(q)),
+    build: (q) => import('./maps/caravan.js?v=202612311400').then((m) => m.build(q)),
     probe: [1.6, 3.2], skyTop: 0x4a7fc1, skyHorizon: 0xe8dcc4, fog: 0xe0d4bc,
     sun: { dir: [0.45, 1, 0.35], color: 0xfff1d6, intensity: 3.2 }, hemi: [0xcfe0ff, 0x9a8466, 1.1],
     exclude: (m) => !!m.userData.noCollide, nav: { step: 1.5, probe: [1.6, 3.2] }, bomb: true, env: 0.16,
