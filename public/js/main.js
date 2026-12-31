@@ -6,26 +6,26 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612310620';
-import { TouchControls } from './touch.js?v=202612310620';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612310620';
-import { World, MAPS } from './world.js?v=202612310620';
-import { Player } from './player.js?v=202612310620';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612310620';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612310620';
-import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612310620';
-import { ViewAnim } from './viewarms.js?v=202612310620';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612310620';
-import { Bot } from './bots.js?v=202612310620';
-import { NetTrack } from './nettrack.js?v=202612310620';
-import { FX, Audio } from './fx.js?v=202612310620';
-import { HUD } from './hud.js?v=202612310620';
-import { Net } from './net.js?v=202612310620';
-import { initUI, toast } from './ui.js?v=202612310620';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612310620';
-import { BombNet } from './bombnet.js?v=202612310620';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612310620';
-import { FfaMode } from './shop.js?v=202612310620';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612310712';
+import { TouchControls } from './touch.js?v=202612310712';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612310712';
+import { World, MAPS } from './world.js?v=202612310712';
+import { Player } from './player.js?v=202612310712';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612310712';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612310712';
+import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612310712';
+import { ViewAnim } from './viewarms.js?v=202612310712';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612310712';
+import { Bot } from './bots.js?v=202612310712';
+import { NetTrack } from './nettrack.js?v=202612310712';
+import { FX, Audio } from './fx.js?v=202612310712';
+import { HUD } from './hud.js?v=202612310712';
+import { Net } from './net.js?v=202612310712';
+import { initUI, toast } from './ui.js?v=202612310712';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612310712';
+import { BombNet } from './bombnet.js?v=202612310712';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612310712';
+import { FfaMode } from './shop.js?v=202612310712';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -89,6 +89,14 @@ function syncVM() {
   const f = THREE.MathUtils.lerp(tall ? VM_FOV : fitFov(VM_FOV), camera.fov, W.ads);
   if (Math.abs(vmCam.fov - f) > 0.01) vmCam.fov = f;
   vmCam.updateProjectionMatrix(); vmCam.updateMatrixWorld();
+}
+// брелок на оружии: после того как камера и оружие встали на место в этом кадре
+let charmOn = null;
+function updateCharm(wm, dt) {
+  const c = wm.charm, on = c && wm.group.visible && player.alive ? c : null;
+  if (on !== charmOn) { charmOn = on; on?.reset(); }
+  if (!on || !dt) return;
+  if (state.vr) { wm.group.updateWorldMatrix(true, false); on.update(dt, wm.group, null, false, 0.8); } else on.update(dt, wm.group, camera, HANDS.mir);
 }
 // камера ПК по состоянию игрока. Вызывается перед выстрелом (пуля летит туда, куда смотрит прицел в этом кадре,
 // с учётом последнего движения мыши) и перед отрисовкой
@@ -1615,7 +1623,9 @@ canvas.addEventListener('pointerup', () => { arsenal.drag = null; });
 function renderArsenal(dt) {
   if (!state.assetsReady) { renderer.setClearColor(0x0d1014); renderer.clear(); return; }
   if (!arsenal.model) previewWeapon(state.arsenalWeapon || 'ak');
-  if (!arsenal.drag) arsenal.rotY += dt * 0.35;
+  const ch = arsenal.model.charm;
+  arsenal.zoomT = Math.max(0, (arsenal.zoomT || 0) - dt); arsenal.zoom = THREE.MathUtils.damp(arsenal.zoom || 0, ch && arsenal.zoomT > 0 ? 1 : 0, 5, dt);
+  if (!arsenal.drag) arsenal.rotY += dt * 0.35 * (1 - arsenal.zoom);
   arsenal.pivot.rotation.set(arsenal.rotX, arsenal.rotY, 0);
   // свободная от панелей область экрана
   const side = $('side').getBoundingClientRect(), panel = $('panel').getBoundingClientRect();
@@ -1625,10 +1635,15 @@ function renderArsenal(dt) {
   const cx = ((x0 + x1) / 2) / innerWidth * 2 - 1;
   const freeW = (x1 - x0) / innerWidth;
   const tanH = Math.tan(THREE.MathUtils.degToRad(arsenal.cam.fov / 2));
-  const dist = Math.max(arsenal.len / (1.65 * Math.max(0.17, freeW) * tanH * arsenal.cam.aspect), arsenal.len * 0.55 / tanH);
+  const dist = Math.max(arsenal.len / (1.65 * Math.max(0.17, freeW) * tanH * arsenal.cam.aspect), arsenal.len * 0.55 / tanH) * (1 - arsenal.zoom * (1 - Math.min(1, 0.2 / arsenal.len)));
   arsenal.cam.position.set(0, dist * 0.12, dist); arsenal.cam.lookAt(0, 0, 0);
   const halfW = Math.tan(THREE.MathUtils.degToRad(arsenal.cam.fov / 2)) * dist * arsenal.cam.aspect;
   arsenal.pivot.position.set(cx * halfW, 0, 0);
+  if (ch) {
+    if (arsenal.zoom > 0.001) arsenal.pivot.position.addScaledVector(_v1.set(ch.mount[0], ch.mount[1] - 0.018, ch.mount[2]).add(arsenal.model.group.position).applyEuler(arsenal.pivot.rotation), -arsenal.zoom);
+    arsenal.pivot.updateMatrixWorld(true); ch.update(dt, arsenal.model.group, null, false, 0);
+    if (arsenal.kick) { arsenal.kick = false; ch.v2.set(0.75, 0, 0.3); ch.tv = 9; }
+  }
   renderer.render(arsenal.scene, arsenal.cam);
 }
 
@@ -1740,6 +1755,7 @@ renderer.setAnimationLoop(() => {
       updateScope(wm, renderer, scene, _v1, [wm.group, laser, laserDot, ...(hud.vr ? [hud.vr.head.mesh, hud.vr.vign] : [])], HANDS.mir && !state.vr);
     }
     if (renderer.xr.isPresenting) camera.layers.enable(VM_LAYER); else { camera.layers.disable(VM_LAYER); syncVM(); updateVmShade(dt); }
+    updateCharm(wm, state.paused && state.mode !== 'online' ? 0 : dt);
     if (dbg.cam) { renderer.render(scene, dbg.cam); if (dbg.vm) renderVM(); }  // отладочная камера автотестов
     else if (renderer.xr.isPresenting) renderer.render(scene, camera);   // в VR оружие в настоящих руках — обычный проход
     else if (settings.bloom) { ensureComposer(); bloomPass.enabled = true; composer.render(); }
@@ -1757,6 +1773,7 @@ renderer.setAnimationLoop(() => {
 const app = {
   state, startGame, resume, leave, connectOnline, selectMap, previewWeapon,
   getLoadout: () => JSON.parse(JSON.stringify(userLoadout)), setLoadout,
+  showSide: () => { arsenal.rotY = Math.PI / 2 - 0.35; arsenal.rotX = 0; arsenal.zoomT = 3.2; arsenal.kick = true; },   // выбрали брелок — показать его вблизи
 };
 initUI(app);
 state.arsenalWeapon = 'ak';
@@ -1791,4 +1808,4 @@ state.arsenalWeapon = 'ak';
 })();
 
 // для отладки и автотестов
-window.__arena = { get bomb() { return bomb; }, bombNet, get ffa() { return ffa; }, touch, me, equipId, setHands, switchHands, get hands() { return HANDS; }, startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, swapSlot, slots, curId, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };
+window.__arena = { setModePistol, get gun() { return curModel(); }, get bomb() { return bomb; }, bombNet, get ffa() { return ffa; }, touch, me, equipId, setHands, switchHands, get hands() { return HANDS; }, startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, swapSlot, slots, curId, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };

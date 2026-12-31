@@ -1,11 +1,12 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612310620';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel, setKnifeModel } from './weapons.js?v=202612310620';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612310620';
-import { skinsFor, rarityOf } from './skins.js?v=202612310620';
-import { GLOVES } from './charmat.js?v=202612310620';
-import { MAPS } from './world.js?v=202612310620';
-import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612310620';
+import { CHARMS, charmArt } from './charms.js?v=202612310712';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612310712';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel, setKnifeModel } from './weapons.js?v=202612310712';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612310712';
+import { skinsFor, rarityOf } from './skins.js?v=202612310712';
+import { GLOVES } from './charmat.js?v=202612310712';
+import { MAPS } from './world.js?v=202612310712';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612310712';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -154,6 +155,8 @@ export function initUI(app) {
       return `<div class="slot"><div class="slot-name">${SLOT_NAMES[s]}</div><div class="chips">` +
         opts.map(o => `<button data-slot="${s}" data-v="${o}" class="${cfg[s] === o ? 'on' : ''}" ${opts.length === 1 ? 'disabled' : ''}>${esc(ATTACHMENTS[s][o].name)}</button>`).join('') + '</div></div>';
     }).join('');
+    if (!w.melee) $('slots').insertAdjacentHTML('beforeend', `<div class="slot"><div class="slot-name">Брелок</div><div class="charms">` +
+      CHARMS.map(c => `<button data-charm="${c.id}" class="${(cfg.charm || 'none') === c.id ? 'on' : ''}" title="${esc(c.name)}"><i${c.id === 'none' ? '' : ` style="background-image:url(${charmArt(c.id)})"`}></i><span>${esc(c.name)}</span></button>`).join('') + '</div></div>');
     // перчатки — общие для всех оружий
     $('slots').insertAdjacentHTML('beforeend', `<div class="slot"><div class="slot-name">Перчатки</div><div class="chips gloves">` +
       GLOVES.map(g => `<button data-glove="${g.id}" class="${(lo.gloves || 'default') === g.id ? 'on' : ''}"><i style="background:${g.css}"></i>${esc(g.name)}</button>`).join('') + '</div></div>');
@@ -168,7 +171,7 @@ export function initUI(app) {
   $('slots').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const lo = app.getLoadout();
-    if (b.dataset.glove) lo.gloves = b.dataset.glove; else if (b.dataset.knife) lo.knife = setKnifeModel(lo.knife, b.dataset.knife); else if (b.dataset.pistol) lo.pistol = setPistolModel(lo.pistol, b.dataset.pistol); else lo[current][b.dataset.slot] = b.dataset.v;
+    if (b.dataset.charm) { lo[current].charm = b.dataset.charm; app.showSide?.(); } else if (b.dataset.glove) lo.gloves = b.dataset.glove; else if (b.dataset.knife) lo.knife = setKnifeModel(lo.knife, b.dataset.knife); else if (b.dataset.pistol) lo.pistol = setPistolModel(lo.pistol, b.dataset.pistol); else lo[current][b.dataset.slot] = b.dataset.v;
     app.setLoadout(lo); renderArsenal();
   });
   $('skins').addEventListener('click', (e) => {

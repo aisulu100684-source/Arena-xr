@@ -1,8 +1,9 @@
 // Боты для одиночной игры: ходят по карте, ищут врагов в прямой видимости и стреляют.
 import * as THREE from 'three';
-import { Avatar } from './avatar.js?v=202612310620';
-import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612310620';
-import { randomSkin } from './skins.js?v=202612310620';
+import { Avatar } from './avatar.js?v=202612310712';
+import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202612310712';
+import { CHARMS } from './charms.js?v=202612310712';
+import { randomSkin } from './skins.js?v=202612310712';
 
 export const BOT_NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
 const DIFF = [
@@ -43,6 +44,8 @@ export class Bot {
   }
   // взять оружие (в режиме бомбы — купленное); у пистолета модель — в cfg.model
   arm(id, cfg) {
+    this.charm ??= Math.random() < 0.7 ? CHARMS[1 + (Math.random() * (CHARMS.length - 1) | 0)].id : 'none';   // у бота свой любимый брелок
+    cfg = { ...cfg, charm: this.charm };
     this.weaponId = id; this.cfg = cfg; this.wd = wdef(id, cfg);
     this.stats = weaponStats(id, cfg);
     this.ammo = this.stats.mag; this.reloadT = 0; this.nextShot = 0;

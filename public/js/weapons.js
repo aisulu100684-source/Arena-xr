@@ -1,10 +1,11 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612310620';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612310620';
-import { buildKnife, KNIVES } from './knife.js?v=202612310620';
-import { settings, IS_MOBILE } from './settings.js?v=202612310620';
-import { GLOVE_IDS } from './charmat.js?v=202612310620';
+import { assets } from './assets.js?v=202612310712';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612310712';
+import { buildKnife, KNIVES } from './knife.js?v=202612310712';
+import { settings, IS_MOBILE } from './settings.js?v=202612310712';
+import { attachCharm, CHARM_BY_ID } from './charms.js?v=202612310712';
+import { GLOVE_IDS } from './charmat.js?v=202612310712';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 export const PRIMARIES = ['ak', 'm4', 'sniper', 'smg', 'shotgun'];   // основное оружие: при себе только одно
@@ -144,12 +145,12 @@ export function applyPistol(lo) {
 
 export function defaultLoadout() {
   return {
-    pistol: { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default', model: 'deagle' },
-    smg: { optic: 'reddot', muzzle: 'none', under: 'grip', side: 'none', skin: 'digital' },
-    ak: { optic: 'reddot', muzzle: 'none', under: 'none', side: 'none', skin: 'default' },
-    m4: { optic: 'scope-2', muzzle: 'silencer-short', under: 'grip', side: 'none', skin: 'forest' },
-    shotgun: { optic: 'none', muzzle: 'none', under: 'none', side: 'flashlight', skin: 'default' },
-    sniper: { optic: 'builtin', muzzle: 'none', under: 'none', side: 'none', skin: 'default' },
+    pistol: { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default', charm: 'bomb', model: 'deagle' },
+    smg: { optic: 'reddot', muzzle: 'none', under: 'grip', side: 'none', skin: 'digital', charm: 'duck' },
+    ak: { optic: 'reddot', muzzle: 'none', under: 'none', side: 'none', skin: 'default', charm: 'chick' },
+    m4: { optic: 'scope-2', muzzle: 'silencer-short', under: 'grip', side: 'none', skin: 'forest', charm: 'skull' },
+    shotgun: { optic: 'none', muzzle: 'none', under: 'none', side: 'flashlight', skin: 'default', charm: 'bullet' },
+    sniper: { optic: 'builtin', muzzle: 'none', under: 'none', side: 'none', skin: 'default', charm: 'cat' },
     knife: { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default', model: 'butterfly' },
   };
 }
@@ -163,6 +164,7 @@ export function validLoadout(l) {
     const sl = wdef(w, out[w]).slots;   // у пистолета обвесы — по выбранной модели
     for (const s of ['optic', 'muzzle', 'under', 'side']) if (sl[s].includes(src[s])) out[w][s] = src[s];
     if (Object.hasOwn(SKIN_BY_ID, src.skin)) out[w].skin = src.skin;
+    if (w !== 'knife' && Object.hasOwn(CHARM_BY_ID, src.charm)) out[w].charm = src.charm;
     // у каждой модели пистолета и ножа запоминается свой скин
     if ((w === 'pistol' || w === 'knife') && src.skins && typeof src.skins === 'object') { const m = {}; for (const id of w === 'knife' ? Object.keys(KNIVES) : PISTOL_IDS) if (Object.hasOwn(SKIN_BY_ID, src.skins[id])) m[id] = src.skins[id]; out[w].skins = m; }
     if (w === 'knife') { if (src.st > 0) out[w].st = Math.min(999999, Math.floor(src.st)) || 0; if (Object.hasOwn(KNIVES, src.model)) out[w].model = src.model; if (!skinFits(SKIN_BY_ID[out[w].skin], w, out[w].model)) out[w].skin = 'default'; }
@@ -573,6 +575,7 @@ export function buildWeapon(id, cfg, opts = {}) {
 
   group.traverse((o) => { if (o.isMesh) { o.castShadow = !opts.lite || true; } });
   if (!env) noEnvFix(group);
+  out.charm = attachCharm(out, id, cfg, env, !!opts.lite && !opts.hires);
   return out;
 }
 

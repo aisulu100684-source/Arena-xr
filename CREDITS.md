@@ -53,3 +53,7 @@
 ## Экран выбора стороны
 - Значки: [game-icons.net](https://game-icons.net) (Lorc, Delapouite и другие авторы), лицензия CC BY 3.0. Эмблемы команд собраны из них и своей звезды.
 - Шрифт: Sofia Sans (The Sofia Sans Project Authors), лицензия SIL OFL 1.1 — `public/assets/fonts/OFL.txt`.
+
+## Брелоки
+
+Фигурки брелоков (`public/assets/charms`) — собственные модели проекта, создаются скриптом `scripts/charms/charms.py`.

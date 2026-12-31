@@ -2,9 +2,9 @@
 // руки держат оружие через IK, корпус наклоняется по направлению взгляда, хитбоксы, ник.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202612310620';
-import { buildWeapon, disposeWeapon, WEAPONS } from './weapons.js?v=202612310620';
-import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr, setSoldierCamo } from './charmat.js?v=202612310620';
+import { assets } from './assets.js?v=202612310712';
+import { buildWeapon, disposeWeapon, WEAPONS } from './weapons.js?v=202612310712';
+import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr, setSoldierCamo } from './charmat.js?v=202612310712';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _seg = new THREE.Line3(), _cp = new THREE.Vector3(), _rp = new THREE.Vector3();
 const _sa = new THREE.Vector3(), _sb = new THREE.Vector3();
@@ -176,6 +176,8 @@ export class Avatar {
       this.upperBody(dt);
     } else this.deathPose(dt);
     if (this.weapon) this.weapon.group.visible = this.alive;
+    const ch = this.weapon?.charm;   // брелок качается только у тех, кто рядом
+    if (ch) { const near = this.alive && this.root.position.distanceTo(viewer.pos) < 11; if (near && !ch.root.visible) ch.reset(); ch.root.visible = near; if (near) { this.weapon.group.updateWorldMatrix(true, false); ch.update(dt, this.weapon.group); } }
     this.tag.position.y = this.crouch ? 1.65 : 2.1;
     this.tag.visible = this.alive && !this.hideTag;   // в режиме бомбы имена видны только у своих
   }

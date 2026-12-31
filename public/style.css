@@ -53,6 +53,11 @@ h3{font-size:15px;margin:18px 0 8px;color:var(--acc2);font-weight:600}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .chips button{padding:8px 12px;min-height:38px;font-size:14px}
 .chips button.on{background:var(--acc);color:#16100a;border-color:var(--acc);font-weight:700}
+.charms{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;margin-bottom:8px}
+.charms button{padding:4px 4px 6px;font-size:12px;line-height:1.15;display:flex;flex-direction:column;align-items:center;gap:3px;border-width:2px}
+.charms button i{display:block;width:100%;height:62px;background:center/contain no-repeat;border-radius:6px}
+.charms button[data-charm=none] i{background:linear-gradient(135deg,transparent 48%,rgba(255,255,255,.35) 49%,rgba(255,255,255,.35) 51%,transparent 52%) center/40px 40px no-repeat}
+.charms button.on{border-color:var(--acc)}
 .chips.gloves button i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px;border:1px solid rgba(255,255,255,.25)}
 .rooms-head{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:var(--muted);font-size:13px}
 .rooms{display:flex;flex-direction:column;gap:6px;margin-top:8px;max-height:180px;overflow:auto}

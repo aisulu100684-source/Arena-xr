@@ -145,7 +145,7 @@ function handleConnection(ws) {
   });
 }
 
-const SLOT_KEYS = ['optic', 'muzzle', 'under', 'side', 'skin', 'model'];
+const SLOT_KEYS = ['optic', 'muzzle', 'under', 'side', 'skin', 'model', 'charm'];
 function sanitizeLoadout(l) {
   const out = {};
   if (!l || typeof l !== 'object') return out;
