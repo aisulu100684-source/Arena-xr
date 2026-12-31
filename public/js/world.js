@@ -1,13 +1,13 @@
 // Карта: загрузка, варианты качества материалов, коллизии (BVH), точки появления, свет и небо.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { loadGLTF } from './assets.js?v=202612311651';
-import { settings } from './settings.js?v=202612311651';
-import { NavGrid } from './nav.js?v=202612311651';
-import { MapMats } from './mapmat.js?v=202612311651';
-import { REV } from './maps/rev.js?v=202612311651';
-import { META as SANDS } from './maps/meta-sands.js?v=202612311651';
-import { META as CARAVAN } from './maps/meta-caravan.js?v=202612311651';
+import { loadGLTF } from './assets.js?v=202612311655';
+import { settings } from './settings.js?v=202612311655';
+import { NavGrid } from './nav.js?v=202612311655';
+import { MapMats } from './mapmat.js?v=202612311655';
+import { REV } from './maps/rev.js?v=202612311655';
+import { META as SANDS } from './maps/meta-sands.js?v=202612311655';
+import { META as CARAVAN } from './maps/meta-caravan.js?v=202612311655';
 
 export const MAPS = {
   sponza: {

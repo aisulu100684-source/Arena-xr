@@ -6,28 +6,28 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612311651';
-import { TouchControls } from './touch.js?v=202612311651';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612311651';
-import { World, MAPS } from './world.js?v=202612311651';
-import { Player } from './player.js?v=202612311651';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612311651';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612311651';
-import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612311651';
-import { FIRE_DEAGLE } from './deagle.js?v=202612311651';
-import { ViewAnim } from './viewarms.js?v=202612311651';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612311651';
-import { Bot } from './bots.js?v=202612311651';
-import { NetTrack } from './nettrack.js?v=202612311651';
-import { FX } from './fx.js?v=202612311651';
-import { Audio } from './sound.js?v=202612311651';
-import { HUD } from './hud.js?v=202612311651';
-import { Net } from './net.js?v=202612311651';
-import { initUI, toast } from './ui.js?v=202612311651';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612311651';
-import { BombNet } from './bombnet.js?v=202612311651';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612311651';
-import { FfaMode } from './shop.js?v=202612311651';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612311655';
+import { TouchControls } from './touch.js?v=202612311655';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612311655';
+import { World, MAPS } from './world.js?v=202612311655';
+import { Player } from './player.js?v=202612311655';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612311655';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612311655';
+import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612311655';
+import { FIRE_DEAGLE } from './deagle.js?v=202612311655';
+import { ViewAnim } from './viewarms.js?v=202612311655';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612311655';
+import { Bot } from './bots.js?v=202612311655';
+import { NetTrack } from './nettrack.js?v=202612311655';
+import { FX } from './fx.js?v=202612311655';
+import { Audio } from './sound.js?v=202612311655';
+import { HUD } from './hud.js?v=202612311655';
+import { Net } from './net.js?v=202612311655';
+import { initUI, toast } from './ui.js?v=202612311655';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612311655';
+import { BombNet } from './bombnet.js?v=202612311655';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612311655';
+import { FfaMode } from './shop.js?v=202612311655';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -234,10 +234,21 @@ function ensureComposer() {
   return composer;
 }
 
+// Автоподстройка чёткости: если телефон не успевает рисовать, картинка чуть уменьшается; не помогло — возвращаем как было
+const auto = { k: 1, ms: [], base: 0, off: false, wait: 3, last: 0 };
+function autoRes(t) {
+  const ms = t - auto.last; auto.last = t; if (auto.off || state.vr || state.paused || document.hidden || ms > 200 || ms <= 0) return;   // рывок загрузки или свёрнутая игра — не в счёт
+  if (auto.wait > 0) { auto.wait -= ms / 1000; return; }
+  auto.ms.push(ms); if (auto.ms.length < 120) return;
+  const m = auto.ms.sort((a, b) => a - b)[60]; auto.ms = [];
+  if (auto.base) { if (m > auto.base * 0.93) { auto.k = Math.min(1, auto.k / 0.84); auto.base = 0; auto.off = true; applyPixelRatio(); return; } auto.base = 0; }   // стало не быстрее: дело не в разрешении (например, экономия заряда)
+  if (m > 21 && auto.k > 0.62) { auto.base = m; auto.k *= 0.84; auto.wait = 1; applyPixelRatio(); }
+}
+function autoReset() { auto.off = false; auto.base = 0; auto.ms = []; auto.wait = 3; if (auto.k !== 1) { auto.k = 1; applyPixelRatio(); } }
 function applyPixelRatio() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * settings.renderScale);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * settings.renderScale * auto.k);
   renderer.setSize(innerWidth, innerHeight);
-  composer?.setPixelRatio(Math.min(devicePixelRatio, 2) * settings.renderScale);
+  composer?.setPixelRatio(Math.min(devicePixelRatio, 2) * settings.renderScale * auto.k);
   composer?.setSize(innerWidth, innerHeight);
 }
 applyPixelRatio();
@@ -1751,7 +1762,7 @@ async function selectMap(id) {
     try {
       await world.load(id, attempt >= 1 ? 0 : undefined);
       if (token !== mapToken) return;
-      state.mapReady = true; err = null;
+      state.mapReady = true; err = null; autoReset();
       world.applyQuality(envMap);
       try { renderer.compile(scene, camera); } catch (e) { console.warn(e); }
       break;
@@ -1786,7 +1797,7 @@ renderer.setAnimationLoop(() => {
   touch?.setActive(state.running && !state.paused && !state.vr);
   fpsN++; fpsT += dt; if (fpsT >= 1) { hud.setFps(settings.showFps ? fpsN : 0); fpsN = 0; fpsT = 0; }
   if (state.running) {
-    viewer.inSun ||= (p) => world.inSun(p); viewer.shadows = settings.shadows > 0;
+    autoRes(now * 1000); viewer.inSun ||= (p) => world.inSun(p); viewer.shadows = settings.shadows > 0;
     camera.getWorldPosition(viewer.pos); viewer.lodDist = settings.shader >= 2 ? 18 : 9;
     // dbg.steps — автотесты: несколько шагов игры за кадр (медленный программный рендер)
     if (!state.paused || state.mode === 'online') for (let i = 0, n = dbg.steps || 1; i < n; i++) updateGame(state.paused ? 0 : dt, now, dt);
@@ -1853,4 +1864,4 @@ state.arsenalWeapon = 'ak';
 })();
 
 // для отладки и автотестов
-window.__arena = { setModePistol, audio, get gun() { return curModel(); }, get bomb() { return bomb; }, bombNet, get ffa() { return ffa; }, touch, me, equipId, setHands, switchHands, get hands() { return HANDS; }, startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, swapSlot, slots, curId, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };
+window.__arena = { auto, autoRes, setModePistol, audio, get gun() { return curModel(); }, get bomb() { return bomb; }, bombNet, get ffa() { return ffa; }, touch, me, equipId, setHands, switchHands, get hands() { return HANDS; }, startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, swapSlot, slots, curId, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };

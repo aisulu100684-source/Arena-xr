@@ -50,7 +50,7 @@ function buildLamps(P) {
     const o = V3(x, -1.2, z), up = cast(o, V3(0, 1, 0), 5); if (!up.t || up.t.n.y > -0.7 || up.d < 1.5 || up.t.c !== 0) continue; const dn = cast(o, V3(0, -1, 0), 2); if (!dn.t) continue; const y = -1.2 + up.d;
     if (LAMPS.some((l) => Math.hypot(l.p[0] - x, l.p[2] - z) < 3.7)) continue; if ([[0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55]].some(([a, b]) => { const q = cast(V3(x + a, -1.2, z + b), V3(0, 1, 0), 5); return !q.t || Math.abs(q.d - up.d) > 0.4; })) continue;
     P.gb(V(M.plain), false).add(new THREE.BoxGeometry(0.9, 0.07, 0.2), om(x, y - 0.035, z), ST); P.gb(V(M.glow), false, false).add(new THREE.BoxGeometry(0.82, 0.05, 0.12), om(x, y - 0.09, z), ONE); for (const e of [-0.42, 0, 0.42]) P.gb(V(M.plain), false).add(new THREE.BoxGeometry(0.02, 0.08, 0.17), om(x + e, y - 0.09, z), DK);
-    LAMPS.push({ p: [x, y - 0.22, z], c: [1, 0.82, 0.6], i: 4.2 });
+    LAMPS.push({ p: [x, y - 0.22, z], c: [1, 0.86, 0.68], i: 6 });
   }
 }
 function buildWalls(P) {
@@ -114,5 +114,5 @@ export function build() {
   const R = rng(411), P = new Parts(), B = new Parts(); buildShell(P); buildWalls(P); buildLamps(P); const n = buildProps(P, R); buildOutside(B, R);
   const eyes = []; for (let x = -14; x < 19; x += 1.3) for (let z = -13; z < 20; z += 1.3) for (let top = 5.2, g = 0; g < 3; g++) { const q = cast(V3(x, top, z), V3(0, -1, 0), 12); if (!q.t) break; const y = top - q.d; if (q.t.n.y > 0.6) eyes.push([x, y + 1.6, z]); top = y - 0.3; if (top < -2) break; }
   console.log('предметов', n, 'точек обзора', eyes.length, 'ламп', LAMPS.length);
-  return { parts: [...P.m.values(), ...[...B.m.values()].map((e) => ({ ...e, far: true, collide: false }))], models: P.inst, eyes, lamps: LAMPS, cfg: { lift: 0.74, sun: [0.5, 0.75, 0.3], esun: [3.6, 3.35, 2.95], ground: [0.32, 0.31, 0.29] } };
+  return { parts: [...P.m.values(), ...[...B.m.values()].map((e) => ({ ...e, far: true, collide: false }))], models: P.inst, eyes, lamps: LAMPS, cfg: { lift: 0.62, sun: [0.5, 0.75, 0.3], esun: [3.6, 3.35, 2.95], ground: [0.32, 0.31, 0.29] } };
 }
