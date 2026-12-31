@@ -6,28 +6,28 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612311432';
-import { TouchControls } from './touch.js?v=202612311432';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612311432';
-import { World, MAPS } from './world.js?v=202612311432';
-import { Player } from './player.js?v=202612311432';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612311432';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612311432';
-import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612311432';
-import { FIRE_DEAGLE } from './deagle.js?v=202612311432';
-import { ViewAnim } from './viewarms.js?v=202612311432';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612311432';
-import { Bot } from './bots.js?v=202612311432';
-import { NetTrack } from './nettrack.js?v=202612311432';
-import { FX } from './fx.js?v=202612311432';
-import { Audio } from './sound.js?v=202612311432';
-import { HUD } from './hud.js?v=202612311432';
-import { Net } from './net.js?v=202612311432';
-import { initUI, toast } from './ui.js?v=202612311432';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612311432';
-import { BombNet } from './bombnet.js?v=202612311432';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612311432';
-import { FfaMode } from './shop.js?v=202612311432';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612311502';
+import { TouchControls } from './touch.js?v=202612311502';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612311502';
+import { World, MAPS } from './world.js?v=202612311502';
+import { Player } from './player.js?v=202612311502';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612311502';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612311502';
+import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612311502';
+import { FIRE_DEAGLE } from './deagle.js?v=202612311502';
+import { ViewAnim } from './viewarms.js?v=202612311502';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612311502';
+import { Bot } from './bots.js?v=202612311502';
+import { NetTrack } from './nettrack.js?v=202612311502';
+import { FX } from './fx.js?v=202612311502';
+import { Audio } from './sound.js?v=202612311502';
+import { HUD } from './hud.js?v=202612311502';
+import { Net } from './net.js?v=202612311502';
+import { initUI, toast } from './ui.js?v=202612311502';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612311502';
+import { BombNet } from './bombnet.js?v=202612311502';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612311502';
+import { FfaMode } from './shop.js?v=202612311502';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -731,11 +731,12 @@ const me = {
   takeDamage(dmg, attacker, head, wid) {
     if (!player.alive || performance.now() - state.spawnTime < 1200) return false;
     const helm = !!(head && me.helmet && me.armor > 0);
-    if (me.armor > 0) dmg = armorDamage(me, dmg, head, wid || attacker?.weaponId, attacker?.cfg?.model);   // бронежилет (режим бомбы)
+    const vest = me.armor > 0;
+    if (vest) dmg = armorDamage(me, dmg, head, wid || attacker?.weaponId, attacker?.cfg?.model);   // бронежилет (режим бомбы)
     addDmg(state.dmgTaken, attacker, Math.min(dmg, Math.max(0, player.hp)));
     player.hp -= dmg; state.lastDamage = performance.now();
     hud.setHP(player.hp); hud.damage(dmg);
-    if (player.hp > 0) { if (helm && audio.buf.hsHelmet) audio.headshot('hsHelmet'); else audio.hurtBy(head); }   // насмерть — свой звук в die()
+    if (player.hp > 0) { if (helm && audio.buf.hsHelmet) audio.headshot('hsHelmet'); else audio.hurtBy(head, vest); }   // насмерть — свой звук в die()
     if (state.vr) { haptic(xr.gunCtrl, 0.8, 80); haptic(xr.offCtrl, 0.8, 80); }
     if (player.hp <= 0) { die({ name: attacker?.name || '???', ent: attacker, weapon: wid || attacker?.weaponId, cfg: attacker?.cfg, head }); return true; }
     return false;
@@ -1211,6 +1212,7 @@ setupNet();
 // в «Закладке бомбы» игрока не видно, пока он не вошёл в матч
 function addRemote(p) { const r = new Remote(p); remotes.set(p.id, r); if (state.netInfo?.mode === 'bomb') bombNet.hide(r); }
 async function connectOnline({ name, room, map, mode }) {
+  if (state.running) leave();   // карта сменится — прежний матч на ней продолжать нельзя
   net.close(); clearRemotes(); bombNet.reset(); state.netInfo = null;
   const info = await net.connect({ name, room, map, mode, loadout: userLoadout });
   setupNet();
@@ -1281,6 +1283,8 @@ function pause(fromXR) {
   state.paused = true; mouseDown = false; rightDown = false; openWheel(false);
   eco()?.closeBuy(true);
   app.syncSens?.();
+  // во время матча выбора карты и режима нет: на телефоне экран гаснет, игра встаёт на паузу, и случайное касание меняло карту под игроками
+  $('menu').classList.add('inmatch'); app.openTab('');
   $('menu').classList.remove('hidden'); $('pause-box').classList.remove('hidden');
   $('btn-resume-vr').classList.toggle('hidden', !state.xrSupported);
   hud.show(false);
@@ -1294,6 +1298,7 @@ function resume(vr) {
   else { hud.show(true); lockPointer(); }
 }
 function leave() {
+  $('menu').classList.remove('inmatch'); app.openTab(state.mode === 'online' ? 'online' : 'play');
   state.running = false; state.paused = false; hud.deathPanel(null);
   if (xr.session) xr.session.end();
   curModel().group.removeFromParent();
@@ -1755,6 +1760,7 @@ async function selectMap(id) {
       if (token !== mapToken) return;
       setLoading(true, 'Повторная загрузка карты…');
       await new Promise(r => setTimeout(r, 800 * (attempt + 1)));
+      if (token !== mapToken) return;   // за время ожидания выбрали другую карту — её и оставляем
     }
   }
   if (token !== mapToken) return;
@@ -1808,7 +1814,8 @@ renderer.setAnimationLoop(() => {
 
 // ================= Старт =================
 const app = {
-  state, startGame, resume, leave, connectOnline, selectMap, previewWeapon,
+  state, startGame, resume, leave, connectOnline, previewWeapon,
+  selectMap: (id) => { if (!state.running) selectMap(id); },   // идёт матч — новую карту загрузит выход из него
   getLoadout: () => JSON.parse(JSON.stringify(userLoadout)), setLoadout,
   showSide: () => { arsenal.rotY = Math.PI / 2 - 0.35; arsenal.rotX = 0; arsenal.zoomT = 3.2; arsenal.kick = true; },   // выбрали брелок — показать его вблизи
 };

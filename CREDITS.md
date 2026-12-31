@@ -39,6 +39,7 @@
 - Патроны дробовика и щелчки, CC0: https://opengameart.org/content/shotgun-reload-sound-effects · https://opengameart.org/content/equipment-clicks-ii · https://opengameart.org/content/equipment-clicks-iii
 - Шаги — «Fantozzi's Footsteps», CC0: https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
 - Удары — qubodup, «Impact», CC0: https://opengameart.org/content/impact · взрыв (один слой) — «100 CC0 SFX», CC0: https://opengameart.org/content/100-cc0-sfx
+- Попадания пуль в игрока: «37 hits/punches», Independent.nu, CC0: https://opengameart.org/content/37-hitspunches · «FPS Placeholder Sounds», Jack Menhorn, CC-BY 3.0 (обрезано, изменена высота): https://opengameart.org/content/fps-placeholder-sounds · Will Leamon, «Fleshy Fight Sounds», OGA-BY 3.0 (обрезано): https://opengameart.org/content/fleshy-fight-sounds
 - Шорох ткани — Vinrax, «Cloth swing sounds», CC-BY 3.0 (обрезано и обработано): https://opengameart.org/content/cloth-swing-sounds
 
 ## Звуки из файлов (`public/assets/sounds`)

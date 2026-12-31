@@ -35,6 +35,7 @@ h3{font-size:15px;margin:18px 0 8px;color:var(--acc2);font-weight:600}
 #tabs button{text-align:left;background:transparent;border-color:transparent}
 #tabs button.on{background:#1d2530;border-color:var(--line);box-shadow:inset 3px 0 0 var(--acc)}
 #pause-box{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+#menu.inmatch [data-tab=play],#menu.inmatch [data-tab=online],#menu.inmatch.notab #panel{display:none}
 #load{margin-top:auto;padding-top:18px}
 #load-bar{height:6px;background:#1b222c;border-radius:3px;overflow:hidden}
 #load-bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}

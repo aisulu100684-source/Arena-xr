@@ -113,8 +113,18 @@ def ric(f0, f1, sec, seed):
     x = (np.sin(ph) + .5 * np.sin(2.02 * ph) + .25 * np.sin(3.1 * ph)) * np.exp(-t / (sec * .3)); return fade(np.stack([x, x], 1) * .5 + filt(noise(sec, seed), 1500, 7000) * np.exp(-t / (sec * .2))[:, None] * .6, .001, .08)
 add('ric.0', ric(3600, 1500, .42, 1), .7); add('ric.1', ric(2800, 1100, .5, 2), .7); add('ric.2', ric(4300, 2100, .36, 3), .7)
 for i, s in enumerate((5, 6, 7)): x = whoosh(.15, 6500, 1600, s); add(f'whiz.{i}', mix((x, 1, .004), (grit(2.2, .03, 2500, 16000, .003, 90 + i), 1.2, 0)), .85)
-for i, r in enumerate((1.0, 1.12, .92)): add(f'hit_body.{i}', part(mix((meat(1 + i % 2, r, 4200), 1, 0), (tone(170, 80, .08, .02), .6, 0))))
 for i, r in enumerate((1.25, 1.38)): add(f'hit_head.{i}', part(mix((meat(2 - i, r, 9000), .9, 0), (norm(filt(pitch(stone, 1.9), 700, 9000)), .6, 0), (norm(filt(pitch(metal, 2.1), 2200)), .22, 0), (grit(1.4, .1, 2000, 9000, .016, 80 + i), .5, .004))))
+
+# в меня попали: удар по телу + короткий шлепок; в бронежилете — глухой удар без верхов. Начала ударов совмещены
+X3 = SRC + '/ex3/'
+def smack(f, sec, lo, hi=None, r=1):
+    x = src(f); m = abs(x).max(1); i = max(0, int(np.argmax(m > .5 * m.max())) - 40); x = filt(x[i:i + int((sec * r + .05) * SR)], lo, hi); x = pitch(x, r) if r != 1 else x
+    return norm(fade(x[:int(sec * SR)], .0006, sec * .7), 1)
+HP, JB, FL = X3 + 'independent_nu_ljudbank-hits_and_punches/hits/hit%02d.mp3.flac', X2 + 'Jack_Menhorn_FPS_Placeholder/Jack Menhorn FPS Placeholder/bodyimpact_jack_01.wav', X3 + 'fleshy_fight_sounds/piercing-1%s.wav'
+for i, (n, r) in enumerate(((14, 1), (12, 1.05), (17, 1), (18, .97))):
+    add(f'hurt.{i}', limit(mix((smack(HP % n, .24, 75), 1, 0), (smack(JB, .07, 120, None, .95 + .07 * i), .5, 0), (smack(FL % 'ab'[i % 2], .09, 500, 9000), .32, .001)) * 1.05, .92), .88, 112)
+for i, (n, r) in enumerate(((13, .95), (16, 1), (14, .88), (18, .85))):
+    add(f'hurt_armor.{i}', limit(mix((smack(HP % n, .26, 75, 2600, r), 1, 0), (smack(JB, .09, 100, 2200, .72 + .07 * i), .6, 0)) * 1.1, .92), .88, 112)
 
 # ---------- бомба ----------
 def beep(f, sec, dec=.6): t = np.arange(int(sec * SR)) / SR; x = (np.sin(2 * np.pi * f * t) + .28 * np.sin(4 * np.pi * f * t) + .12 * np.sin(6 * np.pi * f * t)) * np.minimum(1, (sec - t) / .012) * np.exp(-t * dec); return fade(np.stack([x, x], 1), .0015, .01)

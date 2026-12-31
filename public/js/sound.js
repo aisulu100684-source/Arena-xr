@@ -1,9 +1,9 @@
 // Звук игры. Все записи лежат одним файлом assets/sounds/sfx.pack (сборка — scripts/sounds/build.py):
 // [длина заголовка, uint32 LE][JSON { имя: [смещение, длина, громкость] }][mp3 подряд].
 // «ak.0, ak.1, …» — варианты одного звука: каждый раз играет другой, поэтому очередь и шаги не звучат как заевшая пластинка.
-import { settings } from './settings.js?v=202612311432';
+import { settings } from './settings.js?v=202612311502';
 
-const PACK = 'assets/sounds/sfx.pack?v=2';
+const PACK = 'assets/sounds/sfx.pack?v=3';
 // звуки, которые дал владелец игры (assets/sounds): попадание в голову и смерть. Шлем (hs_helmet) и урон от падения (fall_dmg)
 // лежат там же — fall_dmg подключим, когда в игре появится урон от падения
 const SAMPLES = { hsHit: 'hs_hit', hsKill: 'hs_kill', deathHead: 'death_head', death: 'death', hsHelmet: 'hs_helmet' };
@@ -114,10 +114,11 @@ export class Audio {
   // ---------- попадания ----------
   headshot(name) { this.sample(name, HS_VOL[name]); }
   // я попал: глухой удар по телу, в голову — короткий хруст (тише выстрела)
-  hit(head) { this.play(head ? 'hit_head' : 'hit_body', { vol: 0.34, vary: 0.05 }); }
-  hurt() { this.play('hit_body', { vol: 0.6, rate: 0.85, vary: 0.05 }); }
+  hit(head) { this.play(head ? 'hit_head' : 'hurt', { vol: 0.34, vary: 0.05 }); }
+  // пуля попала в меня: по телу — короткий шлепок, в бронежилет — глухой удар
+  hurt(armor) { this.play(armor ? 'hurt_armor' : 'hurt', { vol: 0.75, vary: 0.04 }); }
   // в меня попали: в голову (не насмерть) — звук попадания в голову, в тело — удар
-  hurtBy(head) { if (head && this.buf.hsHit) this.headshot('hsHit'); else this.hurt(); }
+  hurtBy(head, armor) { if (head && this.buf.hsHit) this.headshot('hsHit'); else this.hurt(armor); }
   // моя смерть: в голову — death5 + «попадание в голову 2», иначе — обычный звук смерти
   myDeath(head) { if (head) { this.headshot('deathHead'); this.headshot('hsKill'); } else this.sample('death', 0.9); }
 
