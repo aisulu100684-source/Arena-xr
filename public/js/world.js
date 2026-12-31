@@ -1,13 +1,13 @@
 // Карта: загрузка, варианты качества материалов, коллизии (BVH), точки появления, свет и небо.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { loadGLTF, dropGLTF } from './assets.js?v=202612311743';
-import { settings } from './settings.js?v=202612311743';
-import { NavGrid } from './nav.js?v=202612311743';
-import { MapMats, SPEC } from './mapmat.js?v=202612311743';
-import { REV } from './maps/rev.js?v=202612311743';
-import { META as SANDS } from './maps/meta-sands.js?v=202612311743';
-import { META as CARAVAN } from './maps/meta-caravan.js?v=202612311743';
+import { loadGLTF, dropGLTF } from './assets.js?v=202612311756';
+import { settings } from './settings.js?v=202612311756';
+import { NavGrid } from './nav.js?v=202612311756';
+import { MapMats, SPEC } from './mapmat.js?v=202612311756';
+import { REV } from './maps/rev.js?v=202612311756';
+import { META as SANDS } from './maps/meta-sands.js?v=202612311756';
+import { META as CARAVAN } from './maps/meta-caravan.js?v=202612311756';
 
 export const MAPS = {
   sponza: {
@@ -26,7 +26,7 @@ export const MAPS = {
   },
   sands: {
     name: 'Пески', desc: 'Пустынный город для закладки бомбы: длинная улица с воротами, площадь с балконом, крытые ходы и двор B',
-    baked: true, meta: SANDS, size: 3e6,
+    baked: true, lite: true, meta: SANDS, size: 3e6,
     probe: [1.6, 3.2], skyTop: 0x3f7ccb, skyHorizon: 0xeadfc6, fog: 0xd6cdbd,
     sun: { dir: [0.62, 0.86, 0.42], color: 0xfff0dc, intensity: 3.9 }, hemi: [0xdfe4ee, 0xc09a66, 1.2],
     exclude: () => false, nav: { step: 1.5, probe: [1.6, 3.4] }, bomb: true, env: 0.16,

@@ -63,10 +63,28 @@ def cell(k):
         if not len(t): break
         h = S1.run(o.astype(np.float32), (w / np.maximum(L, 1e-4)[:, None]).astype(np.float32), query='DISTANCE'); s[TC[t[h > L - .04]]] = True
     return np.packbits(s), np.unique(np.concatenate(lost)) if lost else np.zeros(0, np.int64)
-if __name__ == '__main__':
+def reach():   # точки, где камера бывает на самом деле: не выше прыжка с ящика
+    p = PT[OKP]; near = cKDTree(EY[:, [0, 2]]).query_ball_point(p[:, [0, 2]], 1.6); top = np.array([EY[q, 1].max() if len(q) else -99 for q in near]); p = p[p[:, 1] < top + 2.6]
+    h = S1.run(p.astype(np.float32), np.tile(np.float32([[0, -1, 0]]), (len(p), 1)), query='DISTANCE'); return p[h < 2.7]   # под ногами — пол или ящик, запас на прыжок
+def confirm(a):   # видна ли грань хоть из одной такой точки
+    ts, LP = a; r = np.random.default_rng(int(ts[0])); tr = cKDTree(LP); see = np.zeros(len(ts), bool); two = np.abs(GN[ts]).sum(1) == 0
+    for w in ((1/3, 1/3, 1/3), (.8, .1, .1), (.1, .8, .1), (.1, .1, .8), (.48, .48, .04), (.04, .48, .48), (.48, .04, .48)):
+        m = np.nonzero(~see)[0]
+        if not len(m): break
+        q = (tri[ts[m]] * np.float32(w)[None, :, None]).sum(1) + GN[ts[m]] * .01; ix = np.concatenate([tr.query(q, k=min(60, len(LP)))[1], r.integers(0, len(LP), (len(m), 160))], 1); v = LP[ix] - q[:, None]; f = (v * GN[ts[m]][:, None]).sum(-1) > 0; i, j = np.nonzero(f)
+        if len(i): see[m[i[los(q[i], LP[ix[i, j]])]]] = True
+    return ts[see]
+if __name__ == '__main__' and 'refilter' in sys.argv:   # только перепроверить грани уже готового расчёта
+    Z = dict(np.load(f'{W}/{NAME}_pvs.npz')); LP = reach(); e = Z['extra']
+    with Pool(4) as p: e2 = np.concatenate(p.map(confirm, [(q, LP) for q in np.array_split(e, max(1, len(e) // 400)) if len(q)]))
+    log('граней', len(e), '→', len(e2), 'площадь %.1f м²' % (ar[e2].sum() / 2)); Z['extra'] = e2; np.savez_compressed(f'{W}/{NAME}_pvs.npz', **Z)
+elif __name__ == '__main__':
     log('клеток', len(CELLS), 'кусочков', used.sum())
     with Pool(4) as p: R = p.map(cell, range(len(CELLS)), chunksize=8)
-    extra = np.unique(np.concatenate([r[1] for r in R if r is not None])); R = [None if r is None else r[0] for r in R]; log('граней вернуть', len(extra), 'площадь %.1f м²' % (ar[extra].sum() / 2))
+    extra = np.unique(np.concatenate([r[1] for r in R if r is not None])); R = [None if r is None else r[0] for r in R]; LP = reach()
+    if len(extra):
+        with Pool(4) as p: extra = np.concatenate(p.map(confirm, [(q, LP) for q in np.array_split(extra, max(1, len(extra) // 400))]))
+    log('граней вернуть', len(extra), 'площадь %.1f м²' % (ar[extra].sum() / 2))
     # мало точек в клетке — добавляем то, что видно соседям
     at = {tuple(c): k for k, c in enumerate(CELLS)}; few = [k for k, r in enumerate(R) if r is not None and len(views(k)) < 24]; R0 = list(R)
     for k in few:
