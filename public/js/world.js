@@ -1,13 +1,13 @@
 // Карта: загрузка, варианты качества материалов, коллизии (BVH), точки появления, свет и небо.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { loadGLTF, dropGLTF } from './assets.js?v=202612311756';
-import { settings } from './settings.js?v=202612311756';
-import { NavGrid } from './nav.js?v=202612311756';
-import { MapMats, SPEC } from './mapmat.js?v=202612311756';
-import { REV } from './maps/rev.js?v=202612311756';
-import { META as SANDS } from './maps/meta-sands.js?v=202612311756';
-import { META as CARAVAN } from './maps/meta-caravan.js?v=202612311756';
+import { loadGLTF, dropGLTF } from './assets.js?v=202612311802';
+import { settings } from './settings.js?v=202612311802';
+import { NavGrid } from './nav.js?v=202612311802';
+import { MapMats, SPEC } from './mapmat.js?v=202612311802';
+import { REV } from './maps/rev.js?v=202612311802';
+import { META as SANDS } from './maps/meta-sands.js?v=202612311802';
+import { META as CARAVAN } from './maps/meta-caravan.js?v=202612311802';
 
 export const MAPS = {
   sponza: {
@@ -33,7 +33,7 @@ export const MAPS = {
   },
   caravan: {
     name: 'Караван-сарай', desc: 'Своя пустынная карта для закладки бомбы: двор A, рынок B, галерея, площадь с колодцем',
-    baked: true, meta: CARAVAN, size: 3e6,
+    baked: true, lite: true, meta: CARAVAN, size: 3e6,
     probe: [1.6, 3.2], skyTop: 0x4a7fc1, skyHorizon: 0xe8dcc4, fog: 0xd8cfc0,
     sun: { dir: [0.45, 0.8, 0.35], color: 0xffeed8, intensity: 3.9 }, hemi: [0xdfe4ee, 0xc09a66, 1.2],
     exclude: () => false, nav: { step: 1.5, probe: [1.6, 3.2] }, bomb: true, env: 0.16,
