@@ -1,9 +1,9 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612301656';
-import { knifeName } from './knife.js?v=202612301656';
-import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612301656';
-import { ICONS } from './icons.js?v=202612301656';
+import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612310536';
+import { knifeName } from './knife.js?v=202612310536';
+import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612310536';
+import { ICONS } from './icons.js?v=202612310536';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -144,7 +144,7 @@ export class HUD {
     this.slotList = list.map((s) => {
       if (!s.id) return null;
       const knife = s.id === 'knife', bomb = s.id === 'c4', c = s.cfg || {}, stock = !c.skin || c.skin === 'default';
-      return { on: s.on, bomb, name: (knife && !stock ? '★ ' : '') + (knife ? knifeName(c) : WEAPONS[s.id].name), col: bomb ? '#ffb04a' : rarityOf(c.skin, s.id).color, skin: bomb ? 'Бомба' : SKIN_BY_ID[c.skin]?.name || 'Заводской',
+      return { on: s.on, bomb, knife, name: (knife && !stock ? '★ ' : '') + (knife ? stock ? knifeName(c) : knifeName(c).replace(/^Нож[- ]/, '') : WEAPONS[s.id].name), col: bomb ? '#ffb04a' : rarityOf(c.skin, s.id).color, skin: bomb ? 'Бомба' : SKIN_BY_ID[c.skin]?.name || 'Заводской',
         icon: ICONS[knife ? c.model || 'butterfly' : s.id === 'pistol' ? c.model || 'deagle' : s.id] || ICONS.ak };
     });
     const i = this.slotList.findIndex(s => s?.on), s = this.slotList[i], el = $('wcard'); if (!s) return;
@@ -155,7 +155,10 @@ export class HUD {
       const [w, h, d] = s.icon, svg = el.querySelector('svg');
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.firstElementChild.setAttribute('d', d);
       el.querySelector('b').textContent = s.name; el.querySelector('em').textContent = s.skin; el.querySelector('kbd').textContent = i + 1;
-      el.style.setProperty('--r', s.col); el.classList.toggle('c4', s.bomb); el.classList.remove('off');
+      el.style.setProperty('--r', s.col); el.classList.toggle('c4', s.bomb); el.classList.toggle('kn', s.knife); el.classList.remove('off');
+      // длинное название скина не обрезаем, а уменьшаем строку
+      const p = el.querySelector('p'), em = el.querySelector('em'); p.style.fontSize = ''; const over = em.scrollWidth - em.clientWidth, W = p.clientWidth - parseFloat(getComputedStyle(p).paddingRight);
+      if (over > 0 && W > 0) p.style.fontSize = (parseFloat(getComputedStyle(p).fontSize) * Math.max(0.7, W / (W + over + 3))).toFixed(2) + 'px';
     };
     clearTimeout(this._cardT); if (first) put(); else { el.classList.add('off'); this._cardT = setTimeout(put, 100); }
   }

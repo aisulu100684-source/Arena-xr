@@ -1,10 +1,10 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612301656';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612301656';
-import { buildKnife, KNIVES } from './knife.js?v=202612301656';
-import { settings, IS_MOBILE } from './settings.js?v=202612301656';
-import { GLOVE_IDS } from './charmat.js?v=202612301656';
+import { assets } from './assets.js?v=202612310536';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612310536';
+import { buildKnife, KNIVES } from './knife.js?v=202612310536';
+import { settings, IS_MOBILE } from './settings.js?v=202612310536';
+import { GLOVE_IDS } from './charmat.js?v=202612310536';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 export const PRIMARIES = ['ak', 'm4', 'sniper', 'smg', 'shotgun'];   // основное оружие: при себе только одно
@@ -163,9 +163,9 @@ export function validLoadout(l) {
     const sl = wdef(w, out[w]).slots;   // у пистолета обвесы — по выбранной модели
     for (const s of ['optic', 'muzzle', 'under', 'side']) if (sl[s].includes(src[s])) out[w][s] = src[s];
     if (Object.hasOwn(SKIN_BY_ID, src.skin)) out[w].skin = src.skin;
-    // у каждой модели пистолета запоминается свой скин
-    if (w === 'pistol' && src.skins && typeof src.skins === 'object') { const m = {}; for (const id of PISTOL_IDS) if (Object.hasOwn(SKIN_BY_ID, src.skins[id])) m[id] = src.skins[id]; out[w].skins = m; }
-    if (w === 'knife' && KNIVES[src.model]) out[w].model = src.model;
+    // у каждой модели пистолета и ножа запоминается свой скин
+    if ((w === 'pistol' || w === 'knife') && src.skins && typeof src.skins === 'object') { const m = {}; for (const id of w === 'knife' ? Object.keys(KNIVES) : PISTOL_IDS) if (Object.hasOwn(SKIN_BY_ID, src.skins[id])) m[id] = src.skins[id]; out[w].skins = m; }
+    if (w === 'knife') { if (Object.hasOwn(KNIVES, src.model)) out[w].model = src.model; if (!skinFits(SKIN_BY_ID[out[w].skin], w, out[w].model)) out[w].skin = 'default'; }
   }
   out.primary = l && PRIMARIES.includes(l.primary) ? l.primary : 'ak';
   out.gloves = l && GLOVE_IDS.includes(l.gloves) ? l.gloves : 'default';
@@ -176,6 +176,13 @@ export function validLoadout(l) {
 export function setPistolModel(cfg, model) {
   const skins = { ...cfg.skins, [cfg.model]: cfg.skin }, s = SKIN_BY_ID[skins[model] ?? cfg.skin];
   return { ...cfg, skins, model, skin: s && skinFits(s, 'pistol', wdef('pistol', { model }).model) ? s.id : 'default' };
+}
+
+/** Меняет модель ножа: скин остаётся, а расписанный под одну модель (бабочку) ждёт, пока её снова возьмут. */
+export function setKnifeModel(cfg, model) {
+  const skins = { ...cfg.skins, [cfg.model]: cfg.skin }, own = SKIN_BY_ID[skins[model]], cur = SKIN_BY_ID[cfg.skin];
+  const s = cur && cur.id !== 'default' && skinFits(cur, 'knife', model) ? cur : own?.model === model ? own : null;
+  return { ...cfg, skins, model, skin: s ? s.id : 'default' };
 }
 
 // Итоговые характеристики с учётом обвесов

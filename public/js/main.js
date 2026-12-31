@@ -6,26 +6,26 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612301656';
-import { TouchControls } from './touch.js?v=202612301656';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612301656';
-import { World, MAPS } from './world.js?v=202612301656';
-import { Player } from './player.js?v=202612301656';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612301656';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612301656';
-import { skinTime, trimArt } from './skins.js?v=202612301656';
-import { ViewAnim } from './viewarms.js?v=202612301656';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612301656';
-import { Bot } from './bots.js?v=202612301656';
-import { NetTrack } from './nettrack.js?v=202612301656';
-import { FX, Audio } from './fx.js?v=202612301656';
-import { HUD } from './hud.js?v=202612301656';
-import { Net } from './net.js?v=202612301656';
-import { initUI, toast } from './ui.js?v=202612301656';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612301656';
-import { BombNet } from './bombnet.js?v=202612301656';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612301656';
-import { FfaMode } from './shop.js?v=202612301656';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612310536';
+import { TouchControls } from './touch.js?v=202612310536';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612310536';
+import { World, MAPS } from './world.js?v=202612310536';
+import { Player } from './player.js?v=202612310536';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612310536';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612310536';
+import { skinTime, trimArt } from './skins.js?v=202612310536';
+import { ViewAnim } from './viewarms.js?v=202612310536';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612310536';
+import { Bot } from './bots.js?v=202612310536';
+import { NetTrack } from './nettrack.js?v=202612310536';
+import { FX, Audio } from './fx.js?v=202612310536';
+import { HUD } from './hud.js?v=202612310536';
+import { Net } from './net.js?v=202612310536';
+import { initUI, toast } from './ui.js?v=202612310536';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612310536';
+import { BombNet } from './bombnet.js?v=202612310536';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612310536';
+import { FfaMode } from './shop.js?v=202612310536';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -449,7 +449,7 @@ function swapSlot(i) {
   if (i === 0) userLoadout.primary = next(PRIMARIES, userLoadout.primary);
   else {
     const id = slots()[i], old = W.models[id];
-    if (i === 1) userLoadout.pistol = setPistolModel(userLoadout.pistol, next(PISTOL_IDS, userLoadout.pistol.model)); else userLoadout.knife = { ...userLoadout.knife, model: next(KNIFE_IDS, userLoadout.knife.model) };
+    if (i === 1) userLoadout.pistol = setPistolModel(userLoadout.pistol, next(PISTOL_IDS, userLoadout.pistol.model)); else userLoadout.knife = setKnifeModel(userLoadout.knife, next(KNIFE_IDS, userLoadout.knife.model));
     if (old) { old.group.removeFromParent(); disposeWeapon(old); delete W.models[id]; }
   }
   loadout = effLoadout(); applyPistol(loadout); W.ammo.pistol = Math.min(W.ammo.pistol, WEAPONS.pistol.mag);
@@ -1591,6 +1591,7 @@ function previewWeapon(id) {
   if (!state.assetsReady) { state.arsenalWeapon = id; return; }
   if (arsenal.model) { arsenal.model.group.removeFromParent(); disposeWeapon(arsenal.model); }
   arsenal.id = id;
+  if (WEAPONS[id].melee) arsenal.rotY = -Math.PI / 2 - 0.45;   // нож сразу показываем боком — видно рисунок
   arsenal.model = buildWeapon(id, userLoadout[id], { lite: true, hires: true, envMap });
   trimArt([...WEAPON_ORDER.map(w => userLoadout[w].skin), ...WEAPON_ORDER.map(w => loadout[w].skin)]);
   arsenal.pivot?.removeFromParent();
@@ -1618,7 +1619,7 @@ function renderArsenal(dt) {
   const cx = ((x0 + x1) / 2) / innerWidth * 2 - 1;
   const freeW = (x1 - x0) / innerWidth;
   const tanH = Math.tan(THREE.MathUtils.degToRad(arsenal.cam.fov / 2));
-  const dist = Math.max(arsenal.len / (1.15 * Math.max(0.3, freeW) * tanH * arsenal.cam.aspect), arsenal.len * 0.55 / tanH);
+  const dist = Math.max(arsenal.len / (1.65 * Math.max(0.17, freeW) * tanH * arsenal.cam.aspect), arsenal.len * 0.55 / tanH);
   arsenal.cam.position.set(0, dist * 0.12, dist); arsenal.cam.lookAt(0, 0, 0);
   const halfW = Math.tan(THREE.MathUtils.degToRad(arsenal.cam.fov / 2)) * dist * arsenal.cam.aspect;
   arsenal.pivot.position.set(cx * halfW, 0, 0);

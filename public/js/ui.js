@@ -1,11 +1,11 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612301656';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel } from './weapons.js?v=202612301656';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202612301656';
-import { skinsFor, rarityOf } from './skins.js?v=202612301656';
-import { GLOVES } from './charmat.js?v=202612301656';
-import { MAPS } from './world.js?v=202612301656';
-import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612301656';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202612310536';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel, setKnifeModel } from './weapons.js?v=202612310536';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202612310536';
+import { skinsFor, rarityOf } from './skins.js?v=202612310536';
+import { GLOVES } from './charmat.js?v=202612310536';
+import { MAPS } from './world.js?v=202612310536';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202612310536';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -159,7 +159,7 @@ export function initUI(app) {
       GLOVES.map(g => `<button data-glove="${g.id}" class="${(lo.gloves || 'default') === g.id ? 'on' : ''}"><i style="background:${g.css}"></i>${esc(g.name)}</button>`).join('') + '</div></div>');
     const skinBtn = (s) => `<button class="skin ${s.art || s.only ? 'own' : ''} ${cfg.skin === s.id ? 'on' : ''}" data-skin="${s.id}" style="--r:${rarityOf(s.id, current).color}" title="${esc(rarityOf(s.id, current).name)}"><i style="background:${s.css}"></i><span>${esc(s.name)}</span></button>`;
     // сверху — авторские скины этого оружия, ниже общие
-    const fit = skinsFor(current, w.model), own = fit.filter(s => s.art || s.only);
+    const fit = skinsFor(current, w.melee ? cfg.model : w.model), own = fit.filter(s => s.art || s.only);
     $('skins').innerHTML = `<div class="own-skins">${own.map(skinBtn).join('')}</div>` + fit.filter(s => !own.includes(s)).map(skinBtn).join('');
     app.previewWeapon(current);
   }
@@ -168,7 +168,7 @@ export function initUI(app) {
   $('slots').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const lo = app.getLoadout();
-    if (b.dataset.glove) lo.gloves = b.dataset.glove; else if (b.dataset.knife) lo.knife.model = b.dataset.knife; else if (b.dataset.pistol) lo.pistol = setPistolModel(lo.pistol, b.dataset.pistol); else lo[current][b.dataset.slot] = b.dataset.v;
+    if (b.dataset.glove) lo.gloves = b.dataset.glove; else if (b.dataset.knife) lo.knife = setKnifeModel(lo.knife, b.dataset.knife); else if (b.dataset.pistol) lo.pistol = setPistolModel(lo.pistol, b.dataset.pistol); else lo[current][b.dataset.slot] = b.dataset.v;
     app.setLoadout(lo); renderArsenal();
   });
   $('skins').addEventListener('click', (e) => {

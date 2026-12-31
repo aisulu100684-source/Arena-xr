@@ -1,7 +1,7 @@
 // Процедурные скины оружия: узор считается в шейдере по координатам модели,
 // поэтому работает на моделях без UV-развёртки и выглядит одинаково у всех игроков.
 import * as THREE from 'three';
-import { IS_MOBILE } from './settings.js?v=202612301656';
+import { IS_MOBILE } from './settings.js?v=202612310536';
 
 export const SKINS = [
   { id: 'default', name: 'Заводской', type: 0, css: 'linear-gradient(135deg,#2b2f33,#14171a)' },
@@ -41,11 +41,23 @@ export const SKINS = [
   { id: 'm870-raider', name: 'Рейдер', art: 'real/shotgun', bump: 1.0 },
   { id: 'knife-amber', name: 'Янтарь', only: 'knife', type: 12, c: ['#7a2a04', '#ff9a1f', '#ffe08a', '#2a0d02'], rough: 0.08, css: 'radial-gradient(circle at 35% 35%,#ffe08a,#ff9a1f 35%,#7a2a04 75%,#2a0d02)' },
   { id: 'knife-damask', name: 'Полночный дамаск', only: 'knife', type: 13, c: ['#10131f', '#6f7fd8', '#d9e2f5', '#8a3fb0'], rough: 0.25, css: 'repeating-radial-gradient(ellipse at 20% 120%,#10131f 0 4px,#6f7fd8 5px 6px,#10131f 7px 11px,#8a3fb0 12px 13px)' },
+  // --- покрытия ножа-бабочки: клинок и крючок в краске, рукоять остаётся стальной, вставки — глянец цвета inlay (scripts/skins/butterfly.py) ---
+  { id: 'bfly-sunset', name: 'Закат', inlay: '#d8195f' },
+  { id: 'bfly-ruby', name: 'Рубин', inlay: '#a00418' },
+  { id: 'bfly-sapphire', name: 'Сапфир', inlay: '#0b2fc0' },
+  { id: 'bfly-emerald', name: 'Изумруд', inlay: '#047a4c' },
+  { id: 'bfly-matter', name: 'Тёмная материя', inlay: '#32145c', irid: 0.55 },
+  { id: 'bfly-liquid', name: 'Лава и лёд', inlay: '#c9210e' },
+  { id: 'bfly-tiger', name: 'Тигровый глаз', inlay: '#c47a08' },
+  { id: 'bfly-web', name: 'Алая паутина', inlay: '#7d0a10' },
+  { id: 'bfly-temper', name: 'Закалка', inlay: '#2b45b8', irid: 0.25 },
+  { id: 'bfly-mech', name: 'Механизм', inlay: '#8b929a', knurl: 1 },
   { id: 'knife-saga', name: 'Сага', only: 'knife', type: 14, c: ['#d2a04a', '#17281b', '#8a4a1a', '#2c1407'], css: 'url(assets/skins/knife-saga_t.webp) center/cover' },
 ];
+for (const s of SKINS) if (s.inlay) { s.only = 'knife'; s.model = 'butterfly'; s.type = 0; s.css = `url(assets/skins/${s.id}_t.webp) center/cover`; }
 for (const s of SKINS) if (s.art) { s.type = 0; s.css = `url(assets/skins/${s.id}_t.webp) center/cover`; }
 /** Скины, которые подходят оружию: общие + расписанные под его модель (model — 'real/ak' и т.п.). */
-export const skinFits = (s, id, model) => (s.art ? s.art === model : s.only ? s.only === id : true);
+export const skinFits = (s, id, model) => (s.art ? s.art === model : s.only ? s.only === id && (!s.model || s.model === (model || 'butterfly')) : true);
 export const skinsFor = (id, model) => [...SKINS.filter(s => (s.art || s.only) && skinFits(s, id, model)), ...SKINS.filter(s => !s.art && !s.only)];
 export const SKIN_BY_ID = Object.fromEntries(SKINS.map(s => [s.id, s]));
 // Редкость скинов — цвета как в CS2; у ножа любой скин «золотой» со звездой.
@@ -300,6 +312,58 @@ vec3 kBump(vec3 pos, vec3 n, vec2 dH, float fd){ vec3 sx = dFdx(pos), sy = dFdy(
   };
   mat.customProgramCacheKey = () => 'saga4' + role + (own ? 'o' : 'g');
   mat.userData.skinId = 'knife-saga'; sagaMats.set(key, mat); return mat;
+}
+
+// ---------- покрытия ножа-бабочки ----------
+// какую часть клинка занимает картинка, метры в координатах модели [x0, y0, ширина, высота]
+const FINISH_BOX = [-0.015, -0.0245, 0.138, 0.042];
+const finishMats = new Map();
+/** Материал детали ножа-бабочки с покрытием: Blade — рисунок (кромка голая), Inlay — цветной глянец. Для остальных деталей — null. */
+export function makeFinishMaterial(skinId, src, envMap, half) {
+  const blade = src.name === 'Blade', skin = SKIN_BY_ID[skinId]; if (!blade && src.name !== 'Inlay') return null;
+  const key = [skinId, src.uuid, envMap ? 1 : 0, half ? 1 : 0].join('|'); if (finishMats.has(key)) return finishMats.get(key);
+  const mat = src.clone(); mat.envMap = envMap; mat.envMapIntensity = blade ? 1.15 : 1.0; if (!blade) mat.normalScale.multiplyScalar(0.25);
+  const uniforms = { uFin: { value: blade ? finishTexture(skinId, half) : null }, uBox: { value: new THREE.Vector4(...FINISH_BOX) }, uInlay: { value: new THREE.Color(skin.inlay) }, uIrid: { value: skin.irid || 0 } };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms); sh.defines = { ...(sh.defines || {}), ...(blade ? { FBLADE: 1 } : {}), ...(skin.knurl ? { FKNURL: 1 } : {}) };
+    sh.vertexShader = 'varying vec3 vFP; varying float vFQ;\n#ifdef FBLADE\n attribute vec2 uv1;\n#endif\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  vFP = position; vFQ = 0.0;
+  #ifdef FBLADE
+    vFQ = uv1.x * 3.0 - 1.0;
+  #endif`);
+    sh.fragmentShader = 'uniform sampler2D uFin; uniform vec4 uBox; uniform vec3 uInlay; uniform float uIrid; varying vec3 vFP; varying float vFQ;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  const vec3 LW = vec3(0.2126, 0.7152, 0.0722); float fR, fM; vec3 fE = vec3(0.0);
+  float fNV = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
+  #ifdef FBLADE
+    vec4 fa = texture2D(uFin, (vFP.xy - uBox.xy) / uBox.zw);
+    float fd = (dot(diffuseColor.rgb, LW) + 0.03) / (dot(texture2D(map, vMapUv, 5.0).rgb, LW) + 0.03);   // шлифовка и царапины самой стали
+    vec3 fc = fa.rgb * clamp(mix(1.0, fd, 0.45), 0.6, 1.3);
+    float fs = vFP.x * 26.0 + vFP.y * 40.0 + (1.0 - fNV) * 5.0; vec3 fi = 0.5 + 0.5 * cos(fs + vec3(0.0, 2.1, 4.2));   // перелив при повороте
+    fc = mix(fc, fc * (0.55 + 1.3 * fi) + fi * 0.035, uIrid);
+    float fw = max(fwidth(vFQ), 0.004), bare = 1.0 - smoothstep(0.045 - fw, 0.045 + fw, vFQ);                 // заточенная кромка — без краски
+    diffuseColor.rgb = mix(fc, vec3(0.80, 0.82, 0.85), bare); fR = mix(mix(0.62, 0.24, smoothstep(0.4, 1.0, fa.a)), 0.16, bare); fM = mix(mix(0.55, 0.92, fa.a), 1.0, bare); fE = fc * 0.05 * (1.0 - bare);
+  #else
+    #ifdef FKNURL
+      vec2 kq = vec2(vFP.x + vFP.y, vFP.x - vFP.y) * 900.0, ka = abs(fract(kq) - 0.5); float kf = clamp(1.4 - 1.6 * max(fwidth(kq.x), fwidth(kq.y)), 0.0, 1.0), kn = mix(0.45, smoothstep(0.10, 0.34, min(ka.x, ka.y)), kf);
+      diffuseColor.rgb = uInlay * mix(1.0, 0.22, kn); fR = 0.34; fM = 0.95;                                      // насечка ромбом
+    #else
+      diffuseColor.rgb = uInlay * (0.55 + 0.75 * pow(1.0 - fNV, 1.5)); fR = 0.15; fM = 0.62; fE = uInlay * 0.03;
+    #endif
+  #endif`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = fM;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += fE;')
+      // яркий блик не должен стирать рисунок: ограничиваем не цвет, а во сколько раз свет сделал краску ярче; поверх — слабый белый отблеск
+      .replace('#include <opaque_fragment>', `{ vec3 lc = outgoingLight - totalEmissiveRadiance; float base = dot(diffuseColor.rgb, LW) + 0.012, k = dot(lc, LW) / base, o = max(k - 0.8, 0.0), k2 = k - o + o / (1.0 + o / 0.75);
+    outgoingLight = totalEmissiveRadiance + mix(lc, diffuseColor.rgb * dot(lc, LW) / base, 0.6 * smoothstep(1.0, 3.0, k)) * k2 / max(k, 1e-4) + 0.10 * smoothstep(3.0, 30.0, k); }
+#include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'finish1' + (blade ? 'b' : 'i') + (skin.knurl || 0);
+  mat.userData.skinId = skinId; finishMats.set(key, mat); return mat;
+}
+const finishTex = new Map();
+function finishTexture(id, half) {
+  const k = id + (half ? '|h' : ''); if (!finishTex.has(k)) finishTex.set(k, artTexture(`assets/skins/${id}.webp`, true, half)); return finishTex.get(k);
 }
 
 // ---------- авторские скины: рисунок проецируется на модель сбоку ----------

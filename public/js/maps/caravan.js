@@ -4,7 +4,7 @@
 // Всё строится кодом при загрузке: план на сетке 1 м — проходимые участки (улицы, дворы, рынок) и дома между ними;
 // текстуры рисуются на canvas (штукатурка, брусчатка, песок, ящики, окна, двери, пальмы) — без внешних файлов.
 import * as THREE from 'three';
-import { rng, mkTex, plaster, pavers, normalMap, sand, trimStone, crateTex, planks, decalUV, atlas, fabric, leafTex, barkTex, metalTex, signsTex, Parts, hquad, abox, lbox, decalQ, awningQ, ramp, stall, cart, palm, ONE, _v, _m4, _s4, _p4, TRS, _up, frameAt, DECALS } from './kit.js?v=202612301656';
+import { rng, mkTex, plaster, pavers, normalMap, sand, trimStone, crateTex, planks, decalUV, atlas, fabric, leafTex, barkTex, metalTex, signsTex, Parts, hquad, abox, lbox, decalQ, awningQ, ramp, stall, cart, palm, ONE, _v, _m4, _s4, _p4, TRS, _up, frameAt, DECALS } from './kit.js?v=202612310536';
 
 const X0 = -50, X1 = 50, Z0 = -44, Z1 = 44, NX = X1 - X0, NZ = Z1 - Z0;
 const SAND = 1, PAVE = 2;
