@@ -1,8 +1,8 @@
 // Материалы карт: фотографические текстуры + заранее просчитанный свет (scripts/maps/bake.py).
 // Свет карты лежит в двух картинках: доля видимого солнца и рассеянный свет; у мелких деталей — прямо в вершинах.
 import * as THREE from 'three';
-import { loadTexture } from './assets.js?v=202612311703';
-import { REV } from './maps/rev.js?v=202612311703';
+import { loadTexture } from './assets.js?v=202612311743';
+import { REV } from './maps/rev.js?v=202612311743';
 
 const DIR = 'assets/maps/tex/';
 // r — шероховатость, n — сила рельефа, two — двусторонний, flat — без повтора плитки, plain — без текстур
@@ -36,32 +36,49 @@ varying vec2 vLm; uniform sampler2D sunMap, giMap;
 varying vec4 vLight;
 #endif
 #if MIX > 0
-uniform sampler2D map2, normalMap2; float gMix; vec2 uv2w;
+uniform sampler2D map2, normalMap2; float gMix; vec2 uv2w, dx2, dy2;
 #endif
 float bSun; vec3 bGi;
 `;
 const COLOR = `
 #ifdef LM_TEX
   bSun = texture2D( sunMap, vLm ).r; bGi = texture2D( giMap, vLm ).rgb; bGi *= bGi * giMax;
+  #ifdef LITE
+  bSun *= 1.25;
+  #endif
 #elif defined( LM_VTX )
   bSun = vLight.a; bGi = vLight.rgb * vLight.rgb * giMax;
 #else
   bSun = 1.0; bGi = farLight;
 #endif
 #if MIX == 1   /* песок на плитах: сначала засыпает швы */
-  uv2w = vWPos.xz * vec2( 0.27, -0.27 ); vec4 g2 = texture2D( map2, uv2w );
+  uv2w = vWPos.xz * vec2( 0.27, -0.27 ); vec4 g2 = texture2D( map2, uv2w ); dx2 = dFdx( uv2w ); dy2 = dFdy( uv2w );
   gMix = smoothstep( 0.42, 0.58, vTint.a + ( dot( g2.rgb, vec3( 0.7 ) ) - dot( diffuseColor.rgb, vec3( 0.9 ) ) ) * 0.55 );
   diffuseColor.rgb = mix( diffuseColor.rgb, g2.rgb, gMix );
 #elif MIX == 2   /* облезлая штукатурка: под ней каменная кладка, край скола темнее */
   uv2w = vMapUv * 1.7; { float n = texture2D( macroMap, vMapUv * 0.61 ).r * 0.75 + texture2D( macroMap, vMapUv * 2.3 + 0.37 ).r * 0.25, f = vTint.a + ( n - 0.5 ) * 1.35 + ( dot( diffuseColor.rgb, vec3( 0.33 ) ) - 0.4 ) * 0.25;
   gMix = smoothstep( 0.60, 0.625, f ); float rim = smoothstep( 0.60, 0.615, f ) * ( 1.0 - smoothstep( 0.625, 0.72, f ) );
+  #ifdef LITE   /* целая штукатурка — кладку под ней не читаем */
+  dx2 = dFdx( uv2w ); dy2 = dFdy( uv2w ); diffuseColor.rgb *= 1.0 + 0.12 * smoothstep( 0.53, 0.6, f );
+  if ( gMix > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, textureGrad( map2, uv2w, dx2, dy2 ).rgb * ( 0.92 - 0.42 * rim ), gMix ); }
+  #else
   diffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 + 0.12 * smoothstep( 0.53, 0.6, f ) ), texture2D( map2, uv2w ).rgb * ( 0.92 - 0.42 * rim ), gMix ); }
+  #endif
 #endif
+#if defined( LITE ) && ( defined( LM_TEX ) || defined( LM_VTX ) )   /* пятна уже вложены в свет и в цвет вершин (scripts/maps/lite.py) */
+  diffuseColor.rgb *= vTint.rgb * LITE;
+#else
   vec3 mP = vWPos * 0.043; vec3 mV = texture2D( macroMap, mP.xz + mP.y ).rgb; float mW = texture2D( macroMap, mP.zy * 3.1 + mP.x * 2.3 ).r;
-  diffuseColor.rgb *= vTint.rgb * 1.25 * ( 0.80 + 0.26 * mV.r + 0.14 * mW );
+  #ifndef LITE
+  #define LITE 1.25
+  #endif
+  diffuseColor.rgb *= vTint.rgb * LITE * ( 0.80 + 0.26 * mV.r + 0.14 * mW );
+#endif
 `;
 const NORMAL2 = `
-#if MIX > 0
+#if MIX > 0 && defined( LITE_ON )
+  if ( gMix > 0.004 ) { vec3 n2 = textureGrad( normalMap2, uv2w, dx2, dy2 ).xyz * 2.0 - 1.0; normal = normalize( mix( normal, normalize( tbn * n2 ), gMix ) ); }
+#elif MIX > 0
   { vec3 n2 = texture2D( normalMap2, uv2w ).xyz * 2.0 - 1.0; normal = normalize( mix( normal, normalize( tbn * n2 ), gMix ) ); }
 #endif
 `;
@@ -74,7 +91,7 @@ function patchLights(src) {
 }
 let LIGHTS = null, MAPS = null;
 export function patch(mat, o, U) {
-  mat.defines = { ...(mat.defines || {}), ...(o.mode === 0 ? { LM_TEX: 1 } : o.mode === 1 ? { LM_VTX: 1 } : {}), MIX: o.mix || 0 };
+  mat.defines = { ...(mat.defines || {}), ...(o.mode === 0 ? { LM_TEX: 1 } : o.mode === 1 ? { LM_VTX: 1 } : {}), MIX: o.mix || 0, ...(o.lite ? { LITE: o.lite.toFixed(3), LITE_ON: 1 } : {}) };
   mat.onBeforeCompile = (s) => {
     LIGHTS ||= patchLights(THREE.ShaderChunk.lights_fragment_begin);
     MAPS ||= THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '') + `
@@ -94,13 +111,13 @@ export function patch(mat, o, U) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + NORMAL2)
       .replace('#include <lights_fragment_begin>', LIGHTS).replace('#include <lights_fragment_maps>', MAPS);
   };
-  mat.customProgramCacheKey = () => 'map' + o.mode + 'x' + (o.mix || 0);
+  mat.customProgramCacheKey = () => 'map' + o.mode + 'x' + (o.mix || 0) + (o.lite ? 'l' + o.lite : '');
   return mat;
 }
 
-// Набор материалов одной карты. hq — полный размер текстур, q — качество шейдера (0 — Lambert, иначе PBR)
+// Набор материалов одной карты. hq — полный размер текстур, q — качество шейдера (0 — Lambert, иначе PBR), lite — облегчённая сборка (число — предел оттенка в вершинах)
 export class MapMats {
-  constructor(id, hq, giMax) { this.id = id; this.hq = hq; this.tex = new Map(); this.cache = new Map(); this.U = { sunMap: { value: null }, giMap: { value: null }, macroMap: { value: null }, giMax: { value: giMax }, farLight: { value: new THREE.Color(1, 1, 1) } }; }
+  constructor(id, hq, giMax, lite = 0) { this.lite = lite; this.id = id; this.hq = hq; this.tex = new Map(); this.cache = new Map(); this.U = { sunMap: { value: null }, giMap: { value: null }, macroMap: { value: null }, giMax: { value: giMax }, farLight: { value: new THREE.Color(1, 1, 1) } }; }
   async get(url, o = {}) {
     if (!this.tex.has(url)) this.tex.set(url, loadTexture(url.includes('?') ? url : `${url}?v=${REV.tex}`, o.size || 2e5).then((t) => {
       if (o.color) t.colorSpace = THREE.SRGBColorSpace; if (!o.flat) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (o.raw) t.flipY = false; else if (!o.world) t.repeat.setScalar(1 / 1024);
@@ -110,7 +127,7 @@ export class MapMats {
   }
   // загрузить всё, что нужно материалам names
   async load(names) {
-    const s = this.hq ? '' : '-s', M = 'assets/maps/' + this.id, jobs = [];
+    const s = this.lite ? '-l' : this.hq ? '' : '-s', M = 'assets/maps/' + this.id, jobs = [];
     jobs.push(this.get(`${M}-sun${s}.webp?v=${REV[this.id] || 0}`, { raw: true, red: true, flat: true }).then((t) => { this.U.sunMap.value = t; }), this.get(`${M}-gi${s}.webp?v=${REV[this.id] || 0}`, { raw: true, flat: true }).then((t) => { this.U.giMap.value = t; }), this.get(DIR + 'macro.webp', { world: true, size: 2e4 }).then((t) => { this.U.macroMap.value = t; }));
     this.set = {};
     for (const n of names) {
@@ -129,7 +146,7 @@ export class MapMats {
     if (S.cut) o.alphaTest = 0.45; if (S.alpha) o.depthWrite = false; if (S.bias) { o.polygonOffset = true; o.polygonOffsetFactor = o.polygonOffsetUnits = S.bias; }
     if (t.normalMap) o.normalScale = new THREE.Vector2(S.n || 1, S.n || 1);
     m = q ? new THREE.MeshStandardMaterial({ ...o, roughness: S.r ?? 0.9, metalness: S.m || 0 }) : new THREE.MeshLambertMaterial(o);
-    m.name = name; this.cache.set(k, patch(m, { mode, mix: S.ground ? 1 : S.wall ? 2 : 0, extra: t.map2 ? { map2: { value: t.map2 }, normalMap2: { value: t.normal2 } } : null }, this.U)); return m;
+    m.name = name; this.cache.set(k, patch(m, { mode, mix: S.ground ? 1 : S.wall ? 2 : 0, lite: this.lite, extra: t.map2 ? { map2: { value: t.map2 }, normalMap2: { value: t.normal2 } } : null }, this.U)); return m;
   }
   textures() { return Promise.all([...this.tex.values()]); }
   dispose() { for (const m of this.cache.values()) m.dispose(); for (const p of this.tex.values()) p.then((t) => t.dispose()).catch(() => { }); }

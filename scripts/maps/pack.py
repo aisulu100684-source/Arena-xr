@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Карта + просчитанный свет → сжатый файл для игры:  python pack.py <карта> <папка> <куда>
+"""Карта + просчитанный свет → сжатый файл для игры:  python pack.py <карта> <папка> <куда> [lite]
+lite — ещё и облегчённая сборка для слабых телефонов (<карта>-lite.glb, -sun-l, -gi-l): нужна видимость из pvs.py.
 <карта>.glb (сетка кусками по 28 м, meshopt), <карта>-sun*.webp (солнце), <карта>-gi*.webp (рассеянный свет)."""
 import sys, json, subprocess, os
 import numpy as np, cv2
-NAME, W, OUT = sys.argv[1:4]; HERE = os.path.dirname(os.path.abspath(__file__))
+NAME, W, OUT = sys.argv[1:4]; LITE = 'lite' in sys.argv[4:]; HERE = os.path.dirname(os.path.abspath(__file__))
 D = np.load(f'{W}/{NAME}_mesh.npz'); J = json.load(open(f'{W}/{NAME}.json')); parts = J['parts']
 P, N, U, C, I, TM, UV2, lmT, good, dist, vmap, Ev, Sv = (D[k] for k in ('P', 'N', 'U', 'C', 'I', 'TM', 'UV2', 'lmT', 'good', 'dist', 'vmap', 'Ev', 'Sv'))
+if os.path.exists(f'{W}/{NAME}_pvs.npz') and os.path.getmtime(f'{W}/{NAME}_pvs.npz') > os.path.getmtime(f'{W}/{NAME}_mesh.npz'): dist[np.load(f'{W}/{NAME}_pvs.npz')['extra']] = 15   # грани, которые всё-таки видно (pvs.py)
 B = C[:, 3] if C.shape[1] > 3 else np.zeros(len(C), np.float32); C = C[:, :3]
 FAR = np.array([p['far'] for p in parts])[TM]; COL = np.array([p['collide'] for p in parts])[TM]; # мелочь без текстуры, освещённая по вершинам, — одним материалом: меньше вызовов отрисовки
 MAT = np.array(['flat' if p['vtx'] and p['mat'] in ('plain', 'leafy', 'cloth', 'dark', 'glass') else p['mat'] for p in parts])
@@ -19,8 +21,10 @@ if os.path.exists(den): gi = np.load(den)
 q8 = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)
 im = q8(np.sqrt(np.clip(gi / top, 0, 1)))[..., ::-1]; sun = cv2.imread(f'{W}/{NAME}_sun.png', 0); r = im.shape[0]
 wq = lambda f, a, q: cv2.imwrite(f, a, [cv2.IMWRITE_WEBP_QUALITY, q])
-wq(f'{OUT}/{NAME}-gi.webp', im, 90); wq(f'{OUT}/{NAME}-gi-s.webp', cv2.resize(im, (r // 2, r // 2), interpolation=cv2.INTER_AREA), 90)
-wq(f'{OUT}/{NAME}-sun.webp', sun, 82); wq(f'{OUT}/{NAME}-sun-s.webp', cv2.resize(sun, (sun.shape[0] // 2,) * 2, interpolation=cv2.INTER_AREA), 84)
+if not LITE:
+    wq(f'{OUT}/{NAME}-gi.webp', im, 90); wq(f'{OUT}/{NAME}-gi-s.webp', cv2.resize(im, (r // 2, r // 2), interpolation=cv2.INTER_AREA), 90)
+    wq(f'{OUT}/{NAME}-sun.webp', sun, 82); wq(f'{OUT}/{NAME}-sun-s.webp', cv2.resize(sun, (sun.shape[0] // 2,) * 2, interpolation=cv2.INTER_AREA), 84)
+if LITE: exec(compile(open(f'{HERE}/lite.py').read(), 'lite.py', 'exec')); sys.exit()
 # ---------- сетка ----------
 keep = good & (FAR | (dist < 1e8)); cen = P[I].mean(1); cnt = np.bincount(TM[keep], minlength=len(parts)); big = np.zeros(len(MAT)); [big.__setitem__(MAT == m, cnt[MAT == m].sum()) for m in set(MAT)]
 CS = np.where(big[TM] > 9000, 28., 56.); chunk = np.where(FAR, 0, (np.floor((cen[:, 0] + 224) / CS) * 64 + np.floor((cen[:, 2] + 224) / CS)).astype(int))   # крупно поделённые куски — меньше вызовов отрисовки

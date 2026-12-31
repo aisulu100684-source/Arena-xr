@@ -1,25 +1,25 @@
 // Карта: загрузка, варианты качества материалов, коллизии (BVH), точки появления, свет и небо.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { loadGLTF } from './assets.js?v=202612311703';
-import { settings } from './settings.js?v=202612311703';
-import { NavGrid } from './nav.js?v=202612311703';
-import { MapMats } from './mapmat.js?v=202612311703';
-import { REV } from './maps/rev.js?v=202612311703';
-import { META as SANDS } from './maps/meta-sands.js?v=202612311703';
-import { META as CARAVAN } from './maps/meta-caravan.js?v=202612311703';
+import { loadGLTF, dropGLTF } from './assets.js?v=202612311743';
+import { settings } from './settings.js?v=202612311743';
+import { NavGrid } from './nav.js?v=202612311743';
+import { MapMats, SPEC } from './mapmat.js?v=202612311743';
+import { REV } from './maps/rev.js?v=202612311743';
+import { META as SANDS } from './maps/meta-sands.js?v=202612311743';
+import { META as CARAVAN } from './maps/meta-caravan.js?v=202612311743';
 
 export const MAPS = {
   sponza: {
     name: 'Палаццо Спонза', desc: 'Детализированный дворец Crytek: арки, колонны, занавеси, внутренний двор',
-    baked: true, size: 3e6,
+    baked: true, lite: true, size: 3e6,
     probe: [2.2], skyTop: 0x5e95d6, skyHorizon: 0xdfe4ea, fog: 0xcfd6de,
     sun: { dir: [0.25, 1, 0.12], color: 0xfff0dc, intensity: 4.6 }, hemi: [0xdfe4ee, 0x9a8466, 1.2],
     exclude: () => false,
   },
   arena: {
     name: 'Тренировочная арена', desc: 'Промзона: башня, лестницы, мосты и укрытия. Самая лёгкая карта',
-    baked: true, size: 1.5e6,
+    baked: true, lite: true, size: 1.5e6,
     probe: [1.6, 4.2], skyTop: 0x3b6fb5, skyHorizon: 0xd6dee6, fog: 0xc6d0da,
     sun: { dir: [0.5, 0.75, 0.3], color: 0xfff4e4, intensity: 3.6 }, hemi: [0xdfe4ee, 0x8a8d92, 1.2],
     exclude: () => false, connect: false,
@@ -41,7 +41,7 @@ export const MAPS = {
 };
 
 const _box = new THREE.Box3(), _seg = new THREE.Line3(), _tri = new THREE.Vector3(), _cap = new THREE.Vector3(), _dir = new THREE.Vector3();
-const _ray = new THREE.Ray(), _v = new THREE.Vector3();
+const _ray = new THREE.Ray(), _v = new THREE.Vector3(), _eye = new THREE.Vector3();
 // построенная карта больше не нужна — освобождаем геометрию, материалы и текстуры
 function disposeTree(root) {
   const mats = new Set();
@@ -83,22 +83,63 @@ export class World {
     this.group.add(this.sky);
   }
 
+  // на самых слабых настройках — облегчённая сборка: та же картинка, но меньше работы видеочипу (scripts/maps/lite.py)
+  wantLite() { return !settings.textures && !settings.shader; }
+  wantKey(id) { return id + (settings.textures ? 1 : 0) + (MAPS[id]?.lite && this.wantLite() ? 'l' : ''); }
+
+  // сменили качество: подменить только картинку карты, столкновения и точки появления те же
+  async swapVisual() {
+    const id = this.id, key = id && this.wantKey(id); if (!this.mats || !key || key === this.key || this.swapping === key) return;
+    const tok = this.loadTok; this.swapping = key;
+    try {
+      const made = await this.loadBaked(id, this.cfg, settings.textures ? 1 : 0, !!this.cfg.lite && this.wantLite());
+      if (tok !== this.loadTok || this.wantKey(id) !== key) { made.mats.dispose(); return; }
+      this.setRoot(made); this.key = key; const u = this.sky.material.uniforms; u.map.value = made.mats.sky; this.applyQuality(this.envTex);
+    } catch (e) { console.warn('карта в новом качестве не загрузилась', e); } finally { if (this.swapping === key) this.swapping = null; }
+    if (tok === this.loadTok && this.wantKey(id) !== this.key && this.wantKey(id) !== key) this.swapVisual();
+  }
+
+  setRoot(made) {
+    if (this.root && this.root !== made.root) { this.group.remove(this.root); if (this.root.userData.built) disposeTree(this.root); else { this.root.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); if (this.url) dropGLTF(this.url); } }
+    if (this.mats && this.mats !== made.mats) this.mats.dispose();
+    this.mats = made.mats || null; this.url = made.url || null; this.root = made.root; this.group.add(this.root); this.root.updateMatrixWorld(true);
+    this.details = null; this._cx = null; this.lite = null; this.sky.renderOrder = -1;
+    if (!this.mats) return;
+    if (this.mats.lite) { this.setupLite(); return; }
+    this.details = []; this.root.traverse((o) => { if (o.isMesh && o.userData.mode === 1) { const s = new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere()); this.details.push([o, s.center, s.radius]); } });
+  }
+
+  // облегчённая сборка: списки видимого по клеткам и три вида каждой сетки
+  setupLite() {
+    const L = [], v = this.root.userData.pvs, bin = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); this.root.traverse((o) => { if (o.isMesh && !o.userData.collider) L.push(o); });
+    this.lite = { size: v.size, lo: v.lo, dim: v.dim, row: Math.ceil(v.n / 8), tab: new Uint16Array(bin(v.tab).buffer), sets: bin(v.sets), at: -2, L: L.map((o) => ({ o, i: this.root.children.indexOf(o.parent === this.root ? o : o.parent), lod: o.userData.lod || o.parent.userData.lod, box: new THREE.Box3().setFromObject(o), far: o.userData.mode === 2, small: o.userData.mode === 1, see: true, alpha: !!SPEC[o.userData.name]?.alpha, cut: !!SPEC[o.userData.name]?.cut })) };
+    this.sky.renderOrder = 900;   // небо — последним: только там, где ничего нет
+  }
+  cullLite(p, cam) {
+    const T = this.lite, c = (k, v) => Math.floor(v / T.size[k]) - T.lo[k], x = c(0, p.x), y = c(1, p.y), z = c(2, p.z), [dx, dy, dz] = T.dim;
+    const cell = x < 0 || y < 0 || z < 0 || x >= dx || y >= dy || z >= dz ? 0 : T.tab[(x * dy + y) * dz + z];   // 0 — место без списка: рисуем всё
+    if (cell !== T.at) { T.at = cell; const o = (cell - 1) * T.row; for (const e of T.L) e.see = !cell || !!(T.sets[o + (e.i >> 3)] >> (e.i & 7) & 1); T.x = null; }
+    const zoom = cam ? Math.tan(cam.fov * Math.PI / 360) / 0.75 : 1; if (T.x !== null && Math.abs(p.x - T.x) + Math.abs(p.y - T.y) + Math.abs(p.z - T.z) < 0.7 && Math.abs(zoom - T.zoom) < 0.02) return;
+    T.x = p.x; T.y = p.y; T.z = p.z; T.zoom = zoom;
+    for (const e of T.L) {
+      const d = e.far ? 200 : e.box.distanceToPoint(p); e.o.visible = e.see && (!e.small || d < 55); if (!e.o.visible) continue;
+      const k = Math.min(d * zoom < 9 ? 0 : d * zoom < 24 ? 1 : 2, e.lod.length - 1); if (e.k !== k) { e.k = k; e.o.geometry.setDrawRange(e.lod[k][0], e.lod[k][1]); }
+      e.o.renderOrder = e.alpha ? 0 : (e.cut ? 400 : 10) + Math.min(d, 199);   // от ближнего к дальнему: закрытое ближним не закрашивается дважды
+    }
+  }
+
   async load(id, forceTex) {
     const cfg = MAPS[id] || MAPS.sponza;
-    const tex = forceTex ?? (settings.textures ? 1 : 0);
-    const key = id + tex;
+    const tex = forceTex ?? (settings.textures ? 1 : 0), lite = !!cfg.lite && forceTex === undefined && this.wantLite();
+    const key = id + tex + (lite ? 'l' : '');
     const tok = this.loadTok = (this.loadTok || 0) + 1;
     if (this.key === key) return;
     // карта из файла (glTF) или построенная кодом (своя карта: план, дома, текстуры на canvas)
-    const made = cfg.baked ? await this.loadBaked(id, cfg, tex) : cfg.build ? await cfg.build(tex) : { root: (await loadGLTF(cfg.files[tex], cfg.sizes[tex])).scene, meta: null };
+    const made = cfg.baked ? await this.loadBaked(id, cfg, tex, lite) : cfg.build ? await cfg.build(tex) : { root: (await loadGLTF(cfg.files[tex], cfg.sizes[tex])).scene, meta: null };
     // пока грузилась эта карта, игрок выбрал другую — опоздавшая загрузка не должна подменить новую
     if (tok !== this.loadTok) { made.mats?.dispose(); if (made.root.userData.built) disposeTree(made.root); return; }
-    if (this.root) { this.group.remove(this.root); if (this.root.userData.built) disposeTree(this.root); }
-    if (this.mats) this.mats.dispose();
-    this.mats = made.mats || null; this.id = id; this.key = key; this.cfg = cfg; this.meta = made.meta;
-    this.root = made.root;
-    this.group.add(this.root);
-    this.root.updateMatrixWorld(true);
+    this.id = id; this.key = key; this.cfg = cfg; this.meta = made.meta;
+    this.setRoot(made);
     for (const v of this.matVariants.values()) for (const m of Object.values(v)) m.dispose();
     this.matVariants.clear();
     this.root.traverse((o) => {
@@ -110,8 +151,6 @@ export class World {
     });
     // границы карты — без дальнего фона (домов за стенами)
     this.bounds = new THREE.Box3(); this.root.traverse((o) => { if (o.isMesh && !o.userData.backdrop && (!this.mats || o.userData.collider)) this.bounds.expandByObject(o, false); });
-    this.details = null; this._cx = null;
-    if (this.mats) { this.details = []; this.root.traverse((o) => { if (o.isMesh && o.userData.mode === 1) { const s = new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere()); this.details.push([o, s.center, s.radius]); } }); }
     this.center = this.bounds.getCenter(new THREE.Vector3());
     this.size = this.bounds.getSize(new THREE.Vector3());
     this.killY = this.bounds.min.y - 15;
@@ -123,17 +162,17 @@ export class World {
   }
 
   // готовая карта: геометрия и просчитанный свет (scripts/maps), фотографические материалы
-  async loadBaked(id, cfg, hq) {
-    const g = await loadGLTF(`assets/maps/${id}.glb?v=${REV[id] || 0}`, cfg.size || 3e6), root = g.scene, names = new Set();
+  async loadBaked(id, cfg, hq, lite) {
+    const url = `assets/maps/${id}${lite ? '-lite' : ''}.glb?v=${REV[id] || 0}`, g = await loadGLTF(url, cfg.size || 3e6), root = g.scene, names = new Set();
     root.traverse((o) => {
       if (!o.isMesh) return;
       o.userData.mode ??= o.parent?.userData.mode; if (!o.userData.name) o.userData.name = o.material.name;
       const m = o.userData.mode; o.userData.backdrop = m === 2; o.userData.collider = m === 3; if (m === 3) o.visible = false; else names.add(o.userData.name);
     });
-    const mats = new MapMats(id, !!hq, root.userData.giMax || 2);
+    const mats = new MapMats(id, !!hq, root.userData.giMax || 2, lite ? root.userData.tint : 0);
     const [, sky] = await Promise.all([mats.load([...names]), mats.get(`assets/maps/${cfg.sky || id}-sky${hq ? '' : '-s'}.webp?v=${REV[id] || 0}`, { raw: true, flat: true, color: true })]);
     mats.sky = sky; sky.wrapS = THREE.RepeatWrapping; sky.flipY = false;
-    return { root, meta: cfg.meta || null, mats };
+    return { root, meta: cfg.meta || null, mats, url };
   }
 
   buildCollider(cfg) {
@@ -308,13 +347,15 @@ export class World {
   // на открытых готовых картах видно всю улицу до конца даже на слабых настройках: дальние дома недорогие
   viewDist() { return this.mats ? Math.max(settings.drawDist, 260) : settings.drawDist; }
   // мелочь (ставни, провода, предметы) далеко не рисуем: на слабых настройках — от 55 м
-  cullDetails(p) {
+  cullDetails(p, cam) {
+    if (this.lite) return this.cullLite(cam ? cam.getWorldPosition(_eye) : p, cam);
     if (!this.details || (this._cx === (p.x | 0) && this._cz === (p.z | 0) && this._cq === settings.shader)) return;
     this._cx = p.x | 0; this._cz = p.z | 0; this._cq = settings.shader; const D = settings.shader ? 95 : 55;
     for (const [o, c, r] of this.details) o.visible = Math.hypot(c.x - p.x, c.z - p.z) - r < D;
   }
 
   applyQuality(envTexture) {
+    if (envTexture) this.envTex = envTexture;
     if (!this.root) return;
     const q = settings.shader;
     const aniso = Math.min(settings.aniso, this.renderer.capabilities.getMaxAnisotropy());
