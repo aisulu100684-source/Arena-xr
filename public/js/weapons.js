@@ -1,12 +1,12 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612310740';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612310740';
-import { DGL_SLIDE, DGL_CYC } from './deagle.js?v=202612310740';
-import { buildKnife, KNIVES } from './knife.js?v=202612310740';
-import { settings, IS_MOBILE } from './settings.js?v=202612310740';
-import { attachCharm, CHARM_BY_ID } from './charms.js?v=202612310740';
-import { GLOVE_IDS } from './charmat.js?v=202612310740';
+import { assets } from './assets.js?v=202612310816';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612310816';
+import { DGL_SLIDE, DGL_CYC } from './deagle.js?v=202612310816';
+import { buildKnife, KNIVES } from './knife.js?v=202612310816';
+import { settings, IS_MOBILE } from './settings.js?v=202612310816';
+import { attachCharm, CHARM_BY_ID } from './charms.js?v=202612310816';
+import { GLOVE_IDS } from './charmat.js?v=202612310816';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 export const PRIMARIES = ['ak', 'm4', 'sniper', 'smg', 'shotgun'];   // основное оружие: при себе только одно
@@ -56,7 +56,7 @@ export const WEAPONS = {
     dmg: 115, head: 2.5, rpm: 41, auto: false, mag: 10, reload: 3.67, pellets: 1, spread: [0.09, 0.0006], recoil: 4.5, range: 200, mobility: 0.85,
     mounts: { optic: null, under: 'marker' }, relief: 0.2,
     // у бедра — как в CS2 (подобрано по кадрам: прицел над правым нижним углом, рукоять затвора видна справа)
-    hand: [0.132, -0.1727, -0.306], hipRot: [-0.0041, -0.0493, -0.0004], slots: { optic: ['builtin'], muzzle: ['none', 'silencer-long'], under: ['none', 'bipod'], side: ['none', 'laser'] },
+    hand: [0.1059, -0.1801, -0.2416], hipRot: [-0.0289, -0.067, -0.0179], slots: { optic: ['builtin'], muzzle: ['none', 'silencer-long'], under: ['none', 'bipod'], side: ['none', 'laser'] },
   },
   knife: {
     name: 'Нож', cls: 'Нож', melee: true, len: 0.22, att: 0.1,
