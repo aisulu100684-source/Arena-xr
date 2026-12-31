@@ -153,6 +153,7 @@ function sanitizeLoadout(l) {
     const src = l[w]; if (!src || typeof src !== 'object') continue;
     out[w] = {};
     for (const k of SLOT_KEYS) if (typeof src[k] === 'string') out[w][k] = clean(src[k], 20);
+    if (w === 'knife' && src.st > 0) out[w].st = Math.min(999999, Math.floor(src.st)) || 0;   // счётчик убийств на ноже
   }
   return out;
 }

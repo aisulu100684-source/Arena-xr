@@ -1,9 +1,9 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612310536';
-import { knifeName } from './knife.js?v=202612310536';
-import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612310536';
-import { ICONS } from './icons.js?v=202612310536';
+import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202612310620';
+import { knifeName } from './knife.js?v=202612310620';
+import { SKIN_BY_ID, rarityOf } from './skins.js?v=202612310620';
+import { ICONS } from './icons.js?v=202612310620';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -144,7 +144,7 @@ export class HUD {
     this.slotList = list.map((s) => {
       if (!s.id) return null;
       const knife = s.id === 'knife', bomb = s.id === 'c4', c = s.cfg || {}, stock = !c.skin || c.skin === 'default';
-      return { on: s.on, bomb, knife, name: (knife && !stock ? '★ ' : '') + (knife ? stock ? knifeName(c) : knifeName(c).replace(/^Нож[- ]/, '') : WEAPONS[s.id].name), col: bomb ? '#ffb04a' : rarityOf(c.skin, s.id).color, skin: bomb ? 'Бомба' : SKIN_BY_ID[c.skin]?.name || 'Заводской',
+      return { on: s.on, bomb, knife, name: knife && SKIN_BY_ID[c.skin]?.st ? '★ СтатТрек' : (knife && !stock ? '★ ' : '') + (knife ? stock ? knifeName(c) : knifeName(c).replace(/^Нож[- ]/, '') : WEAPONS[s.id].name), col: bomb ? '#ffb04a' : rarityOf(c.skin, s.id).color, skin: bomb ? 'Бомба' : SKIN_BY_ID[c.skin]?.name || 'Заводской',
         icon: ICONS[knife ? c.model || 'butterfly' : s.id === 'pistol' ? c.model || 'deagle' : s.id] || ICONS.ak };
     });
     const i = this.slotList.findIndex(s => s?.on), s = this.slotList[i], el = $('wcard'); if (!s) return;

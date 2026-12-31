@@ -6,26 +6,26 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612310536';
-import { TouchControls } from './touch.js?v=202612310536';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612310536';
-import { World, MAPS } from './world.js?v=202612310536';
-import { Player } from './player.js?v=202612310536';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612310536';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612310536';
-import { skinTime, trimArt } from './skins.js?v=202612310536';
-import { ViewAnim } from './viewarms.js?v=202612310536';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612310536';
-import { Bot } from './bots.js?v=202612310536';
-import { NetTrack } from './nettrack.js?v=202612310536';
-import { FX, Audio } from './fx.js?v=202612310536';
-import { HUD } from './hud.js?v=202612310536';
-import { Net } from './net.js?v=202612310536';
-import { initUI, toast } from './ui.js?v=202612310536';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612310536';
-import { BombNet } from './bombnet.js?v=202612310536';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612310536';
-import { FfaMode } from './shop.js?v=202612310536';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612310620';
+import { TouchControls } from './touch.js?v=202612310620';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612310620';
+import { World, MAPS } from './world.js?v=202612310620';
+import { Player } from './player.js?v=202612310620';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612310620';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612310620';
+import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612310620';
+import { ViewAnim } from './viewarms.js?v=202612310620';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612310620';
+import { Bot } from './bots.js?v=202612310620';
+import { NetTrack } from './nettrack.js?v=202612310620';
+import { FX, Audio } from './fx.js?v=202612310620';
+import { HUD } from './hud.js?v=202612310620';
+import { Net } from './net.js?v=202612310620';
+import { initUI, toast } from './ui.js?v=202612310620';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612310620';
+import { BombNet } from './bombnet.js?v=202612310620';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612310620';
+import { FfaMode } from './shop.js?v=202612310620';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -245,6 +245,7 @@ const state = {
 function loadLoadout() { try { return validLoadout(JSON.parse(localStorage.getItem('arenaxr.loadout') || 'null')); } catch { return validLoadout(null); } }
 // userLoadout — выбор игрока в арсенале (сохраняется); loadout — действующий: в режиме бомбы модель пистолета — купленная
 let userLoadout = loadLoadout(), loadout = userLoadout, modePistol = null;
+setStatCount(userLoadout.knife.st || 0);
 applyPistol(loadout);
 let bomb = null, ffa = null;   // режимы «Закладка бомбы» и «Каждый сам за себя» с покупкой оружия (создаются ниже)
 const eco = () => bomb.active ? bomb : ffa.active ? ffa : null;   // режим, где оружие покупают
@@ -495,7 +496,7 @@ function equipId(id, silent) {
 }
 function effLoadout() { return modePistol ? { ...userLoadout, pistol: setPistolModel(userLoadout.pistol, modePistol) } : userLoadout; }
 function setLoadout(lo) {
-  userLoadout = validLoadout(lo); loadout = effLoadout();
+  userLoadout = validLoadout(lo); loadout = effLoadout(); setStatCount(userLoadout.knife.st || 0);
   applyPistol(loadout); W.ammo.pistol = Math.min(W.ammo.pistol ?? WEAPONS.pistol.mag, WEAPONS.pistol.mag);
   // в арсенале выбрали другое основное — в руках уже оно
   if (!eco() && !W.c4 && PRIMARIES.includes(curId()) && curId() !== loadout.primary) { W.models[curId()]?.group.removeFromParent(); W.idx = WEAPON_ORDER.indexOf(loadout.primary); }
@@ -1062,10 +1063,15 @@ function vrStab(wm, now) {
   else if (res.normal) { fx.impact(res.point, res.normal, 'wall'); audio.click(2800, 0.15, 0.03); }
 }
 
+// нож со счётчиком: убийство им прибавляется к числу на клинке и запоминается
+function statKill(weapon) {
+  const k = userLoadout.knife; if (weapon !== 'knife' || !SKIN_BY_ID[k.skin]?.st) return;
+  k.st = Math.min(999999, (k.st || 0) + 1); setStatCount(k.st); saveLoadout();
+}
 function onKill(killer, victim, weapon, head) {
   killer.kills = (killer.kills || 0) + 1;
   eco()?.onKill(killer, victim, weapon);   // деньги за убийство
-  if (killer === me) { state.kills++; hud.setKD(state.kills, state.deaths); }
+  if (killer === me) { state.kills++; hud.setKD(state.kills, state.deaths); if (victim !== me) statKill(weapon); }
   hud.kill(killer.name, victim.name, weapon === 'pistol' && killer !== me && killer.cfg?.model ? wdef('pistol', killer.cfg) : weapon, head, killer === me || victim === me);
 }
 
@@ -1148,7 +1154,7 @@ function setupNet() {
   net.on('kill', (m) => {
     const name = (id) => id === net.id ? me.name : remotes.get(id)?.name || '???';
     const killer = m.killer === net.id ? me : remotes.get(m.killer), victim = m.victim === net.id ? me : remotes.get(m.victim);
-    if (killer && m.killer !== m.victim) { killer.kills = m.kills; if (killer === me) { state.kills = m.kills; hud.setKD(state.kills, state.deaths); } }
+    if (killer && m.killer !== m.victim) { killer.kills = m.kills; if (killer === me) { state.kills = m.kills; hud.setKD(state.kills, state.deaths); statKill(m.w); } }
     if (victim) { victim.deaths = m.deaths; if (victim === me) { state.deaths = m.deaths - 1; die({ name: name(m.killer), ent: killer, weapon: m.w, cfg: killer?.cfg, head: m.head }); } else { victim.alive = false; victim.avatar.die(); } }
     hud.kill(name(m.killer), name(m.victim), m.w, m.head, m.killer === net.id || m.victim === net.id);
   });

@@ -2,10 +2,10 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612310536';
-import { KNIFE_CLIPS, stepKnife, warmKnife } from './knifeanim.js?v=202612310536';
-import { bake, read, Inert } from './smooth.js?v=202612310536';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeSagaMaterial, makeFinishMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612310536';
+import { assets } from './assets.js?v=202612310620';
+import { KNIFE_CLIPS, stepKnife, warmKnife } from './knifeanim.js?v=202612310620';
+import { bake, read, Inert } from './smooth.js?v=202612310620';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeSagaMaterial, makeFinishMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612310620';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.006;      // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -35,10 +35,10 @@ function handleMaterial(skin, env) {
 const pinMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 1, roughness: 0.3 });
 
 /** Материал детали нашей модели ножа (Blade, Handle, Inlay, Pin…) — заводской или со скином. */
-function knifeMaterial(mesh, skin, env, half) {
+function knifeMaterial(mesh, skin, env, half, st) {
   const src = mesh.material;
   if (skin === 'knife-saga' && src.name !== 'Pin') return makeSagaMaterial(mesh, env, { id: 'own', own: true });
-  if (SKIN_BY_ID[skin]?.inlay) { const f = makeFinishMaterial(skin, src, env, half); if (f) return f; }
+  if (SKIN_BY_ID[skin]?.inlay) { const f = makeFinishMaterial(skin, src, env, half, st); if (f) return f; }
   else if (skin && src.name !== 'Pin') return makeTexturedSkinMaterial(skin, src, env);
   const m = src.clone(); m.envMap = env; m.envMapIntensity = 0.72; return m;
 }
@@ -229,7 +229,7 @@ export function buildKnife(id, cfg, opts, stats) {
   const hold = new THREE.Group(); inner.add(hold);              // система ладони: держим безопасную рукоять
   const part = (name, parent) => {
     const o = lib?.getObjectByName(name)?.clone(true); if (!o) return;
-    o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.material = knifeMaterial(m, skin, env, !!opts.lite && !opts.hires); } }); parent.add(o); return o;
+    o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.material = knifeMaterial(m, skin, env, !!opts.lite && !opts.hires, opts.lite && !opts.hires ? cfg.st || 0 : 'me'); } }); parent.add(o); return o;
   };
   const safe = new THREE.Group(); safe.position.set(0, PIV, 0); hold.add(safe); part('safe', safe);
   const bladePivot = new THREE.Group(); bladePivot.position.set(0, PIV, 0); hold.add(bladePivot);

@@ -1,10 +1,10 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612310536';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612310536';
-import { buildKnife, KNIVES } from './knife.js?v=202612310536';
-import { settings, IS_MOBILE } from './settings.js?v=202612310536';
-import { GLOVE_IDS } from './charmat.js?v=202612310536';
+import { assets } from './assets.js?v=202612310620';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612310620';
+import { buildKnife, KNIVES } from './knife.js?v=202612310620';
+import { settings, IS_MOBILE } from './settings.js?v=202612310620';
+import { GLOVE_IDS } from './charmat.js?v=202612310620';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 export const PRIMARIES = ['ak', 'm4', 'sniper', 'smg', 'shotgun'];   // основное оружие: при себе только одно
@@ -165,7 +165,7 @@ export function validLoadout(l) {
     if (Object.hasOwn(SKIN_BY_ID, src.skin)) out[w].skin = src.skin;
     // у каждой модели пистолета и ножа запоминается свой скин
     if ((w === 'pistol' || w === 'knife') && src.skins && typeof src.skins === 'object') { const m = {}; for (const id of w === 'knife' ? Object.keys(KNIVES) : PISTOL_IDS) if (Object.hasOwn(SKIN_BY_ID, src.skins[id])) m[id] = src.skins[id]; out[w].skins = m; }
-    if (w === 'knife') { if (Object.hasOwn(KNIVES, src.model)) out[w].model = src.model; if (!skinFits(SKIN_BY_ID[out[w].skin], w, out[w].model)) out[w].skin = 'default'; }
+    if (w === 'knife') { if (src.st > 0) out[w].st = Math.min(999999, Math.floor(src.st)) || 0; if (Object.hasOwn(KNIVES, src.model)) out[w].model = src.model; if (!skinFits(SKIN_BY_ID[out[w].skin], w, out[w].model)) out[w].skin = 'default'; }
   }
   out.primary = l && PRIMARIES.includes(l.primary) ? l.primary : 'ak';
   out.gloves = l && GLOVE_IDS.includes(l.gloves) ? l.gloves : 'default';

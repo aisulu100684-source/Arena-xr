@@ -28,6 +28,7 @@ function sanitizeLoadout(l) {
     const src = l[w]; if (!src || typeof src !== 'object') continue;
     out[w] = {};
     for (const k of SLOT_KEYS) if (typeof src[k] === 'string') out[w][k] = clean(src[k], 20);
+    if (w === 'knife' && src.st > 0) out[w].st = Math.min(999999, Math.floor(src.st)) || 0;   // счётчик убийств на ноже
   }
   return out;
 }
@@ -57,7 +58,7 @@ let p2pApi, p2pMod = null;
 /** Для индикатора в меню: null, если режим не P2P или модуль ещё не загружен. */
 export function netStatus() { return p2pMod ? p2pMod.p2pStatus() : null; }
 function getP2P() {
-  if (!p2pApi) p2pApi = import('./p2p.js?v=202612310536').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
+  if (!p2pApi) p2pApi = import('./p2p.js?v=202612310620').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
   return p2pApi;
 }
 // Какой онлайн использовать: свой сервер (server.js) или общий P2P-сервер.

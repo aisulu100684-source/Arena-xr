@@ -67,6 +67,23 @@ def sunset():
     c = ramp(t, [(0, '#ffc02e'), (.22, '#ff9a22'), (.42, '#ff5136'), (.60, '#ec1f78'), (.78, '#8f22c9'), (1, '#2f3df0')])
     return c * (.96 + .08 * noise(72, 9, 26))[..., None], np.full((H, W), .95)
 
+def gamma():
+    """Холодный перелив: синий у рукояти, бирюза, зелёный, розовая заря и сиреневый к острию; границы — косые мазки кистью."""
+    bx, by = (fbm(145, 220, 1, 2) - .5) * 90, (fbm(146, 220, 1, 2) - .5) * 90; u, v = (X + bx) * .80 + (Y + by) * .60, -(X + bx) * .60 + (Y + by) * .80                                                   # вдоль и поперёк мазка (вниз к острию)
+    def strokes(seed, w, l):
+        g = np.random.default_rng(seed).random((int(1700 / w) + 8, int(1700 / l) + 8)); return np.clip(map_coordinates(g, [(v + 900) / w + 3, u / l + 3], order=3), 0, 1)
+    s1, s2, s3 = strokes(141, 15, 190), strokes(142, 6, 110), strokes(143, 2.6, 60); cloud = fbm(144, 150, 1, 4)
+    br = (s1 - .5) * .6 + (s2 - .5) * .4; x = X + br * 62 + (cloud - .5) * 120 - (Y - 190) * .10
+    c = ramp(x, [(150, '#2f68ff'), (285, '#3a86ff'), (365, '#1fb0ff'), (415, '#12e4f2'), (468, '#06f59a'), (505, '#00f56a'), (565, '#08f570'), (610, '#3cf8c0'), (655, '#96c4ff'), (715, '#e58ce8'), (860, '#c888ff'), (930, '#8e80ff'), (1130, '#7480ff'), (1340, '#6a9aff')])
+    band = smooth(620, 700, x) * (1 - smooth(850, 925, x))                                         # розовая полоса: лососёвые мазки поверх сиреневых
+    c = mix(c, rgb('#ff8f7c'), band * smooth(.40, .85, s1 * .50 + s2 * .25 + cloud * .38) * .85); c = mix(c, rgb('#9db8ff'), band * smooth(.50, .80, 1 - s1 * .5 - s3 * .3) * .40)
+    c = mix(c, rgb('#8af7ff'), smooth(280, 360, X) * (1 - smooth(400, 470, X)) * smooth(.55, .85, s1 * .5 + s2 * .5) * .45)
+    hook = smooth(238, 262, Y) * (1 - smooth(186, 200, X)); c = mix(c, ramp(Y, [(240, '#3f86ff'), (300, '#35b4ff'), (350, '#3ee0ff'), (405, '#5ab4ff')]), hook)
+    choil = smooth(222, 240, Y) * smooth(225, 240, X) * (1 - smooth(345, 380, X)); c = mix(c, rgb('#8a78ff'), choil * .85)
+    c = c * (.965 + .045 * s3 + .03 * s2)[..., None]
+    slot = (X > 425) & (X < 880) & (Y > 85) & (Y < 135) & ~binary_erosion(inside, iterations=1); c[slot] = rgb('#1420b8')   # стенки прорези — тёмно-синие
+    return np.clip(c, 0, 1), .96 - .10 * s3
+
 def liquid():
     """Лава и лёд: три цвета перетекают друг в друга крупными языками, внутри каждого — свой дым."""
     f, g = smoke(83, 170); p, q = fbm(81, 210, 1.3, 4, .5) - .5, fbm(82, 210, 1.3, 4, .5) - .5
@@ -116,7 +133,7 @@ def mech():
     c = mix(red, steel, grind); ln = np.exp(-((Q - .985) / .012) ** 2) * (X > 392); c = mix(c, rgb('#14080a'), ln * .8)
     return c, .9 - .15 * grind
 
-ART = dict(sunset=sunset, ruby=ruby, sapphire=sapphire, emerald=emerald, matter=matter, liquid=liquid, tiger=tiger, web=web, temper=temper, mech=mech)
+ART = dict(sunset=sunset, ruby=ruby, sapphire=sapphire, emerald=emerald, matter=matter, gamma=gamma, liquid=liquid, tiger=tiger, web=web, temper=temper, mech=mech)
 if __name__ == '__main__':
     for n, f in ART.items():
         if len(sys.argv) > 2 and n not in sys.argv[2:]: continue

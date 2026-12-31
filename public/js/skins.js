@@ -1,7 +1,7 @@
 // Процедурные скины оружия: узор считается в шейдере по координатам модели,
 // поэтому работает на моделях без UV-развёртки и выглядит одинаково у всех игроков.
 import * as THREE from 'three';
-import { IS_MOBILE } from './settings.js?v=202612310536';
+import { IS_MOBILE } from './settings.js?v=202612310620';
 
 export const SKINS = [
   { id: 'default', name: 'Заводской', type: 0, css: 'linear-gradient(135deg,#2b2f33,#14171a)' },
@@ -47,6 +47,8 @@ export const SKINS = [
   { id: 'bfly-sapphire', name: 'Сапфир', inlay: '#0b2fc0' },
   { id: 'bfly-emerald', name: 'Изумруд', inlay: '#047a4c' },
   { id: 'bfly-matter', name: 'Тёмная материя', inlay: '#32145c', irid: 0.55 },
+  { id: 'bfly-gamma', name: 'Гамма-волна', inlay: '#00f972', lit: 0.36 },
+  { id: 'bfly-gamma-st', name: 'Гамма-волна', art0: 'bfly-gamma', inlay: '#00f972', lit: 0.36, st: true },   // со счётчиком убийств на клинке
   { id: 'bfly-liquid', name: 'Лава и лёд', inlay: '#c9210e' },
   { id: 'bfly-tiger', name: 'Тигровый глаз', inlay: '#c47a08' },
   { id: 'bfly-web', name: 'Алая паутина', inlay: '#7d0a10' },
@@ -54,7 +56,7 @@ export const SKINS = [
   { id: 'bfly-mech', name: 'Механизм', inlay: '#8b929a', knurl: 1 },
   { id: 'knife-saga', name: 'Сага', only: 'knife', type: 14, c: ['#d2a04a', '#17281b', '#8a4a1a', '#2c1407'], css: 'url(assets/skins/knife-saga_t.webp) center/cover' },
 ];
-for (const s of SKINS) if (s.inlay) { s.only = 'knife'; s.model = 'butterfly'; s.type = 0; s.css = `url(assets/skins/${s.id}_t.webp) center/cover`; }
+for (const s of SKINS) if (s.inlay) { s.only = 'knife'; s.model = 'butterfly'; s.type = 0; s.css = `url(assets/skins/${s.id}_t.webp) center/cover`; if (s.st) s.label = 'СтатТрек ' + s.name; }
 for (const s of SKINS) if (s.art) { s.type = 0; s.css = `url(assets/skins/${s.id}_t.webp) center/cover`; }
 /** Скины, которые подходят оружию: общие + расписанные под его модель (model — 'real/ak' и т.п.). */
 export const skinFits = (s, id, model) => (s.art ? s.art === model : s.only ? s.only === id && (!s.model || s.model === (model || 'butterfly')) : true);
@@ -64,7 +66,7 @@ export const SKIN_BY_ID = Object.fromEntries(SKINS.map(s => [s.id, s]));
 export const RARITY = {
   stock: { name: 'Заводской', color: '#aeb6c0' }, consumer: { name: 'Ширпотреб', color: '#b0c3d9' }, industrial: { name: 'Промышленное', color: '#5e98d9' },
   milspec: { name: 'Армейское', color: '#5a78ff' }, restricted: { name: 'Запрещённое', color: '#9a63ff' }, classified: { name: 'Засекреченное', color: '#e24cf0' },
-  covert: { name: 'Тайное', color: '#f25555' }, knife: { name: 'Нож ★', color: '#e4ae39' },
+  covert: { name: 'Тайное', color: '#f25555' }, st: { name: 'СтатТрек ★', color: '#f07a35' }, knife: { name: 'Нож ★', color: '#e4ae39' },
 };
 const RAR = {
   consumer: 'forest desert urban arctic', industrial: 'digital carbon', milspec: 'tiger ice m870-raider', restricted: 'redline chrome m4-typhoon deagle-canyon m1911-deco mp5-viper',
@@ -72,7 +74,7 @@ const RAR = {
 };
 for (const [r, l] of Object.entries(RAR)) for (const id of l.split(' ')) SKIN_BY_ID[id].rar = r;
 /** Редкость скина на этом оружии: { name, color }. */
-export const rarityOf = (skin, weapon) => { const s = SKIN_BY_ID[skin]; return RARITY[!s || s.id === 'default' ? 'stock' : weapon === 'knife' ? 'knife' : s.rar || 'milspec']; };
+export const rarityOf = (skin, weapon) => { const s = SKIN_BY_ID[skin]; return RARITY[!s || s.id === 'default' ? 'stock' : s.st ? 'st' : weapon === 'knife' ? 'knife' : s.rar || 'milspec']; };
 /** Случайный скин для бота: через раз — авторский для этой модели. */
 export function randomSkin(id, model) {
   const own = SKINS.filter(s => (s.art || s.only) && skinFits(s, id, model)), any = SKINS.filter(s => !s.art && !s.only);
@@ -319,19 +321,20 @@ vec3 kBump(vec3 pos, vec3 n, vec2 dH, float fd){ vec3 sx = dFdx(pos), sy = dFdy(
 const FINISH_BOX = [-0.015, -0.0245, 0.138, 0.042];
 const finishMats = new Map();
 /** Материал детали ножа-бабочки с покрытием: Blade — рисунок (кромка голая), Inlay — цветной глянец. Для остальных деталей — null. */
-export function makeFinishMaterial(skinId, src, envMap, half) {
+export function makeFinishMaterial(skinId, src, envMap, half, st = null) {
   const blade = src.name === 'Blade', skin = SKIN_BY_ID[skinId]; if (!blade && src.name !== 'Inlay') return null;
-  const key = [skinId, src.uuid, envMap ? 1 : 0, half ? 1 : 0].join('|'); if (finishMats.has(key)) return finishMats.get(key);
+  if (!skin.st || !blade) st = null; else if (st === null) st = 0;
+  const key = [skinId, src.uuid, envMap ? 1 : 0, half ? 1 : 0, st ?? ''].join('|'); if (finishMats.has(key)) return finishMats.get(key);
   const mat = src.clone(); mat.envMap = envMap; mat.envMapIntensity = blade ? 1.15 : 1.0; if (!blade) mat.normalScale.multiplyScalar(0.25);
-  const uniforms = { uFin: { value: blade ? finishTexture(skinId, half) : null }, uBox: { value: new THREE.Vector4(...FINISH_BOX) }, uInlay: { value: new THREE.Color(skin.inlay) }, uIrid: { value: skin.irid || 0 } };
+  const uniforms = { uFin: { value: blade ? finishTexture(skin.art0 || skinId, half) : null }, uCnt: { value: st === null ? null : countTexture(st) }, uLit: { value: skin.lit || 0 }, uBox: { value: new THREE.Vector4(...FINISH_BOX) }, uInlay: { value: new THREE.Color(skin.inlay) }, uIrid: { value: skin.irid || 0 } };
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uniforms); sh.defines = { ...(sh.defines || {}), ...(blade ? { FBLADE: 1 } : {}), ...(skin.knurl ? { FKNURL: 1 } : {}) };
+    Object.assign(sh.uniforms, uniforms); sh.defines = { ...(sh.defines || {}), ...(blade ? { FBLADE: 1 } : {}), ...(skin.knurl ? { FKNURL: 1 } : {}), ...(st === null ? {} : { FSTAT: 1 }) };
     sh.vertexShader = 'varying vec3 vFP; varying float vFQ;\n#ifdef FBLADE\n attribute vec2 uv1;\n#endif\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   vFP = position; vFQ = 0.0;
   #ifdef FBLADE
     vFQ = uv1.x * 3.0 - 1.0;
   #endif`);
-    sh.fragmentShader = 'uniform sampler2D uFin; uniform vec4 uBox; uniform vec3 uInlay; uniform float uIrid; varying vec3 vFP; varying float vFQ;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform sampler2D uFin, uCnt; uniform float uLit; uniform vec4 uBox; uniform vec3 uInlay; uniform float uIrid; varying vec3 vFP; varying float vFQ;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
   const vec3 LW = vec3(0.2126, 0.7152, 0.0722); float fR, fM; vec3 fE = vec3(0.0);
   float fNV = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
@@ -342,13 +345,19 @@ export function makeFinishMaterial(skinId, src, envMap, half) {
     float fs = vFP.x * 26.0 + vFP.y * 40.0 + (1.0 - fNV) * 5.0; vec3 fi = 0.5 + 0.5 * cos(fs + vec3(0.0, 2.1, 4.2));   // перелив при повороте
     fc = mix(fc, fc * (0.55 + 1.3 * fi) + fi * 0.035, uIrid);
     float fw = max(fwidth(vFQ), 0.004), bare = 1.0 - smoothstep(0.045 - fw, 0.045 + fw, vFQ);                 // заточенная кромка — без краски
-    diffuseColor.rgb = mix(fc, vec3(0.80, 0.82, 0.85), bare); fR = mix(mix(0.62, 0.24, smoothstep(0.4, 1.0, fa.a)), 0.16, bare); fM = mix(mix(0.55, 0.92, fa.a), 1.0, bare); fE = fc * 0.05 * (1.0 - bare);
+    diffuseColor.rgb = mix(fc, vec3(0.80, 0.82, 0.85), bare); fR = mix(mix(0.62, 0.24, smoothstep(0.4, 1.0, fa.a)), 0.16, bare); fM = mix(mix(0.55, 0.92, fa.a), 1.0, bare); fE = fc * (0.05 + uLit * 0.8) * (1.0 - bare);
+    #ifdef FSTAT
+      // число убийств выбито на спуске у рукояти, с той стороны, что видна в руке
+      vec2 cq = 1.0 - (vFP.xy - vec2(0.0262, -0.0052)) / vec2(0.0312, 0.0078);   // перевёрнуто: нож в руке лежит кромкой вверх
+      float cin = step(0.0, vFP.z) * step(0.0, min(cq.x, cq.y)) * step(max(cq.x, cq.y), 1.0), ce = texture2D(uCnt, cq).r * cin, cs = max(texture2D(uCnt, cq + vec2(0.0, 0.055)).r, texture2D(uCnt, cq + vec2(-0.014, 0.0)).r) * cin * (1.0 - ce);
+      diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(0.95), cs * 0.75), vec3(0.012, 0.022, 0.034), ce); fR = mix(fR, 0.55, ce); fM = mix(fM, 0.2, ce); fE *= 1.0 - ce;
+    #endif
   #else
     #ifdef FKNURL
       vec2 kq = vec2(vFP.x + vFP.y, vFP.x - vFP.y) * 900.0, ka = abs(fract(kq) - 0.5); float kf = clamp(1.4 - 1.6 * max(fwidth(kq.x), fwidth(kq.y)), 0.0, 1.0), kn = mix(0.45, smoothstep(0.10, 0.34, min(ka.x, ka.y)), kf);
       diffuseColor.rgb = uInlay * mix(1.0, 0.22, kn); fR = 0.34; fM = 0.95;                                      // насечка ромбом
     #else
-      diffuseColor.rgb = uInlay * (0.55 + 0.75 * pow(1.0 - fNV, 1.5)); fR = 0.15; fM = 0.62; fE = uInlay * 0.03;
+      diffuseColor.rgb = uInlay * (0.55 + 0.75 * pow(1.0 - fNV, 1.5)); fR = 0.15; fM = 0.62; fE = uInlay * (0.03 + uLit);
     #endif
   #endif`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = fM;')
@@ -358,9 +367,25 @@ export function makeFinishMaterial(skinId, src, envMap, half) {
     outgoingLight = totalEmissiveRadiance + mix(lc, diffuseColor.rgb * dot(lc, LW) / base, 0.6 * smoothstep(1.0, 3.0, k)) * k2 / max(k, 1e-4) + 0.10 * smoothstep(3.0, 30.0, k); }
 #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'finish1' + (blade ? 'b' : 'i') + (skin.knurl || 0);
+  mat.customProgramCacheKey = () => 'finish3' + (blade ? st === null ? 'b' : 's' : 'i') + (skin.knurl || 0);
   mat.userData.skinId = skinId; finishMats.set(key, mat); return mat;
 }
+// счётчик: своя цифра меняется на ходу ('me'), у чужих ножей — та, что пришла с их набором
+const countTex = new Map();
+const DIGITS = { 0: '0,0 1,0 1,2 0,2 0,0', 1: '.25,.35 .6,0 .6,2', 2: '0,0 1,0 1,.95 0,1.05 0,2 1,2', 3: '0,0 1,0 .45,.9 1,1.1 1,2 0,2', 4: '.65,2 .65,0 0,1.35 1,1.35', 5: '1,0 0,0 0,.95 1,.95 1,2 0,2', 6: '1,0 0,.5 0,2 1,2 1,1 0,1', 7: '0,0 1,0 .35,2', 8: '0,1 0,0 1,0 1,1 0,1 0,2 1,2 1,1', 9: '1,1 0,1 0,0 1,0 1,1.5 0,2' };
+function drawCount(t, n) {
+  const c = t.image, x = c.getContext('2d'), s = String(n); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height);
+  x.strokeStyle = '#fff'; x.lineWidth = 9; x.lineJoin = 'miter'; x.lineCap = 'butt'; const w = 27, h = 38, step = Math.min(42, 232 / s.length), k = Math.min(1, step / 42), x0 = 246 - (s.length - 1) * step - w * k;   // последняя цифра — у рукояти
+  [...s].forEach((d, i) => { x.beginPath(); DIGITS[d].split(' ').forEach((p, j) => { const [a, b] = p.split(',').map(Number); x[j ? 'lineTo' : 'moveTo'](x0 + i * step + a * w * k, 13 + b * h / 2); }); x.stroke(); });
+  t.needsUpdate = true;
+}
+function countTexture(n) {
+  if (!countTex.has(n)) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const t = new THREE.CanvasTexture(c); t.anisotropy = 8; countTex.set(n, t); drawCount(t, n === 'me' ? myCount : n); }
+  return countTex.get(n);
+}
+let myCount = 0;
+/** Число убийств на своём ноже. */
+export function setStatCount(n) { if (n === myCount) return; myCount = n; if (countTex.has('me')) drawCount(countTex.get('me'), n); }
 const finishTex = new Map();
 function finishTexture(id, half) {
   const k = id + (half ? '|h' : ''); if (!finishTex.has(k)) finishTex.set(k, artTexture(`assets/skins/${id}.webp`, true, half)); return finishTex.get(k);
