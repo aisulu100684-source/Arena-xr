@@ -1,10 +1,8 @@
-# Обработка звука: нарезка, полосы, подгонка огибающей, ограничитель.
+# Обработка звука: нарезка, фильтры, сведение, ограничитель.
 import io, subprocess
 import numpy as np, soundfile as sf
 from scipy.signal import butter, sosfiltfilt, resample_poly
 SR = 48000
-BANDS = [30, 90, 200, 500, 1200, 3000, 7000, 16000]          # границы полос, Гц
-WIN = [0, 8, 20, 40, 70, 110, 170, 260, 400, 600, 900, 1300]  # границы окон огибающей, мс
 
 def load(path):
     b = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '2', '-ar', str(SR), '-f', 'wav', '-c:a', 'pcm_f32le', '-'], capture_output=True, check=True).stdout
@@ -34,22 +32,6 @@ def mix(*layers):                     # (звук, громкость, сдви�
     n = max(int(d * SR) + len(x) for x, _, d in layers); o = np.zeros((n, 2))
     for x, g, d in layers: i = int(d * SR); o[i:i + len(x)] += x * g
     return o
-def split(x):                         # полосы, в сумме дающие исходный сигнал
-    n = len(x) + SR // 4; X = np.fft.rfft(x, n, axis=0); f = np.fft.rfftfreq(n, 1 / SR); lf = np.log(np.maximum(f, 1)); out = []; prev = np.ones_like(f)
-    for e in BANDS[1:-1]:
-        u = np.clip((lf - np.log(e)) / .5 + .5, 0, 1); lo = np.cos(u * np.pi / 2) ** 2; out.append(prev * lo); prev = prev * (1 - lo)
-    out.append(prev); return [np.fft.irfft(X * h[:, None], n, axis=0)[:len(x)] for h in out]
-def shape(x, prof, lim=16):
-    """Подгоняет громкость каждой полосы во времени под профиль (дБ): сама запись остаётся, меняется её характер."""
-    mid = np.array([(a + b) / 2 for a, b in zip(WIN, WIN[1:])]) * SR / 1000; out = np.zeros_like(x); t = np.arange(len(x))
-    for y, row in zip(split(x), prof):
-        g, m = [], []
-        for k, v in enumerate(row):
-            a, b = int(WIN[k] * 48), int(WIN[k + 1] * 48)
-            if v is None or a >= len(x): break
-            r = 10 * np.log10((y[a:b] ** 2).mean() + 1e-10); g.append(np.clip(v - r, -30, lim)); m.append(mid[k])
-        G = np.interp(t, m, g); out += y * db(G)[:, None]
-    return out
 def space(x, sec=.7, wet=.12, lo=250, hi=5200, seed=1):   # короткое эхо стен: шум с затуханием, свой в каждом ухе
     r = np.random.default_rng(seed); n = int(sec * SR); e = np.exp(-np.linspace(0, 6.5, n)); h = r.normal(size=(n, 2)) * e[:, None]; h[:int(.012 * SR)] = 0; h = filt(h, lo, hi); h /= np.sqrt((h ** 2).sum(0)).max()
     y = np.stack([np.fft.irfft(np.fft.rfft(x[:, c], len(x) + n) * np.fft.rfft(h[:, c], len(x) + n))[:len(x) + n] for c in (0, 1)], 1)

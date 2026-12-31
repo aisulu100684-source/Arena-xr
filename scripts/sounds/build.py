@@ -1,105 +1,74 @@
 # Собирает public/assets/sounds/sfx.pack из свободных записей.
 #   python3 scripts/sounds/build.py <папка с исходниками> [папка для прослушивания wav]
 # Исходники (все с opengameart.org, лицензии — в CREDITS.md):
-#   ffl/        — The Free Firearm Sound Library (CC0): настоящие выстрелы
+#   ex2/        — готовые игровые выстрелы (Q009, Michel Baradari, Superpowers, rubberduck) и записи затворов и магазинов
+#   ex/ffl/     — The Free Firearm Sound Library: настоящие стволы, отсюда резкое начало выстрела
 #   dl/*.wav, ex/ — перезарядки, щелчки, шаги, ткань, удары
-# Характер выстрела (громкость полос во времени) подгоняется под профили PROF; сами записи — из этих наборов, звуки других игр не использованы.
 import json, os, struct, sys
 import numpy as np, soundfile as sf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dsp import *
 
 SRC, OUT = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None
-F = SRC + '/ex/ffl/Prepared SFX Library/'; D = SRC + '/dl/'; X = SRC + '/ex/'
+F = SRC + '/ex/ffl/Prepared SFX Library/'; D = SRC + '/dl/'; X = SRC + '/ex/'; X2 = SRC + '/ex2/'
 _c = {}
 def src(p):
     if p not in _c: _c[p] = load(p)
     return _c[p]
-N = None
-# громкость (дБ) в полосах 30–90 … 7–16 кГц по окнам WIN: короткий плотный удар, сухая середина, хвост
-PROF = {
- 'ak': [[-21,-24,-31,-29,-26,-34,-37,-48,-50,-67,-80],[-17,-22,-20,-30,-35,-31,-35,-41,-47,-63,-80],[-24,-25,-23,-28,-31,-32,-30,-40,-44,-61,-80],[-31,-24,-29,-30,-34,-34,-36,-44,-46,-63,-80],[-26,-24,-30,-33,-32,-36,-41,-45,-47,-60,-80],[-28,-27,-31,-33,-31,-35,-43,-48,-49,-63,-80],[-31,-30,-35,-37,-34,-41,-46,-50,-50,-65,-80]],
- 'usps': [[-33,-21,-18,-14,-26,-38,-50,-60,-70,-80,-80],[-29,-18,-21,-36,-38,-45,-48,-52,-70,-80,-80],[-18,-27,-31,-41,-38,-48,-56,-62,-70,-80,-80],[-22,-24,-36,-42,-37,-45,-54,-59,-70,-80,-80],[-24,-29,-33,-37,-37,-40,-46,-59,-70,-80,-80],[-23,-25,-31,-39,-37,-40,-43,-65,-75,-80,-80],[-25,-27,-30,-39,-35,-40,-45,-68,-80,-80,-80]],
- 'usp': [[-31,-20,-25,-24,-21,-22,-28,-36,-42,-60,-80],[-30,-18,-19,-30,-29,-35,-35,-47,-57,-70,-80],[-21,-25,-30,-38,-34,-31,-29,-40,-60,-70,-80],[-22,-24,-28,-30,-30,-29,-33,-45,-51,-70,-80],[-20,-27,-26,-29,-30,-29,-35,-44,-47,-65,-80],[-24,-26,-30,-31,-29,-32,-37,-46,-46,-65,-80],[-26,-28,-32,-38,-33,-35,-42,-52,-53,-70,-80]],
- 'awp': [[-24,-17,-15,-18,-20,-23,-25,-28,-28,-32,-44],[-18,-16,-20,-23,-27,-27,-25,-31,-28,-33,-46],[-18,-23,-22,-23,-22,-24,-27,-28,-32,-36,-48],[-24,-23,-22,-24,-24,-25,-28,-30,-31,-36,-48],[-23,-26,-25,-26,-25,-24,-25,-27,-31,-38,-50],[-28,-28,-27,-27,-27,-27,-28,-33,-39,-46,-58],[-32,-33,-32,-35,-36,-37,-43,-49,-57,-66,-80]],
-}
-def mod(name, bands, times=None):    # профиль другого ствола: сдвиг полос и окон в дБ
-    p = np.array(PROF[name], float) + np.array(bands)[:, None]
-    return (p + np.array(times)[None, :] if times else p).tolist()
-P = {**PROF,
- 'm4': mod('ak', [-3, -1, 0, 1, 2, 2, 2], [0, 0, -1, -2, -2, -2, -3, -3, -3, -3, 0]),      # суше и звонче АК
- 'smg': mod('usp', [-4, -1, 1, 1, 0, 0, -1], [0, 0, -1, -3, -6, -8, -8, -6, -6, -4, 0]),
- 'glock': mod('usp', [-5, -1, 2, 1, 1, 1, 1], [0, 0, 0, -2, -4, -4, -3, -2, -2, 0, 0]),
- 'm1911': mod('usp', [0, 2, 1, 0, 0, -1, -2], [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]),
- 'deagle': mod('usp', [4, 5, 4, 3, 2, 2, 1], [1, 1, 2, 3, 3, 4, 5, 6, 5, 8, 10]),          # тяжёлый, с долгим раскатом
- 'shotgun': mod('awp', [2, 1, 2, 1, 0, -1, -2], [1, 1, 0, -2, -3, -4, -6, -7, -8, -10, -10]),
- 'silrifle': mod('usps', [2, 2, 3, 4, 2, 1, 0], [0, 0, 1, 3, 6, 8, 8, 10, 14, 14, 0]),
-}
-
-def shot(files, prof, sec, click=0, drive=1.5, wet=.1, rate=1, low=None, seed=1):
-    """files — [(файл, момент выстрела, громкость)] — слои одного выстрела."""
-    L = []
-    for f, t, g in files:
-        w = src(F + f)[int((t - .06) * SR):int((t + sec + .1) * SR)]; i = max(0, onset(w, .16, .2) - 24); w = w[i:]
-        if rate != 1: w = pitch(w, rate)
-        L.append((norm(w, 1), g, 0))
-    x = mix(*L)[:int(sec * SR)]
-    # у записей с открытого стрельбища мало низа: подмешиваем тихий гул, чтобы подгонке было что усилить; второй проход добирает остаток
-    body = filt(noise(len(x) / SR + .01, 40 + seed), 28, 420)[:len(x)] * (np.exp(-np.arange(len(x)) / SR / .25))[:, None]
-    x = shape(shape(x + body * .045, P[prof], 24), P[prof], 12)
-    if low: x = mix((x, 1, 0), (tone(*low), 1, 0))[:len(x)]
-    if click: x = mix((x, 1, 0), (norm(filt(cut(src(D + 'reload.wav'), 1.09, 1.17), 900), 1), click, .035), (norm(filt(cut(src(D + 'reload.wav'), 1.185, 1.3), 700), 1), click * .8, .085))[:len(x)]
-    x = space(x, .5, wet, seed=seed)[:int((sec + .1) * SR)]
-    x = soft(norm(x, 1), drive)
-    return fade(limit(norm(x, 1.25), .95), .0004, .18)
-
 S = {}   # имя → (звук, кбит/с, моно)
 def add(name, x, peak=.9, k=96, mono=True): S[name] = (norm(x, peak) if peak else x, k, mono)
-def shots(name, L, **kw):
-    for i, files in enumerate(L): add(f'{name}.{i}', shot(files, **kw, seed=i + 1), None, 128, False)
 
-AK, AR, PPQ = 'AK-47/', 'AR-15/', 'Walther PPQ/'
-shots('ak', [[(AK + 'C_28P.wav', t, 1)] for t in (.61, 3.255, 6.02, 9.155)], prof='ak', sec=.95, click=0.023, drive=1.7, low=(120, 52, .16, .05, .22))
-shots('m4', [[(AR + 'D_24P.wav', .545, 1)], [(AR + 'D_24P.wav', 3.91, 1)], [(AR + 'D_32P.wav', .7, .8), (AR + 'D_24P.wav', .545, .4)]], prof='m4', sec=.85, click=0.027, drive=1.6, rate=1.03)
-G = 'Carl Gustav M45/'
-shots('smg', [[(G + 'G_20P.wav', .345, 1)], [(G + 'G_31P.wav', .31, 1)], [(G + 'G_31P.wav', 3.5, 1)]], prof='smg', sec=.55, click=0.036, drive=1.6, rate=1.08, wet=.07)
-shots('glock', [[(PPQ + 'X_31P.wav', 1.085, 1)], [(PPQ + 'X_31P.wav', 5.24, 1)], [(PPQ + 'X_39P.wav', 1.405, 1)]], prof='glock', sec=.6, click=0.032, drive=1.6, rate=1.05)
-shots('usp', [[(PPQ + 'X_31P.wav', 1.085, 1)], [(PPQ + 'X_31P.wav', 5.24, 1)]], prof='usp', sec=.7, click=0.023, drive=1.6, rate=.93)
-shots('m1911', [[('1911/A_42P.wav', .94, 1)], [('1911/A_42P.wav', 5.0, 1)]], prof='m1911', sec=.7, click=0.027, drive=1.6)
-W6 = 'Smith & Wesson 642/'
-shots('deagle', [[(W6 + 'V_22P.wav', .67, 1), ('1917/B_24P.wav', 1.305, .6)], [(W6 + 'V_22P.wav', 5.505, 1), ('1917/B_24P.wav', 6.73, .6)]], prof='deagle', sec=1.05, click=0.018, drive=1.9, rate=.9, wet=.14, low=(150, 46, .26, .08, .35))
-shots('shotgun', [[('Mossberg/N_26P.wav', t, 1)] for t in (.785, 4.57, 7.945)], prof='shotgun', sec=1.0, drive=1.9, wet=.12, low=(130, 40, .24, .08, .35))
-shots('sniper', [[('Tikka/W_24P.wav', .755, 1), ('Mosin Nagant/M_26P.wav', 6.1, .5)], [('Tikka/W_24P.wav', 5.375, 1), ('Mosin Nagant/M_26P.wav', 10.74, .5)]], prof='awp', sec=1.3, drive=1.9, wet=.16, low=(140, 38, .32, .1, .4))
-R3 = 'Ruger Mark III/'
-shots('usps', [[(R3 + 'R_30P.wav', .455, 1), (PPQ + 'X_31P.wav', 1.085, .3)], [(R3 + 'R_30P.wav', 3.875, 1), (PPQ + 'X_31P.wav', 5.24, .3)], [(R3 + 'R_35P.wav', .48, 1), (PPQ + 'X_39P.wav', 1.405, .3)]], prof='usps', sec=.42, click=0.045, drive=1.3, wet=.04, rate=.92)
-shots('silrifle', [[('Savage 10 .300 Blackout/T_17P.wav', .86, 1)], [('Savage 10 .300 Blackout/T_17P.wav', 4.255, 1)], [('Savage 10 .300 Blackout/T_27P.wav', .95, 1)]], prof='silrifle', sec=.6, click=0.045, drive=1.4, wet=.06)
+# ---------- выстрелы ----------
+# Готовая сведённая запись выстрела (тело) + щелчок настоящего ствола (первые миллисекунды) + простое общее затухание.
+# Полосы и огибающие не перекраиваем: от этого запись звучит ненатурально.
+Q, Z, W, BG = X2 + 'q009-sounds/q009/', X2 + 'shots/shots/', X2 + 'superpowers-asset-packs-soundeffects_2/sound effects/western-fps-2d/', X2 + '25-CC0-bang-sfx/'
+def body(f, r=1, ms=None):                    # ms — где оборвать: дальше в записи чужой затвор или помпа
+    x = src(f); x = x[max(0, onset(x, .5, .2) - 24):][:int(2.4 * SR)]
+    if ms: x = fade(x[:int(ms * 48)], .0002, ms * .00045)
+    return norm(pitch(x, r) if r != 1 else x, 1)
+def crack(f, t, r=1, ms=30, lo=300):
+    x = src(F + f)[int((t - .06) * SR):int((t + .5) * SR)]; x = filt(x[max(0, onset(x, .16, .2) - 24):], lo, None, 1); x = pitch(x, r) if r != 1 else x
+    n = int(ms * 4.5 * 48); return norm(x[:n] * np.exp(-np.arange(n) / (ms * 48))[:, None], 1)
+def shot(name, sec, layers, cracks, tau=1, floor=1, cg=0, low=0, high=0, out=.2):
+    """layers — [([варианты записи], высота, дБ, обрыв мс)], cracks — [(файл, момент, высота, мс)] по одному на вариант"""
+    for i, c in enumerate(cracks):
+        x = mix(*[(body(v[i % len(v)], r, ms), db(g), 0) for v, r, g, ms in layers])[:int(sec * SR)]
+        if low: x = x + filt(x, None, 160, 1) * (db(low) - 1)
+        if high: x = x + filt(x, 3500, None, 1) * (db(high) - 1)
+        x = x * (floor + (1 - floor) * np.exp(-np.arange(len(x)) / SR / tau))[:, None]
+        add(f'{name}.{i}', fade(limit(norm(mix((x, 1, 0), (crack(*c), db(cg), 0))[:len(x)], 1.15), .95), .0004, out), None, 128, False)
+q = lambda n: [Q + f'{n}{k}.ogg' for k in ('', '2', '3')]
+AK, AR, PPQ, G, W6, R3 = 'AK-47/C_28P.wav', 'AR-15/', 'Walther PPQ/', 'Carl Gustav M45/', 'Smith & Wesson 642/V_22P.wav', 'Ruger Mark III/'
+shot('ak', .9, [(q('rifle'), 1, 0, 660), ([W + 'gun-4.ogg'], 1, -6, None)], [(AK, t, 1, 50) for t in (.61, 3.255, 6.02, 9.155)], .13, .1, 2, 3, 2)
+shot('m4', .75, [(q('minigun'), 1.05, 0, None), ([W + 'gun-4.ogg'], 1.15, -7, None)], [(AR + 'D_24P.wav', .545, 1, 40), (AR + 'D_24P.wav', 3.91, 1, 40), (AR + 'D_32P.wav', .7, 1, 40)], .17, .1, 0, 1, 3)
+shot('smg', .5, [(q('minigun'), 1.2, 0, None)], [(G + 'G_20P.wav', .345, 1.05, 25), (G + 'G_31P.wav', .31, 1.05, 25), (G + 'G_31P.wav', 3.5, 1.05, 25)], .09, .08, 0, 0, 1)
+shot('glock', .55, [(q('pistol'), 1.25, 0, None)], [(PPQ + 'X_31P.wav', 1.085, 1.05, 25), (PPQ + 'X_31P.wav', 5.24, 1.05, 25), (PPQ + 'X_39P.wav', 1.405, 1.05, 25)], .1, .1, 1, -1, 3)
+shot('usp', .7, [(q('minigun'), .95, 0, None), (q('grenade'), 1, -6, 260)], [(PPQ + 'X_31P.wav', 1.085, 1, 30), (PPQ + 'X_31P.wav', 5.24, 1, 30), (PPQ + 'X_39P.wav', 1.405, 1, 30)], .35, .2, 0, -4, 0)
+shot('m1911', .7, [(q('pistol'), .98, 0, None)], [('1911/A_42P.wav', .94, 1, 30), ('1911/A_42P.wav', 5.0, 1, 30), ('1911/A_42P.wav', .94, .96, 30)], .16, .12, 1, 0, 2)
+shot('deagle', 1.0, [([Z + 'pistol.wav'], .85, 0, None), ([W + 'gun-4.ogg'], .8, -1, None)], [(W6, .67, .9, 60), (W6, 5.505, .9, 60), ('1917/B_24P.wav', 1.305, .9, 60)], .3, .2, 1, 3, 1, .3)
+shot('shotgun', 1.0, [(q('shotgun'), 1, 0, 560), ([W + 'explosion-2.ogg'], 1.15, -4, None)], [('Mossberg/N_26P.wav', t, 1, 50) for t in (.785, 4.57, 7.945)], .3, .2, 0, 2, 1, .3)
+shot('sniper', 1.25, [([Z + 'rifle.wav'], .8, 0, 700), ([W + 'explosion-2.ogg'], 1, 0, None)], [('Tikka/W_24P.wav', .755, .85, 30), ('Tikka/W_24P.wav', 5.375, .85, 30), ('Mosin Nagant/M_26P.wav', 6.1, .85, 30)], 1, 1, 0, -4, -3, .35)
+shot('usps', .42, [([BG + 'shot_01.ogg'], 1, 0, None), ([Z + 'cg1.wav'], 1, -6, None)], [(R3 + 'R_30P.wav', .455, 1, 14), (R3 + 'R_30P.wav', 3.875, 1, 14), (R3 + 'R_35P.wav', .48, 1, 14)], .2, .05, -14, 4, 6)
+BO = 'Savage 10 .300 Blackout/'
+shot('silrifle', .55, [([BG + 'shot_01.ogg'], .85, 0, None), ([Z + 'cg1.wav'], .85, -4, None)], [(BO + 'T_17P.wav', .86, 1, 40), (BO + 'T_17P.wav', 4.255, 1, 40), (BO + 'T_27P.wav', .95, 1, 40)], .2, .06, -5, 3, 3)
 
 # ---------- детали оружия ----------
-RL, GR, AR1, SC = D + 'reload.wav', D + 'gunreload1.wav', D + 'assaultriflereload1_0.wav', D + 'shotguncock_0.wav'
 SH = X + 'shotgunsounds/ShotgunSounds/'; E1, E3 = D + 'equipmentclicks.wav', D + 'equipment_clicks3.wav'
 def c(f, t0, t1, lo=70, hi=None, r=1, **k):
     x = filt(cut(src(f), t0, t1, **k), lo, hi); x = pitch(x, r) if r != 1 else x; return norm(x)
 def part(x): return soft(x, 1.6)
 thud = lambda g=.5, f=170, s=.09: (tone(f, 75, s, .022), g, 0)
-add('ak_magout.0', part(mix((c(AR1, .13, .5, r=.93), 1, 0), (c(E1, 2.02, 2.2, 300), .5, .01))))
-add('ak_magin.0', part(mix((c(AR1, 1.03, 1.19, r=.9), .6, 0), (c(GR, 1.27, 1.55, r=.92), 1, .07), (tone(190, 80, .1, .025), .5, .08))))
-add('ak_rack.0', part(mix((c(AR1, 1.19, 1.285, r=.92), .8, 0), (c(SC, .085, .2, r=1.0), .8, .03))))
-add('ak_forward.0', part(mix((c(AR1, 1.275, 1.55, r=.92), 1, 0), thud(.55))))
-add('ar_magout.0', part(mix((c(GR, .06, .36, 200, r=1.08), 1, 0), (c(E1, 1.08, 1.22, 300), .7, 0))))
-add('ar_magin.0', part(mix((c(RL, .63, .8), .7, 0), (c(GR, 1.285, 1.52, r=1.1), .9, .05), (tone(210, 90, .08, .02), .4, .055))))
-add('ar_rack.0', part(c(SC, .1, .2, 120, r=1.12)))
-add('ar_forward.0', part(mix((c(AR1, 1.275, 1.52, r=1.1), 1, 0), (c(E1, 2.36, 2.55, 200), .5, 0), thud(.4, 200))))
-add('pistol_magout.0', part(mix((c(RL, .09, .21, 200), 1, 0), (c(E1, .08, .3, 400), .45, .02))))
-add('pistol_magin.0', part(mix((c(RL, .56, .82, 90), .8, 0), (c(D + 'clipload1.wav', .085, .24, 90), .8, .09))))
-add('pistol_rack.0', part(c(RL, 1.02, 1.17, 90)))
-add('pistol_forward.0', part(mix((c(RL, 1.175, 1.4, 70), 1, 0), thud(.35, 220, .07))))
-add('bolt_magout.0', part(mix((c(AR1, .13, .45, r=.85), 1, 0), (c(E1, 3.75, 3.95, 200, r=.9), .6, .05))))
-add('bolt_magin.0', part(mix((c(GR, 1.27, 1.56, r=.85), 1, .06), (c(D + 'clipload2.wav', .06, .2, 100, r=.9), .5, 0), (tone(170, 70, .11, .03), .5, .065))))
-add('bolt_shell.0', part(mix((c(E1, 3.76, 3.87, 200, r=.92), .9, 0), (c(E3, 1.44, 1.6, 200, r=.85), .6, .015))), .8)   # рукоять вверх
-add('bolt_rack.0', part(mix((c(E1, 3.78, 4.12, 150, r=.88), .9, 0), (c(SC, .085, .21, r=.9), .8, .07))))      # рукоять вверх и назад
-add('bolt_forward.0', part(mix((c(SC, .2, .4, r=.9), .9, 0), (c(E1, 5.36, 5.62, 200, r=.9), .8, .07), (tone(180, 70, .1, .028), .5, .07))))
-add('pump_rack.0', part(mix((c(SH + 'Rack.mp3', .62, .81, r=.97), 1, 0), thud(.4, 160))))
-add('pump_forward.0', part(mix((c(SH + 'Rack.mp3', .815, 1.05, r=.97), 1, 0), thud(.5, 160))))
+TK, MK, G45 = X2 + 'restrained/tikka-t3/Export/Restrained Freedom - Tikka T3 - ', X2 + 'mike_koenig-shotgun/mike_koenig-shotgun/', X2 + 'Gary_Guns/Gary Guns/45ACP_slide.wav'
+CH, EJ, POP, P2 = MK + 'Chambering A Round-SoundBible.com-854171848.wav', MK + 'Ejecting Magazine-SoundBible.com-1801520333.wav', MK + 'Pop Clip In-SoundBible.com-583746573.wav', MK + 'Pump Shotgun 2x-SoundBible.com-278688366.wav'
+for n, *a in (   # одна настоящая запись на одно движение, без наложений
+    ('ak_magout', EJ, .018, .42, 90, None, .86), ('ak_magin', POP, .375, .7, 60, None, .86), ('ak_rack', CH, .925, 1.12, 60), ('ak_forward', CH, 1.155, 1.45, 60),
+    ('ar_magout', TK + 'Magazine Eject-003.wav', .0, .32, 90, None, 1.08), ('ar_magin', TK + 'Magazine Insert-001.wav', .575, .92, 60, None, 1.08), ('ar_rack', CH, .335, .47, 90, None, 1.05), ('ar_forward', CH, .672, .93, 60, None, 1.05),
+    ('pistol_magout', EJ, .018, .36, 120, None, 1.05), ('pistol_magin', POP, .375, .66, 60, None, 1.05), ('pistol_rack', G45, 2.825, 3.02, 60), ('pistol_forward', G45, 3.135, 3.42, 60),
+    ('bolt_magout', TK + 'Magazine Eject-002.wav', .0, .42, 60), ('bolt_magin', TK + 'Magazine Insert-001.wav', .575, 1.0, 50, None, .95),
+    ('bolt_shell', TK + 'Open Bolt and Eject Brass-001.wav', .135, .36, 50), ('bolt_rack', TK + 'Open Bolt and Eject Brass-003.wav', .46, .82, 50), ('bolt_forward', TK + 'Load Round While Closing Bolt-003.wav', .1, .52, 50),
+    ('pump_rack', P2, .5, .76, 50), ('pump_forward', P2, .945, 1.22, 50)):
+    x = c(a[0], a[1], a[2], a[3], *(a[4:5] or [None]), **({'r': a[5]} if len(a) > 5 else {}))
+    add(n + '.0', limit(x * 2.1, .9), .85)   # щелчки чуть плотнее, чтобы их было слышно рядом с выстрелами
 for i, (f, a, b) in enumerate([('First Shell.mp3', .35, .56), ('First Shell.mp3', .63, .86), ('Subsequent Shells.mp3', .88, 1.02), ('Subsequent Shells.mp3', 1.02, 1.22)]): add(f'pump_shell.{i}', part(c(SH + f, a, b, 90)), .8)
 add('pump_magin.0', S['pump_shell.0'][0], .8)
 add('dry.0', part(c(E3, 5.09, 5.2, 200)), .8); add('zoom.0', part(mix((c(E3, 7.96, 8.1, 300), 1, 0), (c(E3, 12.55, 12.65, 400), .5, .05))), .7); add('tick.0', part(c(E3, 4.32, 4.42, 300)), .8)

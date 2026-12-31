@@ -27,8 +27,16 @@
 
 ## Звуки игры (`public/assets/sounds/sfx.pack`)
 Собраны для этого проекта скриптом `scripts/sounds/build.py` из свободных записей с OpenGameArt; звуки других игр в них не использованы. Свист ножа, рикошеты, писк бомбы и низ взрыва синтезированы.
-- Выстрелы — «The Free Firearm Sound Library», Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney, CC0: https://opengameart.org/content/the-free-firearm-sound-library
-- Перезарядки и щелчки, CC0: https://opengameart.org/content/gun-reload-sounds · https://opengameart.org/content/gun-reload-sound-effects · https://opengameart.org/content/handgun-reload-sound-effect · https://opengameart.org/content/shotgun-reload-sound-effects · https://opengameart.org/content/equipment-clicks-ii · https://opengameart.org/content/equipment-clicks-iii
+- Выстрелы сведены из таких записей (обрезаны, изменены высота и громкость, наложены друг на друга):
+  - Q009, «Q009's weapon sounds», CC-BY-SA 3.0: https://opengameart.org/content/q009s-weapon-sounds — АК, M4, MP5, Glock, USP, 1911, дробовик
+  - Michel Baradari (apollo-music.de), «Chaingun, pistol, rifle, shotgun shots», CC-BY 3.0: https://opengameart.org/content/chaingun-pistol-rifle-shotgun-shots — AWP, Deagle, выстрелы с глушителем
+  - «Superpowers assets sound effects», CC0: https://opengameart.org/content/superpowers-assets-sound-effects · «25 CC0 bang / firework SFX», CC0: https://opengameart.org/content/25-cc0-bang-firework-sfx
+  - «The Free Firearm Sound Library», Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney, CC0: https://opengameart.org/content/the-free-firearm-sound-library
+  - Полученные выстрелы с записями Q009 (`ak`, `m4`, `smg`, `glock`, `usp`, `m1911`, `shotgun`) распространяются на тех же условиях — CC-BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/
+- Затвор и магазин AWP, магазин M4 — Restrained Firearms Soundpack, https://envalid.com, CC-BY 4.0 (обрезано): https://github.com/sakkaku/restrained-firearms-soundpack
+- Затвор пистолета — «Handling Guns», CC-BY-SA 3.0 (обрезано): https://opengameart.org/content/handling-guns
+- Помпа дробовика, магазины и затворы АК и M4 — Mike Koenig (SoundBible.com), CC-BY 3.0 (обрезано): https://opengameart.org/content/shotgun-shoot-reload
+- Патроны дробовика и щелчки, CC0: https://opengameart.org/content/shotgun-reload-sound-effects · https://opengameart.org/content/equipment-clicks-ii · https://opengameart.org/content/equipment-clicks-iii
 - Шаги — «Fantozzi's Footsteps», CC0: https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
 - Удары — qubodup, «Impact», CC0: https://opengameart.org/content/impact · взрыв (один слой) — «100 CC0 SFX», CC0: https://opengameart.org/content/100-cc0-sfx
 - Шорох ткани — Vinrax, «Cloth swing sounds», CC-BY 3.0 (обрезано и обработано): https://opengameart.org/content/cloth-swing-sounds

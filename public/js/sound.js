@@ -1,9 +1,9 @@
 // Звук игры. Все записи лежат одним файлом assets/sounds/sfx.pack (сборка — scripts/sounds/build.py):
 // [длина заголовка, uint32 LE][JSON { имя: [смещение, длина, громкость] }][mp3 подряд].
 // «ak.0, ak.1, …» — варианты одного звука: каждый раз играет другой, поэтому очередь и шаги не звучат как заевшая пластинка.
-import { settings } from './settings.js?v=202612311400';
+import { settings } from './settings.js?v=202612311432';
 
-const PACK = 'assets/sounds/sfx.pack?v=1';
+const PACK = 'assets/sounds/sfx.pack?v=2';
 // звуки, которые дал владелец игры (assets/sounds): попадание в голову и смерть. Шлем (hs_helmet) и урон от падения (fall_dmg)
 // лежат там же — fall_dmg подключим, когда в игре появится урон от падения
 const SAMPLES = { hsHit: 'hs_hit', hsKill: 'hs_kill', deathHead: 'death_head', death: 'death', hsHelmet: 'hs_helmet' };
@@ -18,7 +18,7 @@ const SHOTS = {
 };
 // звуки деталей оружия по событиям анимаций (viewarms.js): набор и высота (тяжёлое оружие — ниже)
 const SETS = { ak: ['ak', 1], ar: ['ar', 1], hk: ['ar', 1.1], bolt: ['bolt', 1], pump: ['pump', 1], usps: ['pistol', 1], pistol: ['pistol', 1.05], deagle: ['pistol', 0.84] };
-const PARTS = { magout: 0.42, magin: 0.5, rack: 0.42, forward: 0.5, shell: 0.46 };
+const PARTS = { magout: 0.34, magin: 0.4, rack: 0.34, forward: 0.38, shell: 0.4 };
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 
