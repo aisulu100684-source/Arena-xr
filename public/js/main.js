@@ -6,28 +6,28 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612311802';
-import { TouchControls } from './touch.js?v=202612311802';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612311802';
-import { World, MAPS } from './world.js?v=202612311802';
-import { Player } from './player.js?v=202612311802';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612311802';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612311802';
-import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612311802';
-import { FIRE_DEAGLE } from './deagle.js?v=202612311802';
-import { ViewAnim } from './viewarms.js?v=202612311802';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612311802';
-import { Bot } from './bots.js?v=202612311802';
-import { NetTrack } from './nettrack.js?v=202612311802';
-import { FX } from './fx.js?v=202612311802';
-import { Audio } from './sound.js?v=202612311802';
-import { HUD } from './hud.js?v=202612311802';
-import { Net } from './net.js?v=202612311802';
-import { initUI, toast } from './ui.js?v=202612311802';
-import { BombMode, c4ViewModel } from './bomb.js?v=202612311802';
-import { BombNet } from './bombnet.js?v=202612311802';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612311802';
-import { FfaMode } from './shop.js?v=202612311802';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202612311825';
+import { TouchControls } from './touch.js?v=202612311825';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202612311825';
+import { World, MAPS } from './world.js?v=202612311825';
+import { Player } from './player.js?v=202612311825';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202612311825';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202612311825';
+import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202612311825';
+import { FIRE_DEAGLE } from './deagle.js?v=202612311825';
+import { ViewAnim } from './viewarms.js?v=202612311825';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202612311825';
+import { Bot } from './bots.js?v=202612311825';
+import { NetTrack } from './nettrack.js?v=202612311825';
+import { FX } from './fx.js?v=202612311825';
+import { Audio } from './sound.js?v=202612311825';
+import { HUD } from './hud.js?v=202612311825';
+import { Net } from './net.js?v=202612311825';
+import { initUI, toast } from './ui.js?v=202612311825';
+import { BombMode, c4ViewModel } from './bomb.js?v=202612311825';
+import { BombNet } from './bombnet.js?v=202612311825';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202612311825';
+import { FfaMode } from './shop.js?v=202612311825';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -52,6 +52,14 @@ const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+// Свёрнутую игру телефон лишает видеопамяти. Обычные текстуры three.js загрузит снова сам, а отражения рисовались
+// один раз при запуске — рисуем их заново и отдаём той же текстуре, на которую ссылаются все материалы (иначе оружие чёрное).
+canvas.addEventListener('webglcontextrestored', () => {
+  try {
+    const fresh = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+    Object.assign(renderer.properties.get(envMap), renderer.properties.get(fresh)); envMap.userData.live = fresh;
+  } catch (e) { console.warn('отражения не восстановились', e); }
+});
 
 const world = new World(scene, renderer);
 const fx = new FX(scene);
@@ -134,7 +142,7 @@ function switchHands() {
   const el = document.getElementById('set-vmHand'); if (el) el.value = settings.vmHand === 'left' ? '1' : '0';
   audio.foley('cloth');
 }
-const _rs = renderer.state, _rsSetMat = _rs.setMaterial;
+let _rs = null, _rsSetMat = null;   // состояние берём каждый раз заново: после возврата в свёрнутую игру three.js создаёт новое
 let vmFlipped = false;
 function vmFlip(on) {
   if (on) {
@@ -143,7 +151,7 @@ function vmFlip(on) {
     const e = vmCam.projectionMatrix.elements;
     e[0] = -e[0]; e[4] = -e[4]; e[8] = -e[8]; e[12] = -e[12];
     vmCam.projectionMatrixInverse.copy(vmCam.projectionMatrix).invert();
-    _rs.setMaterial = (m, cw) => _rsSetMat.call(_rs, m, !cw);
+    _rs = renderer.state; _rsSetMat = _rs.setMaterial; _rs.setMaterial = (m, cw) => _rsSetMat.call(_rs, m, !cw);
     flipLights(true); vmFlipped = true;
   } else if (vmFlipped) {
     flipLights(false); _rs.setMaterial = _rsSetMat; vmCam.updateProjectionMatrix(); vmFlipped = false;
