@@ -4,7 +4,7 @@
 // Как и «Караван-сарай», строится кодом: сетка 1 м, у каждого участка своя высота пола (или уклон) и, если крытый, потолок.
 import * as THREE from 'three';
 import { rng, rgb, cnv, mkTex, grain, blotches, plaster, pavers, normalMap, sand, trimStone, crateTex, planks, DECALS, decalUV, atlas, fabric, leafTex, barkTex, metalTex, signsTex,
-  Parts, ONE, mul, _m4, _s4, TRS, hquad, abox, lbox, decalQ, awningQ, cylAB, frameAt, stall, cart, palm } from './kit.js?v=202612310816';
+  Parts, ONE, mul, _m4, _s4, TRS, hquad, abox, lbox, decalQ, awningQ, cylAB, frameAt, stall, cart, palm } from './kit.js?v=202612310826';
 
 const X0 = -50, X1 = 48, Z0 = -50, Z1 = 50, NX = X1 - X0, NZ = Z1 - Z0;
 const SAND = 1, PAVE = 2;
@@ -268,6 +268,11 @@ function portal(P, M, F, L, base, top, th, a, b, spring, rise, o = {}) {
   // откосы и свод проёма
   const side = (u, sg) => { const f = frameAt(...at(F, u, sg > 0 ? 0 : -th), F.dx * sg, F.dz * sg); wallG(gb, f, 0, th, base, base, spring, 0, T, [0.9, 0.88, 0.84]); };
   side(a, 1); side(b, -1);
+  // торец арки: если он выходит в проход, а не упирается в дом, закрываем — иначе сквозь стену видно, что за ней
+  if (!o.mat) for (const [u, sg] of [[L, 1], [0, -1]]) {
+    if (areaAt(...at(F, u + sg * 0.3, -th / 2)) < 0) continue;
+    wallG(gb, frameAt(...at(F, u, sg > 0 ? 0 : -th), F.dx * sg, F.dz * sg), 0, th, base, base, top, 0, T, ONE);
+  }
   for (let k = 0; k < 14; k++) {
     const u0 = c + ARC[k] * hw, u1 = c + ARC[k + 1] * hw, y0 = spring + archY(ARC[k], rise), y1 = spring + archY(ARC[k + 1], rise), l = Math.hypot(u1 - u0, y1 - y0) || 1, nu = (y1 - y0) / l, ny = -(u1 - u0) / l;
     for (const [u, y, d] of [[u1, y1, 0], [u0, y0, 0], [u0, y0, -th], [u1, y1, -th]]) { const [x, z] = at(F, u, d); gb.v(x, y, z, F.dx * nu, ny, F.dz * nu, u / T, d / T, lit(x, y, z, [0.8, 0.78, 0.74], 1)); } gb.quad();
@@ -312,6 +317,9 @@ function buildGround(P, M) {
   // ступени (видимые) поверх гладкого невидимого уклона
   for (const A of AREAS) if (A[6]?.st) {
     const n = A[6].st, [ax, ha, hb] = A[5], g = P.gb(M.trim, false), lo = Math.min(ha, hb), H = Math.abs(hb - ha), up = hb > ha, L = A[2] - A[0];
+    const hx = up ? A[2] : A[0]; abox(g, hx - (up ? 0 : 0.01), lo + H - H / n, A[1], hx + (up ? 0.01 : 0), lo + H, A[3], up ? 'x' : 'X', 2, mul(ONE, 0.94));   // подступенок у верхней площадки
+    // стены стоят на уклоне, а ступени местами ниже него — закрываем щель у боковых стен
+    for (const F of [{ ax: A[0], az: A[1], dx: 1, dz: 0, nx: 0, nz: 1 }, { ax: A[2], az: A[3], dx: -1, dz: 0, nx: 0, nz: -1 }]) { const e = F.dx > 0 ? [ha, hb] : [hb, ha], q = H / n; wallSlope(P.gb(M.ash, false), F, 0, L, e[0] - q, e[1] - q, q + 0.01, 0.047); }
     for (let k = 0; k < n; k++) { const y = lo + (k + 0.5) * H / n, a = k * L / n, b = (k + 1) * L / n, [x0, x1] = up ? [A[0] + a, A[0] + b] : [A[2] - b, A[2] - a]; abox(g, x0, Math.max(0, y - H / n), A[1], x1, y, A[3], up ? 'xY' : 'XY', 2, mul(ONE, 0.94 + (k & 1) * 0.06)); }
   }
 }
@@ -359,7 +367,7 @@ function opening(P, M, F, uc, y, kind, o, tint) {
 }
 // деревянный резной эркер на кронштейнах
 function oriel(P, M, F, uc, y, w = 1.7, h = 1.75, d = 0.72) {
-  const wd = P.gb(M.wood, false), c = [0.86, 0.76, 0.66], u0 = uc - w / 2, u1 = uc + w / 2;
+  const wd = P.gb(M.wood), c = [0.86, 0.76, 0.66], u0 = uc - w / 2, u1 = uc + w / 2;
   lbox(wd, F, u0, u1, y, y + h, 0, d, 'flrb', 1.6, c); lbox(wd, F, u0 - 0.1, u1 + 0.1, y + h, y + h + 0.12, 0, d + 0.14, 'flrtb', 1.6, mul(c, 0.8)); lbox(wd, F, u0 - 0.05, u1 + 0.05, y - 0.1, y, 0, d + 0.06, 'flrtb', 1.6, mul(c, 0.8));
   for (const u of [u0 + 0.2, u1 - 0.2]) { lbox(wd, F, u - 0.06, u + 0.06, y - 0.34, y - 0.1, 0, d * 0.75, 'flrb', 1, mul(c, 0.7)); lbox(wd, F, u - 0.06, u + 0.06, y - 0.6, y - 0.34, 0, d * 0.35, 'flrb', 1, mul(c, 0.7)); }
   const L = DECALS.lattice, dec = P.gb(M.decal, false, false); for (const s of [-1, 1]) decalQ(dec, F, uc + s * w * 0.23 - 0.36, uc + s * w * 0.23 + 0.36, y + 0.4, y + h - 0.2, d + 0.015, decalUV(L));
@@ -380,6 +388,7 @@ function buildHouses(P, M, R) {
         wallG(gb, F, 0, L, r.gl, r.gr, r.cov, 0, 4, h.tint); 
         const dh = 1.15; wallG(ash, F, 0, L, r.gl, r.gr, Math.min(r.gl, r.gr) + dh, 0.045, 4, ONE); ledge(trim, F, 0, L, Math.min(r.gl, r.gr) + dh, Math.min(r.gl, r.gr) + dh, 0, 0.045, 2, mul(ONE, 0.6));
         if (H > r.top) wallG(gb, F, 0, L, r.top, r.top, H, 0, 4, h.tint, false);
+        else if (H < r.top) { const [ax, az] = at(F, L, 0); wallG(P.gb(M.plaster[2]), { ax, az, dx: -F.dx, dz: -F.dz, nx: -F.nx, nz: -F.nz }, 0, L, H, H, r.top, 0, 4, ONE, false); }   // крыша прохода выше дома — её боковая стенка
         continue;
       }
       const eL = r.eL ? 1 : 0, eR = r.eR ? 1 : 0, g = Math.max(r.gl, r.gr), level = Math.abs(r.gl - r.gr) < 0.01, D = 0.045;   // выступ меньше, чем нужно, чтобы на нём стоять
@@ -445,7 +454,7 @@ function buildProps(P, M, R) {
   const sack = new THREE.SphereGeometry(1, 10, 7); { const p = sack.attributes.position, e = (v, k) => Math.sign(v) * Math.abs(v) ** k; for (let i = 0; i < p.count; i++) p.setXYZ(i, e(p.getX(i), 0.5), e(p.getY(i), 0.72), e(p.getZ(i), 0.55)); sack.computeVertexNormals(); }
   const bags = (x, z, n, ry, rows = 3) => { const c = Math.cos(ry), s = Math.sin(ry), y = fl(x, z); for (let r = 0; r < rows; r++) for (let k = 0; k < n - (r & 1); k++) { const u = (k - (n - 1 - (r & 1)) / 2) * 0.62, v = 0.8 + R() * 0.35; P.gb(M.sack, false).add(sack, TRS(x + c * u, y + 0.12 + r * 0.225, z - s * u, ry + (R() - 0.5) * 0.1, 0, (R() - 0.5) * 0.06).scale(_s4.set(0.325, 0.14, 0.23)), [v, v * 0.97, v * 0.92], -0.2); }
     abox(P.gb(M.trim, true, false, false), x - Math.abs(c) * n * 0.31 - 0.14, y, z - Math.abs(s) * n * 0.31 - 0.14, x + Math.abs(c) * n * 0.31 + 0.14, y + rows * 0.235, z + Math.abs(s) * n * 0.31 + 0.14, 'XxZzY', 2, ONE); };
-  const jar = new THREE.LatheGeometry([[0, 0], [0.16, 0], [0.3, 0.22], [0.34, 0.45], [0.26, 0.68], [0.15, 0.8], [0.15, 0.88], [0.21, 0.93], [0.16, 0.93], [0.1, 0.82]].map(([a, b]) => new THREE.Vector2(a, b)), 16);
+  const jar = new THREE.LatheGeometry([[0, 0], [0.16, 0], [0.3, 0.22], [0.34, 0.45], [0.26, 0.68], [0.15, 0.8], [0.15, 0.88], [0.21, 0.93], [0.16, 0.93], [0.1, 0.82], [0.1, 0.6], [0, 0.58]].map(([a, b]) => new THREE.Vector2(a, b)), 16);
   const jug = (x, z, s = 1) => { const v = 0.85 + R() * 0.3; pot.add(jar, TRS(x, fl(x, z), z, 0, 0, 0, s), lit(x, 2, z, [0.56 * v, 0.27 * v, 0.14 * v], 1), 0.1); };
   // фонтан: каменная чаша с водой и столб с малой чашей
   const fountain = (x, z, y) => {
@@ -559,8 +568,10 @@ function buildProps(P, M, R) {
 function buildBackdrop(P, M, R) {
   const dome = new THREE.SphereGeometry(1, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2), cyl = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true), trim = P.gb(M.trim), dk = P.gb(M.dark);
   for (let k = 0; k < 46; k++) {
-    const a = k / 46 * Math.PI * 2 + R() * 0.1, d = 64 + R() * 26, x = Math.cos(a) * d, z = Math.sin(a) * d, w = 4 + R() * 5, dp = 4 + R() * 5, h = 9 + R() * 7, g = P.gb(M.plaster[R() * 3 | 0]);
-    abox(g, x - w, 0, z - dp, x + w, h, z + dp, 'XxZzY', 4, ONE); abox(trim, x - w - 0.2, h - 0.1, z - dp - 0.2, x + w + 0.2, h + 0.3, z + dp + 0.2, 'XxZzY', 2, ONE);
+    const a = k / 46 * Math.PI * 2 + R() * 0.1, d = 64 + R() * 26, w = 4 + R() * 5, dp = 4 + R() * 5, h = 9 + R() * 7, g = P.gb(M.plaster[R() * 3 | 0]);
+    // дом целиком за пределами карты: иначе в углах он протыкал стены террасы A и базы
+    let x = Math.cos(a) * d, z = Math.sin(a) * d; while (x + w > X0 - 2 && x - w < X1 + 2 && z + dp > Z0 - 2 && z - dp < Z1 + 2) { x += Math.cos(a); z += Math.sin(a); }
+    abox(g, x - w, 0, z - dp, x + w, h, z + dp, 'XxZzY', 4, ONE); abox(trim, x - w - 0.2, h - 0.1, z - dp - 0.2, x + w + 0.2, h + 0.3, z + dp + 0.2, 'XxZzYy', 2, ONE);
     for (let i = 0; i < 6; i++) { const u = (i - 2.5) * w * 0.3; for (const y of [h - 2.6]) { abox(dk, x + u - 0.4, y, z - dp - 0.03, x + u + 0.4, y + 1.3, z + dp + 0.03, 'Zz', 2, ONE); abox(dk, x - w - 0.03, y, z + u - 0.4, x + w + 0.03, y + 1.3, z + u + 0.4, 'Xx', 2, ONE); } }
     if (R() < 0.3) { const r = Math.min(w, dp) * 0.75; P.gb(M.plaster[1]).add(cyl, TRS(x, h + 0.8, z).scale(_s4.set(r * 1.03, 1.6, r * 1.03)), ONE); P.gb(M.plaster[1]).add(dome, TRS(x, h + 1.6, z).scale(_s4.set(r, r * 1.05, r)), ONE); }
   }
