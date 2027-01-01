@@ -4,7 +4,7 @@
 // Шейдер красит роли в цвета камуфляжа, прячет невыбранные детали и меняет тон кожи,
 // поэтому из одной модели получается много разных бойцов.
 import * as THREE from 'three';
-import { IS_MOBILE } from './settings.js?v=202701011621';
+import { IS_MOBILE } from './settings.js?v=202701011652';
 
 export const ROLES = ['skin', 'uniform', 'gloves', 'pants', 'boots', 'mask', 'helmet', 'visor', 'vest', 'webbing', 'accent', 'eyes', 'metal'];
 const TINTED = ['uniform', 'gloves', 'pants', 'boots', 'mask', 'helmet', 'vest', 'webbing', 'accent'];
@@ -46,6 +46,11 @@ export const GLOVE_IDS = GLOVES.map(g => g.id);
 // у голых рук перчатка обрезается здесь (доля длины кисти от запястья, «−» — к локтю)
 export const GLOVE_CUT = -0.08;
 const linHex = (h) => { const k = new THREE.Color(h); return new THREE.Vector3(k.r, k.g, k.b); };   // THREE.Color из hex уже переводит sRGB в линейный
+// заглушки на время загрузки: ровная тёмно-серая кожа
+const px1 = (...c) => { const t = new THREE.DataTexture(new Uint8Array(c), 1, 1); t.needsUpdate = true; return t; };
+const STD_N = px1(128, 128, 155, 255), STD_C = px1(14, 15, 17, 255);
+/** Текстуры стандартных перчаток: n — нормаль (x, y) и шероховатость, c — цвет. */
+export function setStdGloveTextures(mat, n, c) { const u = mat?.userData?.charUniforms; if (u) { u.uStdN.value = n; u.uStdC.value = c; } }
 /** Ставит перчатки в униформы материала (руки от первого лица). */
 export function setGloveUniforms(mat, id) {
   const u = mat?.userData?.charUniforms; if (!u) return;
@@ -68,11 +73,13 @@ attribute vec3 aGlove2;
 varying vec3 vGlove2;
 attribute vec3 aFlat;
 attribute vec3 aFlatN;
+attribute vec2 aGUV;
+varying vec2 vGUV;
 uniform vec4 uGloveV;
 `;
 const VERT_HIDE = /* glsl */`
 vRole = floor(clamp(uv1.x * 16.0, 0.0, 15.0));
-vGlove = aGlove; vGlove2 = aGlove2;
+vGlove = aGlove; vGlove2 = aGlove2; vGUV = aGUV;
 { int grp = int(clamp(uv1.y * 16.0, 0.0, 15.0)); if (((uHideParts >> grp) & 1) != 0) transformed = vec3(0.0); }
 `;
 
@@ -103,6 +110,7 @@ export function makeSoldierMaterial(src, opts = {}) {
     uPal: { value: pal }, uTint: { value: TINT_MASK }, uHideParts: { value: HIDE_VARIANTS[(seed >>> 7) % 3] },
     uSkinTone: { value: new THREE.Vector3(...face) }, uHair: { value: new THREE.Vector3(...HAIR[(seed >>> 11) % HAIR.length]) },
     uVariant: { value: (seed % 997) / 997 }, uFlash: { value: 0 },
+    uStdN: { value: STD_N }, uStdC: { value: STD_C },
     uSun: { value: 1 }, uArms: { value: 0 }, uGlove: { value: new THREE.Vector4(0, 0, 0, 0) }, uGlA: { value: new THREE.Vector3() }, uGlB: { value: new THREE.Vector3() }, uGlC: { value: new THREE.Vector3() }, uGlD: { value: new THREE.Vector3() },
   };
   const m = src.clone();
@@ -115,6 +123,8 @@ uniform vec3 uPal[16]; uniform int uTint; uniform vec3 uSkinTone, uHair; uniform
 uniform float uArms, uSun; uniform vec4 uGlove; uniform vec3 uGlA, uGlB, uGlC, uGlD;
 varying vec4 vGlove;
 varying vec3 vGlove2;
+varying vec2 vGUV;
+uniform sampler2D uStdN, uStdC;
 varying float vRole;
 float ch_hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 // рельеф по высоте h (в метрах) без текстуры: как bumpMap three.js, но производные берутся от процедурной высоты
@@ -128,6 +138,12 @@ vec3 ch_bump(vec3 surf_pos, vec3 surf_norm, float h, float faceDir) {
   float gl = length(g), gm = abs(det) * 0.8;   // уступ в один пиксель — не круче ~40°, иначе нормаль «стреляет» искрой
   if (gl > gm) g *= gm / gl;
   return normalize(abs(det) * surf_norm - g);
+}
+// нормаль из текстуры по производным развёртки
+vec3 ch_map(vec3 p, vec3 N, vec2 uv, vec2 m, float fd) {
+  vec3 q0 = dFdx(p), q1 = dFdy(p); vec2 s0 = dFdx(uv), s1 = dFdy(uv); vec3 a = cross(q1, N), b = cross(N, q0);
+  vec3 T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float d = max(dot(T, T), dot(B, B)), k = d == 0.0 ? 0.0 : inversesqrt(d);
+  return normalize(T * (m.x * k * fd) + B * (m.y * k * fd) + N * sqrt(max(0.04, 1.0 - dot(m, m))));
 }
 // шаг рисунка на один пиксель (по худшему направлению): мелкий узор на небольшом экране гаснет до среднего цвета, а не рябит
 float ch_fp(vec2 p){ return sqrt(max(dot(dFdx(p), dFdx(p)), dot(dFdy(p), dFdy(p)))); }
@@ -160,37 +176,15 @@ float ch_n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
     float strand = clamp(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.0085, 0.5, 1.6);
     diffuseColor.rgb = mix(diffuseColor.rgb, uHair * strand, hair);
   }
-  float glOn = 0.0, glPad = 0.0, glH = 0.0, glRough = -1.0;
+  vec3 gStd = vec3(0.5, 0.5, 0.6); float glOn = 0.0, glPad = 0.0, glH = 0.0, glRough = -1.0;
   if (uArms > 0.5 && (role == 7 || role == 9 || role == 12)) discard;   // руки от первого лица: без квадратных часов-«панельки» на запястье
   // режимы перчаток — только у рук от первого лица (у ботов нет aGlove: там по умолчанию w = 1)
   if (uArms > 0.5 && uGlove.w > 0.5 && uGlove.w < 1.5 && vGlove.w > 0.5) discard;
   if (uArms > 0.5 && uGlove.w > 1.5 && (vGlove.y < CH_CUT || role != 2)) discard;
   if (uArms > 0.5 && role == 2 && uGlove.x < 0.5) {
-    // стандартные перчатки рук, как в CS2: тонкая тёмно-серая матовая ткань без швов на тыле, мягкие заломы; у запястья — широкая манжета
-    // с тёмной линией по краю и коротким разрезом над ней. Координаты — на кисти (поперёк, вдоль, ладонь/тыл), шум объёмный — без растяжений
-    glOn = 1.0;
-    vec3 g3 = vGlove.xyz; float a = g3.x, b = g3.y, z = g3.z;
-    float fw = max(fwidth(a), fwidth(b)) + 1e-5, back = 1.0 - smoothstep(0.0, 0.07, z), th = smoothstep(0.25, 0.55, vGlove2.x), fing = smoothstep(0.96, 1.06, b) * (1.0 - th);
-    float mot = ch_n3(g3 * 5.0), warp = ch_n3(g3 * 4.0 + 7.0), fine = (ch_n3(g3 * 110.0) - 0.5) * ch_aaH(fw * 110.0);
-    // мягкие заломы ткани: сильнее у манжеты и перед костяшками
-    float fn = 2.0 * ch_n3(vec3(a * 3.0 + warp * 1.6, b * 11.0 + warp * 5.0, z * 4.0)) - 1.0, f1 = 1.0 - sqrt(fn * fn + 0.05);   // гребень сглажен — без тонких линий
-    float fm = mix(0.3, 1.0, max(1.0 - smoothstep(0.1, 0.5, b), smoothstep(0.62, 0.84, b) * (1.0 - smoothstep(1.0, 1.1, b)) * 0.7));
-    float fold = f1 * f1 * f1 * fm;
-    vec3 col = vec3(0.0395, 0.0430, 0.0485) * (0.84 + 0.32 * mot) * (1.0 + 0.3 * fine) * (1.0 - 0.2 * fold);
-    float h = fine * 0.00005 - fold * 0.0005 + (mot - 0.5) * 0.0009, rough = 0.66 + 0.1 * (1.0 - mot);
-    // щели между пальцами и складки на сгибах
-    for (int k = 0; k < 3; k++) {
-      float gap = (1.0 - smoothstep(0.0, 0.034 + fw, abs(a - (k == 0 ? 0.155 : k == 1 ? -0.045 : -0.25)))) * fing * back; col *= 1.0 - 0.5 * gap;
-    }
-    float jn = (1.0 - smoothstep(0.003, 0.018 + fw, min(abs(b - 1.4 - 0.05 * a), abs(b - 1.655 - 0.05 * a)))) * fing; col *= 1.0 - 0.28 * jn; h -= jn * 0.00015;
-    // манжета: линия чуть дугой, сама манжета холоднее по тону и слегка приподнята; разрез — короткий, на тыле ближе к большому пальцу
-    float cb = b - 0.17 - 0.10 * (a - 0.02) * (a - 0.02) * 4.0 + 0.03 * a, cuffIn = 1.0 - smoothstep(-0.006 - fw, 0.006 + fw, cb);
-    float ln = 1.0 - smoothstep(0.005, 0.0105 + fw, abs(cb)), lip = (1.0 - smoothstep(0.0, 0.03, abs(cb + 0.03)));
-    col = mix(col, col * vec3(0.96, 1.02, 1.14), cuffIn); col *= 1.0 + 0.22 * lip; h += cuffIn * 0.0005 + lip * 0.0003;
-    float sl = max(abs(a - 0.075 + 0.25 * (b - 0.24)) - 0.0035 - 0.03 * max(0.0, 0.29 - b) * 0.5, max(cb * -1.0, b - 0.315));
-    float slit = (1.0 - smoothstep(0.0, 0.007 + fw, sl)) * back * (1.0 - th);
-    float dk = max(ln, slit); col *= 1.0 - 0.82 * dk; h -= dk * 0.0005; rough = mix(rough, 0.95, dk);
-    diffuseColor.rgb = col; glRough = rough; glH = h;
+    // стандартные перчатки: мягкая потёртая кожа со швами и складками — запечённые текстуры (assets/gloves/std_*.webp, scripts/gloves)
+    glOn = 1.0; gStd = texture2D(uStdN, vGUV).rgb;
+    diffuseColor.rgb = texture2D(uStdC, vGUV).rgb; glRough = gStd.b;
   }
   if (role == 2 && uGlove.x > 0.5) {
     // свои перчатки: рисунок строится по координатам на кисти (vGlove: поперёк, вдоль, ладонь/тыл) — панели, канты, строчка, ткань и рельеф
@@ -312,10 +306,10 @@ float ch_n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   }`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  if (chSkin) metalnessFactor = 0.0;\n  if (glOn > 0.5) metalnessFactor = 0.0;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if (glOn > 0.5 && glRough >= 0.0) roughnessFactor = glRough;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5 && (uGlove.x < 0.5 || uGlove.x > 9.5 && uGlove.x < 10.5)) normal = nonPerturbedNormal;\n  if (glOn > 0.5 && uGlove.x > 10.5) normal = normalize(mix(normal, nonPerturbedNormal, 0.8));\n  if (glOn > 0.5) {\n    normal = ch_bump(-vViewPosition, normal, glH, faceDirection);\n    vec3 nx = dFdx(normal), ny = dFdy(normal);   // где рельеф мельче пикселя — блик шире и слабее, без искр\n    roughnessFactor = sqrt(min(1.0, roughnessFactor * roughnessFactor + min(0.5, 0.8 * (dot(nx, nx) + dot(ny, ny)))));\n  }')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5 && (uGlove.x < 0.5 || uGlove.x > 9.5 && uGlove.x < 10.5)) normal = nonPerturbedNormal;\n  if (glOn > 0.5 && uGlove.x > 10.5) normal = normalize(mix(normal, nonPerturbedNormal, 0.8));\n  if (glOn > 0.5) {\n    if (uGlove.x < 0.5) normal = ch_map(-vViewPosition, normal, vGUV, gStd.xy * 2.0 - 1.0, faceDirection); else normal = ch_bump(-vViewPosition, normal, glH, faceDirection);\n    vec3 nx = dFdx(normal), ny = dFdy(normal);   // где рельеф мельче пикселя — блик шире и слабее, без искр\n    roughnessFactor = sqrt(min(1.0, roughnessFactor * roughnessFactor + min(0.5, 0.8 * (dot(nx, nx) + dot(ny, ny)))));\n  }')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.15, 0.1) * uFlash;');
   };
-  m.customProgramCacheKey = () => 'soldier-v18';
+  m.customProgramCacheKey = () => 'soldier-v19';
   return m;
 }
 

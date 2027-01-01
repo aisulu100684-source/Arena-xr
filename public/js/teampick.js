@@ -1,6 +1,6 @@
 // Экран выбора стороны в режиме «Закладка бомбы»: слева террористы, справа спецназ, на фоне — карта.
-import { ICONS } from './teamicons.js?v=202701011621';
-import { BOT_NAMES } from './bots.js?v=202701011621';
+import { ICONS } from './teamicons.js?v=202701011652';
+import { BOT_NAMES } from './bots.js?v=202701011652';
 
 const svg = (inner, cls = '') => `<svg class="${cls}" viewBox="0 0 512 512" aria-hidden="true">${inner}</svg>`;
 const path = (d, tf = '') => `<path d="${d}"${tf ? ` transform="${tf}"` : ''}/>`;

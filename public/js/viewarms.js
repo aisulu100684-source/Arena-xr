@@ -5,14 +5,16 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202701011621';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202701011621';
-import { solveArm } from './avatar.js?v=202701011621';
-import { Inert } from './smooth.js?v=202701011621';
-import { nadeHands, nadeAttach } from './nadeview.js?v=202701011621';
-import { deagleDraw, deagleReload, deagleInspect, DGL_R, DGL_RS, DGL_L, DGL_HAND, DGL_PIV } from './deagle.js?v=202701011621';
-import { uspsMech, deagleMech } from './weapons.js?v=202701011621';
+import { assets, loadGLTF } from './assets.js?v=202701011652';
+import { makeSoldierMaterial, setGloveUniforms, setStdGloveTextures, GLOVES, GLOVE_CUT } from './charmat.js?v=202701011652';
+import { solveArm } from './avatar.js?v=202701011652';
+import { Inert } from './smooth.js?v=202701011652';
+import { nadeHands, nadeAttach } from './nadeview.js?v=202701011652';
+import { deagleDraw, deagleReload, deagleInspect, DGL_R, DGL_RS, DGL_L, DGL_HAND, DGL_PIV } from './deagle.js?v=202701011652';
+import { IS_MOBILE } from './settings.js?v=202701011652';
+import { uspsMech, deagleMech } from './weapons.js?v=202701011652';
 
+const STD_VER = 1;   // версия файлов std_* стандартных перчаток
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _v2 = V(), _v3 = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
@@ -1374,9 +1376,32 @@ export class ViewArms {
     for (const m of this.bare.meshes) m.visible = on;
     if (on && rimHex) this.bare.setRim(new THREE.Color(rimHex));
   }
+  // стандартные перчатки: складки из расчёта ткани — часть в форме (смещения вершин std.bin), мелочь в текстурах
+  loadStd() {
+    if (this.std || !this.armMesh) return; this.std = {};
+    const geo = this.armMesh.geometry, tl = new THREE.TextureLoader(), s = IS_MOBILE ? '_s' : '', A = 'assets/gloves/', V_ = '?v=' + STD_VER;
+    const tex = (n, srgb) => tl.loadAsync(A + n + s + '.webp' + V_).then((t) => { t.flipY = false; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; });
+    Promise.all([fetch(A + 'std.bin' + V_).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)), tex('std_n'), tex('std_c', true)]).then(([b, n, c]) => {
+      const [total, m] = new Uint32Array(b, 0, 2), P = geo.attributes.position, N = geo.attributes.normal; if (total !== P.count) throw new Error('другая модель рук');
+      const id = new Uint16Array(b, 8, m), rest = new DataView(b, 8 + m * 2), G = new Float32Array(total * 2);
+      const F = this.std.old = [geo.attributes.aFlat, geo.attributes.aFlatN], f = F[0].array.slice(), fn = F[1].array.slice();
+      for (let i = 0; i < m; i++) {
+        const v = id[i], g = (o, c_) => rest.getInt16((o * m + i * 3 + c_) * 2, true);
+        for (let k = 0; k < 3; k++) { f[v * 3 + k] += g(0, k) * 0.5e-6; fn[v * 3 + k] = g(3, k) / 32767 - N.getComponent(v, k); }
+        for (let k = 0; k < 2; k++) G[v * 2 + k] = rest.getUint16((6 * m + i * 2 + k) * 2, true) / 65535;
+      }
+      geo.setAttribute('aGUV', new THREE.BufferAttribute(G, 2)); this.std.now = [new THREE.BufferAttribute(f, 3), new THREE.BufferAttribute(fn, 3)];
+      setStdGloveTextures(this.mat, n, c); this.stdShape();
+    }).catch((e) => { this.std = null; console.warn('стандартные перчатки', e); });
+  }
+  stdShape() {
+    const s = this.std; if (!s?.now) return; const a = this.stdOn ? s.now : s.old, g = this.armMesh.geometry;
+    if (g.attributes.aFlat !== a[0]) { g.setAttribute('aFlat', a[0]); g.setAttribute('aFlatN', a[1]); }
+  }
   // перчатки: рисунок в шейдере или 3D-модель, заранее подогнанная к кисти и привязанная к костям рук (scripts/glove-fit)
   setGloves(id) {
     setGloveUniforms(this.mat, id);
+    this.stdOn = id === 'default' || !GLOVES.some(g => g.id === id); this.stdShape(); if (this.stdOn) this.loadStd();
     const gd = GLOVES.find(g => g.id === id);
     this.setBare(gd?.style === 10, gd?.b);
     const want = gd?.model || null;

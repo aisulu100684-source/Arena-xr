@@ -1,7 +1,7 @@
 // Граната в руках игрока: достать → держать → выдернуть чеку (зажата кнопка) → отпустить — бросок. Анимации — nadeview.js, полёт и эффекты — nades.js.
 // ЛКМ — бросок из-за головы, ПКМ — снизу, обе — средний, как в CS2.
 import * as THREE from 'three';
-import { nadePlay, nadeStep, nadeLen, nadeMeta } from './nadeview.js?v=202701011621';
+import { nadePlay, nadeStep, nadeLen, nadeMeta } from './nadeview.js?v=202701011652';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _d = V(), _p = V(), _v = V();
 const KIND = { 1: 'throw', 2: 'lob', 3: 'mid' }, POWER = { throw: 1, mid: 0.66, lob: 0.34 };
