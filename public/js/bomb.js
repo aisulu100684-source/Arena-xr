@@ -11,8 +11,8 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/meta-caravan.js).
 import * as THREE from 'three';
-import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202701011718';
-import { teamBots } from './teampick.js?v=202701011718';
+import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202701011906';
+import { teamBots } from './teampick.js?v=202701011906';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -112,7 +112,6 @@ export function c4ViewModel() {
 // ================================= режим =================================
 export class BombMode extends BuyMode {
   mode = 'bomb';
-  note = 'Купленное остаётся, если вы выжили в раунде. Новое основное оружие заменяет прежнее.';
   // ctx: { scene, world, fx, audio, hud, player, me, bots, camera, W, settings, addBot(i, team, friend, diff), clearBots(),
   //        spawnMe(p, yaw), equipId(id, silent), curId(), setModePistol(model), refillAmmo(), resetScore(), listener(),
   //        unlock(), relock(), shake(k), isTouch }
@@ -190,12 +189,50 @@ export class BombMode extends BuyMode {
     this.lossLv = { T: ECON.lossStart, CT: ECON.lossStart };
     c.hud.message('Смена сторон', 3);
   }
+  // ---------- смена команды игроком ----------
+  // кто в командах сейчас (без самого игрока)
+  roster() {
+    const L = (s) => this.ents.filter((e) => e.team === s && !e.isMe).map((e) => ({ name: e.name, bot: true }));
+    return { T: L('T'), CT: L('CT'), size: Math.floor(this.ctx.bots.length / 2) + 1 };
+  }
+  // деньги и оружие — с нуля; в заморозке — сразу на базу, посреди раунда — ждать следующего (счёт остаётся)
+  changeTeam(team) {
+    const c = this.ctx, me = c.me; if (!this.active || me.team === team) return;
+    const now = this.phase === 'freeze';
+    if (this.carrier === me) this.dropBomb(me, false);
+    if (this.defuser === me) { this.defuser = null; this.defT = 0; }
+    this.plantT = 0; this.lockMove = false; this.closeBuy(true);
+    me.team = team; this.resetEnt(me); me.money = ECON.start; this.prev = this.set = null;
+    for (const e of this.ents) this.look(e);
+    if (now) {
+      this.evenBots(true);
+      this.enterBase(me);
+      if (!this.ents.some((e) => e === this.carrier)) this.giveBomb();
+      this.roundFx();
+    } else { this.syncMe('pistol'); c.deadMe(null); }
+  }
+  // лишний бот (при нечётном числе) — всегда против игрока
+  evenBots(now) {
+    const B = this.ctx.bots, my = this.ctx.me.team, L = B.filter((e) => e.team === my); if (L.length <= B.length >> 1) return;
+    const b = L.filter((e) => e !== this.carrier).pop() || L[0];
+    if (this.carrier === b) this.dropBomb(b, false);
+    b.team = my === 'T' ? 'CT' : 'T'; this.resetEnt(b); b.money = ECON.start; this.look(b);
+    if (now) { this.enterBase(b); this.botBuy(b); this.armBot(b); this.planBots(); }
+  }
+  // место на своей базе, где никто не стоит
+  enterBase(e) {
+    const L = shuffle(this.meta.spawns[e.team].slice()), q = L.find(([x, z]) => !this.ents.some((o) => o !== e && o.alive && Math.hypot(o.pos.x - x, o.pos.z - z) < 1.1)) || L[0];
+    const p = this.ground(q[0], q[1]), yaw = this.meta.yaw[e.team];
+    if (e.isMe) this.ctx.spawnMe(p, yaw); else { e.spawnAt(p, yaw); e.bm = null; e.plantT = 0; }
+  }
+  // в заморозке бомба не лежит на земле: её получает кто-то из террористов
+  giveBomb() { const t = this.ents.filter((e) => e.team === 'T' && e.alive); if (t.length) { this.bombState = 'carried'; this.carrier = pick(t); this.obj.c4.visible = false; this.noPick = null; } }
   newRound() {
     const c = this.ctx;
     if (this.round === HALF) this.swapSides();
     else for (const e of this.ents) if (!e.alive && this.round > 0) this.resetEnt(e);   // погибшие теряют оружие и броню
     this.round++;
-    this.fillTeams();
+    this.evenBots(); this.fillTeams();
     this.closeBuy();
     // по местам: каждый на свою базу
     this.sp = {};
@@ -221,9 +258,10 @@ export class BombMode extends BuyMode {
   // начало раунда у самого игрока
   roundFx() {
     const c = this.ctx, me = c.me;
+    me.inv.pistol ||= this.defPistol(me); this.freshBuys(me);
     if (this.vr) this.autoBuy(me);
     c.refillAmmo();
-    this.syncMe(me.inv.primary || 'pistol');
+    this.syncMe(this.best(me));
     this.spec = null;
     c.hud.banner(null);
     c.audio.tone(660, 0.15, 0.12); setTimeout(() => c.audio.tone(880, 0.15, 0.14), 140);
@@ -327,7 +365,7 @@ export class BombMode extends BuyMode {
   // у игрока больше нет бомбы: убрать её из рук и из слота
   bombGone() {
     const c = this.ctx;
-    if (c.W.c4) c.equipId(c.me.inv?.primary || 'pistol');
+    if (c.W.c4) c.equipId(this.best(c.me));
     c.refreshSlots();
   }
   onDeath(e) {
@@ -455,13 +493,15 @@ export class BombMode extends BuyMode {
   nearBomb(e) { return Math.hypot(e.pos.x - this.bombPos.x, e.pos.z - this.bombPos.z) < 1.5 && Math.abs(e.pos.y - this.bombPos.y) < 1.6; }
 
   // ---------- слоты оружия игрока (1 основное, 2 пистолет, 3 нож, 4 бомба) ----------
-  slots() { const me = this.ctx.me; return [me.inv?.primary || null, 'pistol', 'knife', this.carrier === me ? 'c4' : null]; }
+  slots() { return [...super.slots(), this.carrier === this.ctx.me ? 'c4' : null]; }
   // ---------- магазин ----------
   canBuy(e) {
-    return this.active && e.alive && (this.phase === 'freeze' || (this.phase === 'live' && this.buyT > 0)) && inBox(e.pos, this.meta.buy[e.team]);
+    return !!this.zone(e);
   }
-  whyNot() { return this.buyT <= 0 || this.phase === 'planted' || this.phase === 'end' ? 'Время закупки вышло' : 'Покупать можно только на своей базе'; }
-  timeText() { return 'осталось ' + Math.max(0, Math.ceil(this.buyT)) + ' с'; }
+  zone(e) { return this.active && e.alive && (this.phase === 'freeze' || (this.phase === 'live' && this.buyT > 0)) ? inBox(e.pos, this.meta.buy[e.team]) : null; }
+  timeLeft() { return Math.max(0, Math.ceil(this.buyT)); }
+  nextMin() { const e = this.ctx.me; return Math.min(ECON.max, e.money + ECON.lossBase + ECON.lossStep * Math.min(this.lossLv[e.team], ECON.lossMax)); }
+  auto(e) { this.autoBuy(e); }
   // VR: закупка сама (меню в очках не открыть) — как у ботов, но всегда лучшее по деньгам
   autoBuy(e) {
     const T = e.team === 'T', pistolRound = this.round === 1 || this.round === HALF + 1;

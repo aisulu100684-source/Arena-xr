@@ -1,13 +1,15 @@
-// Оружие на земле: с погибшего падает основное оружие, а если его нет — пистолет (нож и гранаты не падают).
-// Подобрать: пройти по оружию, если слот пуст; если занят — E (на телефоне кнопка «рука»), своё при этом остаётся на земле.
+// Оружие на земле: с погибшего падает основное оружие, а если его нет — пистолет (нож и гранаты не падают). Живой может выбросить сам: G или кнопка.
+// Подобрать: пройти по оружию, если слот пуст; если занят (или издали, глядя на него) — E либо кнопка «рука» на плашке, своё при этом остаётся на земле.
 // В сетевой игре оружие роняет сам погибший: событие wd всем остальным, подобрал — wt.
 import * as THREE from 'three';
-import { buildWeapon, disposeWeapon, WEAPONS, PRIMARIES, PISTOL_IDS, validLoadout } from './weapons.js?v=202701011718';
-import { IS_MOBILE } from './settings.js?v=202701011718';
+import { buildWeapon, disposeWeapon, WEAPONS, PRIMARIES, PISTOL_IDS, validLoadout, NADE_IDS } from './weapons.js?v=202701011906';
+import { IS_MOBILE } from './settings.js?v=202701011906';
+import { buildNade } from './nademodels.js?v=202701011906';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const MAX = IS_MOBILE ? 10 : 18, LIFE = 45, G = 15, REACH = 1.0, TAKE = 1.5;
-const _a = V(), _b = V(), _n = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
+const MAX = IS_MOBILE ? 10 : 18, LIFE = 45, G = 15, REACH = 1.0, TAKE = 1.5, LOOK = 2.7;
+const isNade = (w) => NADE_IDS.includes(w);
+const _a = V(), _b = V(), _e = V(), _d = V(), _n = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
 const r2 = (v) => Math.round(v * 100) / 100;
 const nums = (a, n, lim) => Array.isArray(a) && a.length === n && a.every((v) => Number.isFinite(v) && Math.abs(v) < lim);
 
@@ -16,11 +18,11 @@ export class Drops {
   constructor(ctx) { this.ctx = ctx; this.list = []; this.n = 0; this.near = null; }
 
   clear() { for (const d of this.list) this.free(d); this.list.length = 0; this.near = null; }
-  free(d) { d.root.removeFromParent(); disposeWeapon(d.wm); }
+  free(d) { d.root.removeFromParent(); if (isNade(d.w)) d.root.traverse((m) => m.geometry?.dispose()); else disposeWeapon(d.wm); }
 
   /** Положить в мир оружие. o: { id, w, cfg, ammo, pos, vel, yaw } */
   spawn(o) {
-    const c = this.ctx, wm = buildWeapon(o.w, o.cfg, { lite: true, envMap: c.envMap() });
+    const c = this.ctx, wm = isNade(o.w) ? { group: new THREE.Group().add(buildNade(o.w, true)) } : buildWeapon(o.w, o.cfg, { lite: true, envMap: c.envMap() });
     // центр модели — в начало узла; самая тонкая сторона — поперёк ствола: на ней оружие и лежит
     wm.group.position.set(0, 0, 0); wm.group.quaternion.identity(); wm.group.updateMatrixWorld(true);
     const box = new THREE.Box3();
@@ -32,7 +34,7 @@ export class Drops {
     root.position.copy(o.pos);
     root.quaternion.setFromEuler(new THREE.Euler(-0.5, o.yaw, 0.5, 'YXZ'));
     c.scene.add(root);
-    const d = { ...o, wm, root, vel: o.vel.clone(), spin: V(-3 - Math.random() * 2, (Math.random() - 0.5) * 5, (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 3)), half: Math.max(0.02, s.x / 2), len: s.z / 2, t: 0, rest: 0, done: false, hold: 0.5 };
+    const d = { ...o, wm, root, vel: o.vel.clone(), spin: V(-3 - Math.random() * 2, (Math.random() - 0.5) * 5, (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 3)), half: Math.max(0.02, s.x / 2), len: s.z / 2, t: 0, rest: 0, done: false, hold: o.mine ? 1.1 : 0.5 };
     this.list.push(d);
     while (this.list.length > MAX) { this.free(this.list[0]); this.list.shift(); }
     return d;
@@ -41,7 +43,7 @@ export class Drops {
   // ---------- кто что роняет ----------
   /** Погибший e роняет оружие (основное, иначе пистолет). Для игрока в сети — и остальным. */
   fromDead(e) {
-    const c = this.ctx, w = e.isMe ? c.primaryOf() || 'pistol' : e.inv ? e.inv.primary || 'pistol' : e.weaponId;
+    const c = this.ctx, w = e.isMe ? c.primaryOf() : e.inv ? e.inv.primary || (e.inv.pistol && 'pistol') : e.weaponId;
     if (!PRIMARIES.includes(w) && w !== 'pistol') return;
     const cfg = e.isMe ? c.cfgOf(w) : e.weaponId === w ? e.cfg : null; if (!cfg) return;
     const ammo = e.isMe ? c.W.ammo[w] : e.weaponId === w ? e.ammo : null, yaw = e.yaw;
@@ -50,15 +52,15 @@ export class Drops {
   }
   /** Появление оружия; say — рассказать остальным игрокам. */
   put(o, say) {
-    const c = this.ctx; o.id = `${c.net.connected ? c.net.id : 'x'}-${++this.n}`; o.ammo = Math.max(0, Math.min(WEAPONS[o.w].mag || 99, o.ammo ?? 99));
+    const c = this.ctx; o.id = `${c.net.connected ? c.net.id : 'x'}-${++this.n}`; o.ammo = Math.max(0, Math.min(WEAPONS[o.w].mag || 1, o.ammo ?? 99));
     const d = this.spawn(o);
     if (say && c.net.connected) c.say({ k: 'wd', i: o.id, w: o.w, c: o.cfg, a: o.ammo, y: r2(o.yaw), p: o.pos.toArray().map(r2), v: o.vel.toArray().map(r2) });
     return d;
   }
   recv(d) {
     if (d.k === 'wt') { const i = this.list.findIndex((x) => x.id === d.i); if (i >= 0) { this.free(this.list[i]); this.list.splice(i, 1); } return; }
-    if ((!PRIMARIES.includes(d.w) && d.w !== 'pistol') || typeof d.i !== 'string' || d.i.length > 40 || !nums(d.p, 3, 5000) || !nums(d.v, 3, 30) || this.list.some((x) => x.id === d.i)) return;
-    const cfg = validLoadout({ [d.w]: d.c })[d.w];
+    if ((!PRIMARIES.includes(d.w) && d.w !== 'pistol' && !isNade(d.w)) || typeof d.i !== 'string' || d.i.length > 40 || !nums(d.p, 3, 5000) || !nums(d.v, 3, 30) || this.list.some((x) => x.id === d.i)) return;
+    const cfg = isNade(d.w) ? {} : validLoadout({ [d.w]: d.c })[d.w];
     this.spawn({ id: d.i, w: d.w, cfg, ammo: Math.max(0, Math.min(99, +d.a || 0)), yaw: Number.isFinite(d.y) ? d.y : 0, pos: V(...d.p), vel: V(...d.v) });
   }
   take(d) {
@@ -80,16 +82,20 @@ export class Drops {
     }
     // бот без основного подбирает то, на что наступил
     for (const b of c.bots) if (b.alive && b.inv && !b.inv.primary) {
-      const d = this.list.find((x) => x.w !== 'pistol' && x.hold <= 0 && this.reach(x, b.pos, REACH)); if (!d) continue;
+      const d = this.list.find((x) => x.w !== 'pistol' && !isNade(x.w) && x.hold <= 0 && this.reach(x, b.pos, REACH)); if (!d) continue;
       this.take(d); b.inv.primary = d.w; (b.skins ??= {})[WEAPONS[d.w].model] = d.cfg.skin; c.armBot(b); b.ammo = Math.min(b.ammo, d.ammo || b.ammo);
     }
     if (!me.alive) return;
-    // игрок: пустой слот — сразу, занятый — по кнопке то, что ближе и ближе к взгляду
-    let best = null, bs = Infinity; const yaw = me.yaw;
+    // игрок: пустой слот — сразу, как только наступил; иначе (и издали) — по кнопке то, на что смотрит, а потом то, что ближе
+    let best = null, bs = Infinity; const yaw = me.yaw, eye = c.eye(_e), dir = c.dir(_d);
     for (const d of this.list) {
-      if (d.hold > 0 || !this.reach(d, me.pos, TAKE)) continue;
-      if (c.slotFree(d.w)) { if (this.reach(d, me.pos, REACH)) { c.takeMine(d); return; } continue; }
-      const dx = d.root.position.x - me.pos.x, dz = d.root.position.z - me.pos.z, r = Math.hypot(dx, dz), f = r > 0.3 ? (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / r : 1, k = r - f * 0.6;
+      const free = c.slotFree(d.w); if (isNade(d.w) && !free) continue;   // гранат уже полно
+      if (free && d.hold <= 0 && this.reach(d, me.pos, REACH)) { c.takeMine(d); return; }
+      if (d.t < 0.35) continue;
+      const q = d.root.position; let k = Infinity;
+      const along = _a.copy(q).sub(eye).dot(dir), off = along > 0 ? Math.sqrt(Math.max(0, _a.lengthSq() - along * along)) : 9;
+      if (along < LOOK && off < 0.16 + d.len * 0.7 && c.world.visible(eye, _b.copy(q).setY(q.y + 0.06))) k = off - 10;
+      else if (!free && this.reach(d, me.pos, TAKE)) { const dx = q.x - me.pos.x, dz = q.z - me.pos.z, r = Math.hypot(dx, dz), f = r > 0.3 ? (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / r : 1; k = r - f * 0.6; }
       if (k < bs) { bs = k; best = d; }
     }
     this.near = best;

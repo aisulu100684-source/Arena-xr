@@ -3,6 +3,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+body.frz #c{filter:saturate(.62)}
 .hidden{display:none!important}
 button{font:inherit;color:var(--ink);background:#1b222c;border:1px solid var(--line);border-radius:8px;padding:11px 16px;cursor:pointer;min-height:44px;transition:background .15s,border-color .15s}
 button:hover{background:#252e3a;border-color:rgba(255,255,255,.18)}
@@ -186,6 +187,8 @@ html.touch-play #ncard kbd{display:none}
 #wheel .sel{fill:rgba(16,18,21,.76)}
 #wheel .arc{fill:none;stroke:#f1f2f3;stroke-width:.95}
 #wheel .ic{fill:#e9ebed}
+#wheel text{fill:#e9ebed;font:700 2.5px 'Sofia SC',Inter,sans-serif;text-anchor:middle;letter-spacing:.04em}
+#wheel text.no{opacity:.3}
 #ammo-box.noammo,html.touch-play #ammo-box.noammo,#weapon-name{display:none}
 #take-primary{margin-top:10px;width:100%}
 #take-primary.on{opacity:1;color:var(--acc);border-color:var(--acc)}
@@ -241,7 +244,7 @@ html.touch #panel,html.touch #side,html.touch .rooms{touch-action:pan-y}
 /* огонь: большая кнопка справа (с неё же можно вести прицел) и маленькая слева над джойстиком */
 .t-fire{right:calc(28px + env(safe-area-inset-right));bottom:86px;width:92px;height:92px;background:rgba(255,64,64,.28);border-color:rgba(255,120,120,.6)}
 .t-fire::after,.t-fire2::after{content:"";width:34%;height:34%;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
-.t-fire2{left:calc(26px + env(safe-area-inset-left));top:34%;width:62px;height:62px;background:rgba(255,64,64,.22);border-color:rgba(255,120,120,.5)}
+.t-fire2{left:calc(26px + env(safe-area-inset-left));top:52%;width:62px;height:62px;background:rgba(255,64,64,.22);border-color:rgba(255,120,120,.5)}
 .t-ads{right:calc(132px + env(safe-area-inset-right));bottom:150px}
 .t-reload{right:calc(132px + env(safe-area-inset-right));bottom:76px}
 .t-jump{right:calc(36px + env(safe-area-inset-right));bottom:196px}
@@ -258,7 +261,7 @@ html.touch-play .wc p{font-size:10.5px;line-height:13px}
 html.touch-play .wc>svg{top:25px;height:36px}
 html.touch-play .wc kbd{display:none}
 /* здоровье и патроны — столбиком под паузой: внизу экрана руки и оружие (у левши — слева) */
-html.touch-play #hud-bottom{left:calc(12px + env(safe-area-inset-left));right:auto;top:58px;bottom:auto;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px}
+html.touch-play #hud-bottom{left:50%;right:auto;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);align-items:center;justify-content:center;gap:10px}
 html.touch-play #hp-box{padding:2px 10px;gap:8px;border-radius:8px}
 html.touch-play #hp-num{font-size:18px;min-width:32px}
 html.touch-play #hp-bar{width:56px;height:6px}
@@ -295,6 +298,27 @@ html.touch .go[data-vr="1"]{display:none}
 body.scoped #hud:not(.hidden)~#scope-ov{display:block}
 body.scoped #crosshair{display:none}
 
+/* ===== радар (js/radar.js) ===== */
+:root{--rd:clamp(104px,25vh,250px)}
+#radar{position:absolute;left:24px;top:14px;width:var(--rd);height:var(--rd);pointer-events:none}
+#radar.none{display:none}
+.rd-disc{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:rgba(13,16,17,.8);box-shadow:0 0 0 1.5px rgba(176,206,226,.62)}
+.rd-disc img{position:absolute;left:0;top:0;height:auto;max-width:none;display:block;will-change:transform}
+.rd-disc b,.rd-disc i{position:absolute;left:0;top:0;display:block}
+.rd-disc b{font:700 calc(var(--rd)*.088)/1 'Sofia SC',Inter,sans-serif;color:#e9b93c;text-shadow:0 0 3px #000,0 1px 2px #000;z-index:2}
+.rd-disc i{width:calc(var(--rd)*.06);height:calc(var(--rd)*.06);border-radius:50%;background:#8fd0ff;box-shadow:0 0 0 1px rgba(0,0,0,.55);z-index:3}
+.rd-disc i.mate{border-radius:50% 50% 50% 50%;background:#7ec3ff}
+.rd-disc i.mate::before{content:"";position:absolute;left:50%;top:-38%;margin-left:-26%;border:solid transparent;border-width:0 calc(var(--rd)*.0156) calc(var(--rd)*.026);border-bottom-color:#7ec3ff}
+.rd-disc i.c4{background:#ff9a2e}.rd-disc i.c4::before{border-bottom-color:#ff9a2e}
+.rd-disc i.foe{background:#ff3b30}
+.rd-disc i.bomb{border-radius:22%;background:#ff9a2e}
+.rd-disc i.hot{background:#ff3b30;animation:bmPulse .8s ease-in-out infinite}
+.rd-me{position:absolute;left:50%;top:50%;width:calc(var(--rd)*.07);height:calc(var(--rd)*.091);transform:translate(-50%,-56%);fill:#f3e14b;stroke:rgba(0,0,0,.5);stroke-width:1.2}
+.rd-n{position:absolute;inset:-5px}
+.rd-n::before{content:"";position:absolute;left:50%;top:-4px;margin-left:-4px;border:solid transparent;border-width:0 4px 7px;border-bottom-color:#f1f3f5}
+.rd-name{position:absolute;left:50%;top:calc(100% + 7px);transform:translateX(-50%);white-space:nowrap;font:700 15px/1.2 'Sofia SC',Inter,sans-serif;color:#e8ecf0;text-shadow:0 1px 3px #000,0 0 2px #000}
+#score-top{left:calc(44px + var(--rd))}
+
 /* ===== режим «Закладка бомбы» ===== */
 #bm-top,#bm-cash,#bm-prog,#bm-banner,#bm-spec,#bm-board,#armor-box,#kit-ind{display:none}
 body.bm #bm-top,body.bm #bm-spec,body.eco #bm-cash,body.eco #armor-box{display:flex}
@@ -316,7 +340,7 @@ body.bm #bm-board:not(.hidden){display:block}
 #bm-time.bomb{color:#ff4b3a;animation:bmPulse .8s ease-in-out infinite}
 @keyframes bmPulse{50%{opacity:.45}}
 /* деньги; светло-зелёный значок рядом — сейчас можно покупать. Кнопка на телефоне — .t-buy */
-#bm-cash{position:absolute;left:26px;bottom:92px;align-items:center;height:32px;gap:7px}
+#bm-cash{position:absolute;left:calc(24px + var(--rd)/2);top:calc(46px + var(--rd));transform:translateX(-50%);align-items:center;height:32px;gap:7px}
 #cart{display:none;width:26px;height:26px}
 #bm-cash.can #cart{display:block}
 #bm-money{font-family:'Bahnschrift','DIN Alternate','Roboto Condensed',Inter,'Segoe UI',Roboto,sans-serif;font-size:27px;font-weight:700;letter-spacing:.02em;line-height:1;color:#f1faff;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px rgba(0,0,0,.75)}
@@ -357,34 +381,75 @@ body.bm #c4-ind.on{display:block}
 #bm-board tr.dead td{opacity:.45}
 #bm-board i.c4{font-style:normal;font-size:11px;font-weight:800;color:#ffb04a;border:1px solid #ffb04a;border-radius:4px;padding:0 4px;margin-left:4px}
 /* магазин */
-.buy{position:fixed;inset:0;z-index:20;background:rgba(4,6,9,.55);display:flex;align-items:center;justify-content:center}
-.buy.hidden{display:none}
-.buy .buy-box{background:rgba(14,18,24,.96);border:1px solid var(--line);border-radius:14px;padding:16px 18px;width:min(860px,96vw);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.6)}
-.buy .buy-head{display:flex;align-items:center;gap:16px;margin-bottom:12px}
-.buy .buy-head b{font-size:22px}
-.buy .buy-money{font-size:22px;font-weight:800;color:#7fe08a}
-.buy .buy-time{color:var(--muted);flex:1}
-.buy .buy-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.buy .buy-cat h4{margin:0 0 6px;font-size:13px;color:var(--acc2);font-weight:600}
-.buy .buy-item{display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px;margin-bottom:6px;padding:10px 12px;text-align:left;font-size:14px}
-.buy .buy-item b{color:#7fe08a;flex:none}
-.buy .buy-item span{min-width:0}
-.buy .buy-item.poor b{color:#ff8b6b}
-.buy .buy-item.owned{border-color:var(--acc)}
-.buy .buy-item.owned b{color:var(--acc2)}
-.buy .buy-item:disabled{opacity:.55;cursor:default}
-.buy .buy-item.owned:disabled{opacity:.85}
-.buy .buy-note{font-size:12px;color:var(--muted);margin:8px 0 0}
-/* телефон: кнопка «действие» только в режиме бомбы */
+/* окно магазина (js/shop.js); затемнение и бойца справа рисует js/shopdoll.js */
+.shop{--u:min(1vh,.5vw);--b:#8fc1f5;position:fixed;inset:0;z-index:20;opacity:0;transition:opacity .16s linear;pointer-events:none;color:#f2f2f2;font:700 calc(2.5*var(--u))/1.15 'Sofia SC',Inter,'Segoe UI',Roboto,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.shop.on{opacity:1;pointer-events:auto}
+.shop.hidden{display:none}
+body.shopping #hud>*:not(#bm-top){visibility:hidden}
+body.shopping #touch .t-btn{visibility:hidden}
+.shop button,.shop button:hover{font:inherit;color:inherit;min-height:0;border:0;border-radius:0;background:none;padding:0;margin:0}
+.sh-box{position:absolute;left:calc(max(6*var(--u),env(safe-area-inset-left) + 2*var(--u)));top:calc(50vh - 30.5*var(--u));background:rgba(0,0,0,.86);padding:calc(1.6*var(--u)) calc(2.2*var(--u)) calc(1.4*var(--u))}
+.sh-time{position:absolute;left:0;right:0;bottom:100%;height:calc(5.4*var(--u));padding:0 calc(2.2*var(--u));display:none;align-items:center;justify-content:space-between;background:rgba(0,0,0,.6);color:#a9adb3;font-size:calc(2.6*var(--u));white-space:nowrap}
+.sh-time.on{display:flex}
+.sh-time b{color:#fff;font-variant-numeric:tabular-nums}
+.sh-warn{position:absolute;left:0;right:0;bottom:100%;z-index:1;height:calc(5.4*var(--u));display:flex;align-items:center;justify-content:center;background:#8d8209;color:#fff;font:800 calc(3.2*var(--u))/1 'Sofia XC','Roboto Condensed',sans-serif;opacity:0;transition:opacity .2s;pointer-events:none}
+.sh-warn.on{opacity:1;transition:none}
+.sh-cats{display:flex;gap:calc(2.9*var(--u))}
+.sh-cat{width:calc(21.6*var(--u));display:flex;flex-direction:column;gap:calc(.75*var(--u));flex:none}
+.sh-cat:nth-child(2){width:calc(24*var(--u))}
+.sh-cat:nth-child(3){width:calc(27*var(--u))}
+.sh-cat h4{position:relative;margin:0 0 calc(.6*var(--u));font:800 calc(3.7*var(--u))/calc(4.6*var(--u)) 'Sofia XC','Roboto Condensed',Impact,sans-serif;text-align:center;letter-spacing:.01em;white-space:nowrap}
+.sh-cat h4 i{position:absolute;left:0;font-size:calc(3*var(--u));font-style:normal}
+.sh-cat.on h4{color:var(--b)}
+.shop .sh-cat button,.shop .sh-cat button:hover{position:relative;display:block;width:100%;height:calc(11*var(--u));border-radius:calc(.7*var(--u));background:#37495f;color:var(--b);box-shadow:inset 0 0 0 calc(.2*var(--u)) rgba(143,193,245,.1);text-align:right;transition:background .12s}
+@media(hover:hover){.shop .sh-cat button:not(.off):not(.own):hover{background:#46607f}}
+.shop .sh-cat button{touch-action:none}
+.shop .sh-cat button.press:not(.off),.shop .sh-cat button.press:not(.off):hover{background:#54749b;transition:none}
+.sh-cat button>i{position:absolute;left:calc(1.2*var(--u));top:calc(.9*var(--u));font-style:normal;font-size:calc(2.2*var(--u));opacity:.75}
+.sh-cat button>span{position:absolute;right:calc(1.3*var(--u));top:calc(.9*var(--u));max-width:72%;line-height:1.05}
+.sh-cat button>b{position:absolute;right:calc(1.3*var(--u));bottom:calc(.8*var(--u));font-size:calc(2.7*var(--u));font-variant-numeric:tabular-nums}
+.sh-cat button>svg{position:absolute;left:22%;right:24%;top:35%;width:54%;height:42%;fill:currentColor}
+.sh-cat button>svg.ret{left:calc(1.1*var(--u));top:auto;bottom:calc(.8*var(--u));width:calc(3.2*var(--u));height:calc(3.2*var(--u));fill:none;stroke:#b9b9b9}
+.shop .sh-cat button.off,.shop .sh-cat button.own,.shop .sh-cat button.own:hover{background:#262626;color:#686868;box-shadow:none}
+.shop .sh-cat button.own{box-shadow:0 0 0 calc(.32*var(--u)) #e9e9e9}
+.shop .sh-cat button.own:not(.off),.shop .sh-cat button.own:not(.off):hover{background:#37495f;color:var(--b)}
+.sh-cat button.no>b{animation:shNo .7s ease-out}
+@keyframes shNo{0%,55%{color:#e21b1b}}
+.shop .sh-close,.shop .sh-close:hover{position:absolute;right:max(calc(4*var(--u)),calc(env(safe-area-inset-right) + 1.5*var(--u)));top:calc(2.6*var(--u));height:calc(11*var(--u));padding:0 calc(2.6*var(--u));display:flex;align-items:center;gap:calc(1.5*var(--u));background:rgba(40,42,45,.55);font:800 calc(3.4*var(--u))/1 'Sofia XC','Roboto Condensed',sans-serif;text-transform:uppercase}
+.sh-close svg{width:calc(3.6*var(--u));height:calc(3.6*var(--u));fill:#eee;stroke:#333;stroke-width:2.6;stroke-linecap:round}
+.sh-bar{position:absolute;left:0;right:0;bottom:0;height:calc(12.2*var(--u) + env(safe-area-inset-bottom));padding:0 max(calc(4*var(--u)),env(safe-area-inset-right)) env(safe-area-inset-bottom) max(calc(6*var(--u)),calc(env(safe-area-inset-left) + 2*var(--u)));display:flex;align-items:center;gap:calc(1.2*var(--u));background:rgba(6,8,10,.82);border-top:1px solid rgba(255,255,255,.14)}
+.sh-money{flex:1;color:#9cc4ea;font-size:calc(5.3*var(--u));font-variant-numeric:tabular-nums}
+.shop .sh-bar button,.shop .sh-bar button:hover{height:calc(10.4*var(--u));padding:0 calc(2.7*var(--u));background:rgba(46,48,52,.5);font:800 calc(3.1*var(--u))/1 'Sofia XC','Roboto Condensed',sans-serif;text-transform:uppercase;white-space:nowrap}
+.shop .sh-bar button:active,.shop .sh-close:active{background:rgba(110,114,120,.6)}
+.shop .sh-bar button:disabled{opacity:1;color:#75797e}
+.sh-bar button i{font:700 calc(2.6*var(--u))/1 'Sofia SC',sans-serif}
+.sh-info{position:absolute;right:calc(11.1*var(--u));bottom:calc(15.2*var(--u));width:calc(37*var(--u));padding:calc(1.7*var(--u)) calc(1.9*var(--u)) calc(1.5*var(--u));background:rgba(0,0,0,.86);font-weight:400;font-size:calc(2.35*var(--u));line-height:1.3;opacity:0;transition:opacity .12s;pointer-events:none}
+.sh-info.on{opacity:1}
+.sh-info b{font-size:calc(2.7*var(--u))}
+.sh-info ul{margin:calc(.8*var(--u)) 0 0;padding:0;list-style:none}
+.sh-info li::before{content:'• '}
+.sh-info em{font-weight:700;font-style:italic}
+.sh-info .hard{font-weight:700;display:flex;align-items:center;gap:.25em;line-height:1.5}
+.sh-info i{font-style:normal;font-size:1.3em;line-height:1;letter-spacing:.02em;color:#b7b944}
+.sh-info i.s1{color:#7cc24a}.sh-info i.s3{color:#dba23a}.sh-info i.s4{color:#d23b30}
+.sh-info p{margin:calc(.3*var(--u)) 0 0;color:#adadad}
+.sh-have{position:absolute;right:max(calc(2*var(--u)),env(safe-area-inset-right));bottom:calc(14*var(--u));display:flex;flex-direction:column;align-items:flex-end;gap:calc(1.1*var(--u));pointer-events:none}
+.sh-have svg{height:calc(2.9*var(--u));width:auto;max-width:calc(9.5*var(--u));fill:#8db9e6;filter:drop-shadow(0 1px 2px #000)}
+.sh-have p{margin:0;display:flex;align-items:center;justify-content:flex-end;gap:calc(.8*var(--u))}
+.sh-have p svg:last-child{height:calc(1.7*var(--u))}
+
+/* телефон: кнопка «действие» — только в режиме бомбы */
 .t-use{display:none!important}
-#touch.bm .t-use,#touch.near .t-use{display:flex!important}
+#touch.bm .t-use{display:flex!important}
 .t-btn.hidden{display:none!important}
 .t-use{right:calc(198px + env(safe-area-inset-right));bottom:182px;font-size:24px}
-/* телефон: деньги — рядом с патронами, кнопка магазина — тёмный круг правее (место радара в таких играх) */
-html.touch-play #bm-cash{left:calc(84px + env(safe-area-inset-left));top:94px;bottom:auto;height:30px;gap:5px}
+/* телефон: радар справа от паузы, под ним место и деньги, кнопка магазина — тёмный круг правее */
+html.touch-play #radar{left:calc(66px + env(safe-area-inset-left));top:10px}
+html.touch-play .rd-name{font-size:12px;top:calc(100% + 5px)}
+html.touch-play #bm-cash{left:calc(66px + var(--rd)/2 + env(safe-area-inset-left));top:calc(30px + var(--rd));height:24px;gap:5px}
 html.touch-play #cart{width:20px;height:20px}
-html.touch-play #bm-money-fx{left:0;top:32px;font-size:13px}
-#touch .t-buy{display:none;left:calc(200px + env(safe-area-inset-left));top:94px;width:58px;height:58px;border:0;background:rgba(24,27,30,.5)}
+html.touch-play #bm-money-fx{font-size:13px}
+#touch .t-buy{display:none;left:calc(82px + var(--rd) + env(safe-area-inset-left));top:calc(var(--rd) - 46px);width:58px;height:58px;border:0;background:rgba(24,27,30,.5)}
 body.canbuy #touch .t-buy{display:flex}
 #touch .t-buy.down{background:rgba(255,138,31,.55)}
 .t-buy svg{width:40%;display:block;overflow:visible;pointer-events:none}
@@ -464,10 +529,50 @@ html.touch-play .wc u svg{width:20px;height:20px}
 .tp-btn:active{background:rgba(170,170,170,.6)}
 @media(hover:hover){.tp-btn:hover{background:rgba(145,145,145,.6)}}
 .tp-cancel{width:calc(34.7*var(--u))}.tp-auto{width:calc(55.5*var(--u))}
+.tp-warn{position:absolute;left:50%;top:38%;transform:translateX(-50%);height:calc(9.5*var(--u));padding:0 calc(3.4*var(--u));display:flex;align-items:center;gap:calc(1.8*var(--u));background:rgba(4,5,6,.92);color:#d9cf4e;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
+.tp-warn.on{opacity:1;transition:none}
+.tp-warn svg{width:calc(4*var(--u));height:calc(4*var(--u));fill:#d9cf4e}
 .done .tp-btn{opacity:.35}
 .tp-btn svg{width:calc(3.6*var(--u));height:calc(3.6*var(--u));fill:#efefef;stroke:#3a3a3a;stroke-width:2.6;stroke-linecap:round}
 .tp-btn svg.ln{fill:none;stroke:#efefef;stroke-width:2.2}
 @media(max-aspect-ratio:1/1){#team-pick{--u:1vw}.tp-side{padding-top:12vh}.tp-map{display:none}.tp-bar{height:auto;padding:1vh 4vw max(2vh,env(safe-area-inset-bottom))}.tp-btn{flex:1;height:48px}}
+
+/* ===== уведомление и плашка «взять с земли» ===== */
+#notice{--c:#a9cff2;position:absolute;left:50%;top:65.5%;transform:translateX(-50%);padding:0 18px;height:32px;display:flex;align-items:center;white-space:nowrap;background:rgba(12,14,17,.42);box-shadow:inset 3px 0 var(--c),inset -3px 0 var(--c);font:700 16px/1 'Sofia SC',Inter,'Segoe UI',sans-serif;color:#f0f2f4;text-shadow:0 1px 2px rgba(0,0,0,.8);opacity:0;pointer-events:none}
+#notice.T{--c:#e8c05c}
+#notice i{font-style:normal;text-shadow:0 1px 2px #000}
+#notice::after{content:"";position:absolute;inset:0;background:#eef1f4;opacity:0}
+#notice.on{animation:noteBox 3.3s linear both}
+#notice.on::after{animation:noteFl .55s ease-out both}
+#notice.on span{animation:noteTx .3s .22s linear both}
+@keyframes noteBox{0%{opacity:0;clip-path:inset(0 50%)}5%{opacity:1;clip-path:inset(0)}93%{opacity:1;clip-path:inset(0)}100%{opacity:0;clip-path:inset(0)}}
+@keyframes noteFl{0%,35%{opacity:.92}100%{opacity:0}}
+@keyframes noteTx{0%{opacity:0}100%{opacity:1}}
+#pick{--r:#c9d1d9;position:absolute;left:50%;top:71.5%;transform:translateX(-50%);width:330px;height:62px;padding:0 10px 0 16px;display:none;align-items:center;gap:12px;background:rgba(8,10,12,.78);box-shadow:inset 3px 0 var(--r);font-family:'Sofia SC',Inter,'Segoe UI',sans-serif;pointer-events:none}
+#pick.on{display:flex}
+#pick>svg{flex:none;width:86px;height:34px;fill:#f2f4f6}
+#pick>div{flex:1;min-width:0}
+#pick p{margin:0;display:flex;gap:5px;font-weight:700;font-size:15px;line-height:1.15;white-space:nowrap}
+#pick p i{font-style:normal;color:#8d939a}
+#pick em{font-style:normal;color:var(--r);overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
+#pick small{display:block;margin-top:3px;font-size:13.5px;font-weight:700;color:#b9bec4;white-space:nowrap}
+#pick u{flex:none;width:44px;height:44px;border-radius:50%;background:#f3f4f5;display:flex;align-items:center;justify-content:center;text-decoration:none}
+#pick u svg{display:none;width:30px;height:30px;fill:#17191c}
+#pick kbd{font:700 20px/1 'Sofia SC',sans-serif;color:#17191c;background:none;border:0;padding:0;box-shadow:none;min-width:0}
+html.touch-play #pick{pointer-events:auto;touch-action:none;width:262px;height:50px;top:68%;gap:9px;padding:0 7px 0 12px}
+html.touch-play #pick>svg{width:66px;height:27px}
+html.touch-play #pick p{font-size:12.5px}
+html.touch-play #pick small{font-size:11.5px;margin-top:2px}
+html.touch-play #pick u{width:38px;height:38px}
+html.touch-play #pick u svg{display:block}
+html.touch-play #pick kbd{display:none}
+html.touch-play #notice{top:59%;height:26px;font-size:13px;padding:0 14px}
+#hud:has(#wheel.on) #pick,#hud:has(#bm-prog:not(.hidden)) #pick{visibility:hidden}
+.t-drop{right:calc(208px + env(safe-area-inset-right));top:92px;width:44px;height:44px}
+.t-drop svg{width:66%;height:60%}
+.t-drop.no{display:none}
+@media (max-width:760px){.t-drop{top:66px}}
+@media (max-height:400px) and (min-width:761px){.t-drop{top:74px;width:42px;height:42px}}
 
 /* ===== раскладка кнопок (js/touchedit.js) ===== */
 #set-touch{display:none;margin-bottom:16px}
@@ -489,7 +594,16 @@ html.touch #set-touch{display:grid}
 html.tl-edit #menu{display:none}
 html.tl-edit #touch,html.tl-edit #hud{display:block!important;z-index:51;pointer-events:none}
 html.tl-edit #tl-ed{z-index:52;background:none}
-html.tl-edit #hud>*:not(#weapon-bar):not(#hud-bottom):not(#bm-cash),html.tl-edit #t-stick{display:none!important}
+html.tl-edit #hud>*:not(#weapon-bar):not(#hud-bottom):not(#bm-cash):not(#radar),html.tl-edit #t-stick{display:none!important}
 html.tl-edit #touch .t-btn,html.tl-edit #ncard,html.tl-edit #bm-cash{display:flex!important}
 html.tl-edit .tl-off{visibility:visible!important;filter:grayscale(1) brightness(.6)}
 html.tl-edit #rotate-hint{z-index:60}
+/* пауза на низком экране: «сменить команду» и «выйти» в одну строку */
+@media (max-height:420px){
+  #pause-box:has(#btn-team:not(.hidden)){display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #pause-box.hidden{display:none!important}
+  #pause-box:has(#btn-team:not(.hidden))>*{margin:0;grid-column:1/-1}
+  #pause-box #btn-team:not(.hidden){grid-column:1}
+  #pause-box #btn-team:not(.hidden)~#btn-leave{grid-column:2}
+  #pause-box #btn-team:not(.hidden),#pause-box #btn-team:not(.hidden)~#btn-leave{font-size:12px;padding:0 3px;white-space:nowrap}
+}

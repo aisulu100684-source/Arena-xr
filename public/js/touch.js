@@ -2,10 +2,12 @@
 // Левая половина экрана — плавающий джойстик (дотянуть до края вперёд = бег),
 // правая — обзор пальцем. Кнопка огня тоже поворачивает камеру, пока палец на ней.
 
-import { touchLayout } from './touchedit.js?v=202701011718';
-import { NADE_IDS } from './weapons.js?v=202701011718';
+import { touchLayout } from './touchedit.js?v=202701011906';
+import { NADE_IDS } from './weapons.js?v=202701011906';
+import { ICONS } from './icons.js?v=202701011906';
 const CART = '<svg viewBox="0 0 24 22.5" aria-hidden="true"><path d="M0 1.25H4.6L7.5 5.1H22.5L20.7 12.6H8" fill="none" stroke="#fff" stroke-width="2.45"/><path d="M7.2 14.8h14v2.45h-14z" fill="#fff"/><circle cx="9.9" cy="20.2" r="2.25" fill="#fff"/><circle cx="18.5" cy="20.2" r="2.25" fill="#fff"/></svg>';
 const LOB = '<svg viewBox="0 0 24 24" width="27" height="27" aria-hidden="true"><path d="M3 19C5 8 13 5 19 13" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="3.4 2.4"/><circle cx="19" cy="16.5" r="3.6" fill="#fff"/></svg>';
+const DROP = (() => { const [w, h, d] = ICONS.ak; return `<svg viewBox="0 0 ${w} ${h + 62}" aria-hidden="true"><path fill-rule="evenodd" fill="#fff" d="${d}"/><path fill="#fff" d="M94 68h12v9H94zM94 82h12v9H94zM86 97h28l-14 17z"/></svg>`; })();
 const BTNS = [
   // id, подпись, класс позиции, режим: hold — пока держишь, toggle — переключатель, tap — одно нажатие
   ['fire', '', 'fire', 'hold'],
@@ -15,6 +17,7 @@ const BTNS = [
   ['jump', '⤒', 'jump', 'hold'],
   ['crouch', '⤓', 'crouch', 'toggle'],
   ['next', '⇄', 'next', 'tap'],
+  ['drop', DROP, 'drop', 'tap'],    // выбросить оружие из рук
   ['light', '🔦', 'light', 'tap'],
   ['hands', '🤚', 'hands', 'tap'],   // сменить руку (как H в CS2)
   ['pause', 'II', 'pause', 'tap'],
@@ -71,6 +74,7 @@ export class TouchControls {
     const up = (e) => { if (!find(e)) return; e.preventDefault(); clearTimeout(w.T); const ok = e.type === 'touchend', tap = ok && !w.moved && e.timeStamp - w.t0 < 230;   // время касания, а не таймера: в просевшем кадре колесо могло успеть открыться
       if (w.open) this.cb.wheel?.(false, ok && !tap); if (tap || (ok && !w.open)) nade ? this.cb.nade?.() : this.cb.tap?.(); w = null; };
     card?.addEventListener('touchend', up, opt); card?.addEventListener('touchcancel', up, opt); }
+    document.getElementById('pick')?.addEventListener('touchstart', (e) => { if (!this.active) return; e.preventDefault(); this.cb.take?.(); }, opt);
     // жесты браузера (масштаб двумя пальцами, двойной тап) в игре не нужны
     document.addEventListener('gesturestart', (e) => e.preventDefault());
     this.rotate = document.getElementById('rotate-hint');
@@ -86,8 +90,6 @@ export class TouchControls {
   // режим игры: в «Закладке бомбы» видна кнопка «действие»
   setMode(mode) { this.root.classList.toggle('bm', mode === 'bomb'); if (mode !== 'bomb') this.use = false; }
 
-  // рядом лежит оружие, которое можно взять вместо своего
-  setNear(on) { if (on !== this._near) { this._near = on; this.root.classList.toggle('near', on); } }
 
   reset() {
     this.touches.clear();
@@ -100,7 +102,7 @@ export class TouchControls {
   setWeapon(id) {
     const nade = NADE_IDS.includes(id); this.stab = id === 'knife' || nade; this.unscope();   // граната: огонь — бросок, эта кнопка — бросок снизу (обе — средний)
     if (nade) this.btn.ads.innerHTML = LOB; else this.btn.ads.textContent = this.stab ? '🗡' : '◎';
-    this.btn.ads.classList.toggle('hidden', id !== 'sniper' && !this.stab);
+    this.btn.ads.classList.toggle('hidden', id !== 'sniper' && !this.stab); this.btn.drop.classList.toggle('no', id === 'knife');
   }
   unscope() { this.ads = false; this.btn.ads.classList.remove('on'); }
   // прицел и присед сбрасываются при смерти/выходе

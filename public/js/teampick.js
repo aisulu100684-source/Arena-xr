@@ -1,6 +1,6 @@
 // Экран выбора стороны в режиме «Закладка бомбы»: слева террористы, справа спецназ, на фоне — карта.
-import { ICONS } from './teamicons.js?v=202701011718';
-import { BOT_NAMES } from './bots.js?v=202701011718';
+import { ICONS } from './teamicons.js?v=202701011906';
+import { BOT_NAMES } from './bots.js?v=202701011906';
 
 const svg = (inner, cls = '') => `<svg class="${cls}" viewBox="0 0 512 512" aria-hidden="true">${inner}</svg>`;
 const path = (d, tf = '') => `<path d="${d}"${tf ? ` transform="${tf}"` : ''}/>`;
@@ -34,8 +34,9 @@ export function closeTeamPick() { clearTimeout(timer); clearInterval(liveT); rem
 let cancel = null;
 function onKey(e) { if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel?.(); } }
 
-// roster(my) — кто в командах ({ T: [{ name, bot }], CT, size }; full — почему в команду нельзя); live — состав меняется, обновлять (онлайн)
-export function openTeamPick({ mapName, me, roster, live, onPick, onCancel }) {
+// roster(my) — кто в командах ({ T: [{ name, bot }], CT, size }; full — почему в команду нельзя); live — состав меняется, обновлять (онлайн);
+// cur() — команда, в которой игрок уже играет (смена из паузы), wait() — сколько секунд ещё нельзя менять
+export function openTeamPick({ mapName, me, roster, live, cur, wait, onPick, onCancel }) {
   closeTeamPick();
   root = document.createElement('div'); root.id = 'team-pick';
   const row = (icon, name, cls = '') => `<li class="${cls}"><i>${icon ? svg(path(icon)) : '?'}</i><span>${esc(name)}</span></li>`;
@@ -44,25 +45,32 @@ export function openTeamPick({ mapName, me, roster, live, onPick, onCancel }) {
     root.style.setProperty('--rows', t.size);
     for (const s of ['T', 'CT']) {
       const el = root.querySelector(`[data-team=${s}]`), rows = t[s].map((p) => row(p.bot ? ICONS[p.name] : ICONS.me, p.name));
-      if (my === s) rows.push(row(ICONS.me, me, 'me'));
-      const n = `Игроков: ${rows.length} из ${t.size}` + (t[s].full && !my ? ' · ' + t[s].full : '');
+      const mine = (my || cur?.()) === s; if (mine) rows.unshift(row(ICONS.me, me, 'me'));
+      const n = `Игроков: ${rows.length} из ${t.size}` + (t[s].full && !my && !mine ? ' · ' + t[s].full : '');
       while (rows.length < t.size) rows.push(row('', '', 'free'));
       const html = rows.join(''); if (el.dataset.h !== html) { el.dataset.h = html; el.querySelector('ul').innerHTML = html; }
       el.querySelector('.tp-n').textContent = n;
-      el.disabled = !my && !!t[s].full;
-      el.classList.toggle('on', my === s);
+      el.disabled = !my && !mine && !!t[s].full;
+      el.classList.toggle('on', mine);
     }
     return t;
   };
   const side = (s) => `<button type="button" class="tp-side" data-team="${s}"><span class="tp-col">${EMBLEM[s]}<b>${TITLE[s]}</b><span class="tp-n"></span><em>Вы в команде</em><ul></ul></span></button>`;
   root.innerHTML = side('T') + side('CT') + `<div class="tp-bar"><div class="tp-map">${svg(path(ICONS.bomb))}<b>Закладка бомбы</b><span>${esc(mapName)}</span></div>
     <button type="button" class="tp-btn tp-cancel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="M8 8l8 8M16 8l-8 8"/></svg>Отмена</button>
-    <button type="button" class="tp-btn tp-auto"><svg viewBox="0 0 24 24" class="ln"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1M21 2.5v5h-5"/></svg>Выбрать за меня</button></div>`;
+    <button type="button" class="tp-btn tp-auto"><svg viewBox="0 0 24 24" class="ln"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1M21 2.5v5h-5"/></svg>Выбрать за меня</button></div>
+    <div class="tp-warn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2L23 21.5H1zM11 9h2l-.3 6h-1.4zM11 16.6h2v2h-2z"/></svg><span></span></div>`;
   fill(null);
   if (live) liveT = setInterval(() => fill(null), 500);
   cancel = () => { if (root?.classList.contains('done')) return; closeTeamPick(); onCancel(); };
+  const warn = (n) => {
+    const w = root.querySelector('.tp-warn'); w.lastElementChild.textContent = `Сменить команду можно через ${n} сек.`; w.classList.add('on');
+    clearTimeout(timer); timer = setTimeout(() => w.classList.remove('on'), 1800);
+  };
   const choose = (my) => {
     if (root.classList.contains('done')) return;
+    if (cur && my === cur()) { cancel(); return; }   // уже в этой команде — ничего не меняется
+    const left = wait?.() || 0; if (left > 0) { warn(left); return; }
     root.classList.add('done'); clearInterval(liveT); fill(my); removeEventListener('keydown', onKey, true);
     onPick(my);   // матч запускаем прямо в нажатии: иначе браузер не даст захватить мышь или войти в VR
     timer = setTimeout(() => { root?.classList.add('out'); timer = setTimeout(closeTeamPick, 260); }, 750);   // показать, в какой команде игрок
@@ -71,6 +79,7 @@ export function openTeamPick({ mapName, me, roster, live, onPick, onCancel }) {
   root.querySelector('.tp-auto').addEventListener('click', () => {
     // туда, где меньше людей; поровну — случайно
     const t = roster(null), n = (s) => t[s].filter((p) => !p.bot).length, d = n('T') - n('CT');
+    if (cur) { const my = cur(), o = my === 'T' ? 'CT' : 'T'; choose(!t[o].full && n(o) < n(my) && Math.random() < 0.5 ? o : my); return; }
     choose(d < 0 || (d === 0 && Math.random() < 0.5) ? 'T' : 'CT');
   });
   root.querySelector('.tp-cancel').addEventListener('click', () => cancel());

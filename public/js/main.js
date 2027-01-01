@@ -6,33 +6,34 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202701011718';
-import { TouchControls } from './touch.js?v=202701011718';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202701011718';
-import { World, MAPS } from './world.js?v=202701011718';
-import { Player } from './player.js?v=202701011718';
-import { WEAPONS, NADE_IDS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202701011718';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202701011718';
-import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202701011718';
-import { FIRE_DEAGLE } from './deagle.js?v=202701011718';
-import { ViewAnim } from './viewarms.js?v=202701011718';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202701011718';
-import { Bot } from './bots.js?v=202701011718';
-import { NetTrack } from './nettrack.js?v=202701011718';
-import { FX } from './fx.js?v=202701011718';
-import { Audio } from './sound.js?v=202701011718';
-import { HUD } from './hud.js?v=202701011718';
-import { Net } from './net.js?v=202701011718';
-import { initUI, toast } from './ui.js?v=202701011718';
-import { BombMode, c4ViewModel } from './bomb.js?v=202701011718';
-import { BombNet } from './bombnet.js?v=202701011718';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202701011718';
-import { FfaMode } from './shop.js?v=202701011718';
-import { Drops } from './drops.js?v=202701011718';
-import { nadeViewModel, nadePlay, nadeStep, nadeLen, nadeMeta, nadeWarm } from './nadeview.js?v=202701011718';
-import { NadeHand } from './nadehand.js?v=202701011718';
-import { Nades } from './nades.js?v=202701011718';
-import { Flames } from './nadefx.js?v=202701011718';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202701011906';
+import { TouchControls } from './touch.js?v=202701011906';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202701011906';
+import { World, MAPS } from './world.js?v=202701011906';
+import { Player } from './player.js?v=202701011906';
+import { WEAPONS, NADE_IDS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202701011906';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202701011906';
+import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202701011906';
+import { FIRE_DEAGLE } from './deagle.js?v=202701011906';
+import { ViewAnim } from './viewarms.js?v=202701011906';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202701011906';
+import { Bot } from './bots.js?v=202701011906';
+import { NetTrack } from './nettrack.js?v=202701011906';
+import { FX } from './fx.js?v=202701011906';
+import { Audio } from './sound.js?v=202701011906';
+import { HUD } from './hud.js?v=202701011906';
+import { Net } from './net.js?v=202701011906';
+import { initUI, toast } from './ui.js?v=202701011906';
+import { BombMode, c4ViewModel } from './bomb.js?v=202701011906';
+import { BombNet } from './bombnet.js?v=202701011906';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202701011906';
+import { FfaMode } from './shop.js?v=202701011906';
+import { Drops } from './drops.js?v=202701011906';
+import { Radar } from './radar.js?v=202701011906';
+import { nadeViewModel, nadePlay, nadeStep, nadeLen, nadeMeta, nadeWarm } from './nadeview.js?v=202701011906';
+import { NadeHand } from './nadehand.js?v=202701011906';
+import { Nades, NADE, NADE_MAX } from './nades.js?v=202701011906';
+import { Flames } from './nadefx.js?v=202701011906';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -281,6 +282,7 @@ function loadLoadout() { try { return validLoadout(JSON.parse(localStorage.getIt
 let userLoadout = loadLoadout(), loadout = userLoadout, modePistol = null;
 setStatCount(userLoadout.knife.st || 0);
 applyPistol(loadout);
+let gone = {};     // что выброшено там, где ничего не покупают: { primary, pistol } — до гибели
 let gear = null;   // подобранное с земли { primary: { w, cfg }, pistol: { w, cfg } }: где оружие покупают — в me.inv.gear, иначе здесь (до гибели)
 let bomb = null, ffa = null;   // режимы «Закладка бомбы» и «Каждый сам за себя» с покупкой оружия (создаются ниже)
 const eco = () => bomb.active ? bomb : ffa.active ? ffa : null;   // режим, где оружие покупают
@@ -459,7 +461,7 @@ function gunParent() { return state.vr ? (xr.gunCtrl || camera) : camera; }
 // При себе только: 1 основное, 2 пистолет, 3 нож (и 4 бомба — в режиме закладки, слоты там ведёт bomb.js)
 // 4 — гранаты (которая в руках или была последней), 5 — бомба
 const myNades = () => me.inv ? me.inv.nades || [] : W.nades;
-const slots = () => { const l = eco()?.slots() || [loadout.primary, 'pistol', 'knife'], n = myNades(), g = n.includes(W.nade) ? W.nade : n.includes(W.nadeL) ? W.nadeL : n[0] || null; return [l[0], l[1], l[2], g, l[3] || null]; };
+const slots = () => { const l = eco()?.slots() || [gone.primary ? null : loadout.primary, gone.pistol ? null : 'pistol', 'knife'], n = myNades(), g = n.includes(W.nade) ? W.nade : n.includes(W.nadeL) ? W.nadeL : n[0] || null; return [l[0], l[1], l[2], g, l[3] || null]; };
 const nadeKinds = () => NADE_IDS.filter((x) => myNades().includes(x));
 // всё, что при себе: четыре места колеса оружия (основное, пистолет, нож, бомба), дальше — гранаты, у них своя карточка
 const items = () => { const s = slots(); return [s[0], s[1], s[2], s[4], ...nadeKinds()]; };
@@ -471,7 +473,7 @@ function cycleWeapon(dir, nades) {
 // Колесо выбора оружия (телефон — удержать карточку, ПК — зажать колесо мыши): куда ведёт палец или мышь, тот слот и выбран
 const wheel = { on: false, sel: -1, x: 0, y: 0 };
 function openWheel(on, take, nade) {
-  if (on && (!state.running || state.paused || !player.alive || state.menuOpen || (nade && nadeKinds().length < 2))) return false;
+  if (on && (!state.running || state.paused || !player.alive || state.menuOpen || (nade && !nadeKinds().length))) return false;
   if (on) hud.nadeWheel = !!nade;
   const i = wheel.sel; wheel.on = on; wheel.sel = -1; wheel.x = wheel.y = 0; hud.wheel(on);
   if (!on && take && i >= 0 && player.alive && !state.paused) { const id = items()[i]; if (id === curId()) inspect(); else if (id) equipId(id); }
@@ -493,7 +495,7 @@ function refreshSlots() { const cur = curId(), s = slots(), n = myNades(); hud.s
 function tapWeapon() { const w = WEAPONS[curId()]; if (!w.melee && !w.bomb && !w.nade && W.ammo[curId()] < w.mag) startReload(); else inspect(); }
 /** Клавиша X — другое оружие в слот i: следующее основное, следующая модель пистолета или ножа. Где оружие покупают — нельзя. */
 function swapSlot(i) {
-  if (!state.running || state.paused || !player.alive || eco() || i < 0 || i > 2) return;
+  if (!state.running || state.paused || !player.alive || eco() || i < 0 || i > 2 || !slots()[i]) return;
   const next = (l, v) => l[(l.indexOf(v) + 1) % l.length], held = slots().indexOf(curId()) === i, back = W.prevId;
   if (i === 0) userLoadout.primary = next(PRIMARIES, userLoadout.primary);
   else {
@@ -568,17 +570,32 @@ const nadeHand = new NadeHand({ W, player, camera, curModel, state, audio, now: 
 const DEF_NADES = ['he', 'flash', 'smoke', 'molotov'];   // онлайн «каждый за себя»: там ничего не покупают — набор на каждую жизнь
 W.nades = []; let nades = null;
 // ---------- оружие на земле (drops.js) ----------
+// сам выбросил то, что в руках (G, кнопка): бомбу, оружие или гранату; в руки — лучшее из оставшегося
+function dropHeld() {
+  if (!state.running || state.paused || !player.alive || state.menuOpen) return;
+  const id = curId(), g = me.inv ? me.inv.gear : gear;
+  if (W.c4) { if (bomb.active) bomb.dropBomb(); return; }
+  if (W.nade) { if (nadeHand.busy || nadeHand.primed) return; throwGun(id); const l = myNades(); l.splice(l.lastIndexOf(id), 1); if (slots()[3] && l.includes(id)) { refreshSlots(); return; } }
+  else if (id === 'pistol' || PRIMARIES.includes(id)) {
+    const k = id === 'pistol' ? 'pistol' : 'primary'; throwGun(id);
+    if (me.inv) me.inv[k] = null; else gone[k] = true;
+    if (g) delete g[k];
+  } else return;
+  const s = slots(); equipId(s[0] || s[1] || s[2]); syncLoadout(); refreshSlots();
+}
 function throwGun(id) {
   const d = V(); camera.getWorldPosition(_v1); camera.getWorldDirection(d);
   const h = world.raycast(_v1, d, 0.6), p = _v1.clone().addScaledVector(d, h ? Math.max(0, h.distance - 0.15) : 0.45); p.y -= 0.15;
-  drops.put({ w: id, cfg: loadout[id], ammo: W.ammo[id], yaw: player.yaw, pos: p, vel: d.multiplyScalar(4.2).add(_v2.set(0, 1.8, 0)) }, true);
+  drops.put({ w: id, mine: true, cfg: loadout[id] || {}, ammo: W.ammo[id], yaw: player.yaw, pos: p, vel: d.multiplyScalar(4.2).add(_v2.set(0, 1.8, 0)) }, true);
 }
 function takeDrop(d) {
+  hud.notice('Вы подобрали', d.w, d.cfg); audio.buy();
+  if (WEAPONS[d.w].nade) { drops.take(d); myNades().push(d.w); refreshSlots(); return; }
   const i = d.w === 'pistol' ? 1 : 0, cur = slots()[i];
   if (cur) throwGun(cur);
   drops.take(d);
   const g = me.inv ? (me.inv.gear ??= {}) : (gear ??= {});
-  g[i ? 'pistol' : 'primary'] = { w: d.w, cfg: d.cfg };
+  g[i ? 'pistol' : 'primary'] = { w: d.w, cfg: d.cfg }; if (!me.inv) delete gone[i ? 'pistol' : 'primary'];
   if (me.inv) { if (i) me.inv.pistol = modePistol = d.cfg.model; else me.inv.primary = d.w; }
   syncLoadout(); W.ammo[d.w] = Math.min(d.ammo, WEAPONS[d.w].mag);
   equipId(d.w);
@@ -711,12 +728,13 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Tab') { e.preventDefault(); }
   if (e.repeat) return;
   // 1 основное, 2 пистолет, 3 нож, 4 гранаты (ещё раз — следующая), 5 бомба; Q — предыдущее оружие
-  if (/^Digit[1-5]$/.test(e.code)) selectSlot(+e.code.slice(5) - 1);
+  if (/^Digit[1-9]$/.test(e.code)) { const n = +e.code.slice(5); if (eco()?.buyOpen) { eco().keyBuy(n); return; } if (n < 6) selectSlot(n - 1); }
   if (e.code === 'KeyQ' && W.prevId && player.alive && slots().includes(W.prevId)) equipId(W.prevId);
   if (e.code === 'KeyX') swapSlot(slots().indexOf(curId()));   // другое оружие в тот же слот (где оружие не покупают)
   if (e.code === 'KeyB') eco()?.toggleBuy();
   if (e.code === 'Escape') eco()?.closeBuy();
-  if (e.code === 'KeyG' && bomb.active && W.c4) bomb.dropBomb();
+  if (e.code === 'KeyG') dropHeld();
+  if (e.code === 'KeyE' && !e.repeat && drops.near && !(bomb.active && bomb.act)) W.takeQ = true;   // короткое нажатие не теряется и при низкой частоте кадров
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyF') inspect();
   if (e.code === 'KeyL') toggleLight();
@@ -758,6 +776,8 @@ const touch = IS_MOBILE || /[?&]touch/.test(location.search) ? new TouchControls
   nade: () => selectSlot(3),
   wheelMove: (dx, dy, dead) => moveWheel(dx, dy, dead),
   light: () => toggleLight(),
+  drop: () => dropHeld(),
+  take: () => { W.takeQ = true; },
   hands: () => { if (state.running && !state.paused && player.alive) switchHands(); },
   pause: () => pause(false),
   buy: () => { if (state.running && !state.paused) eco()?.toggleBuy(); },
@@ -884,7 +904,7 @@ const modeCtx = {
   scene, world, fx, audio, hud, player, me, bots, camera, W, settings, isTouch: !!touch,
   addBot: (i, team, friend, diff) => bots.push(new Bot(game, i, diff, { team, friend })),
   clearBots: () => { for (const b of bots) b.dispose(); bots.length = 0; },
-  spawnMe: (p, yaw) => respawn(p, yaw), equipId, curId, cfgOf: (id) => loadout[id], setModePistol, refillAmmo, refreshSlots, myPrimary: () => userLoadout.primary, myPistol: () => userLoadout.pistol.model === 'glock' ? 'glock' : 'usp', listener: () => listenerPose(),
+  spawnMe: (p, yaw) => respawn(p, yaw), throwGun: (id) => throwGun(id), equipId, curId, cfgOf: (id) => loadout[id], pistolCfg: (m) => setPistolModel(userLoadout.pistol, m), setModePistol, refillAmmo, refreshSlots, myPrimary: () => userLoadout.primary, myPistol: () => userLoadout.pistol.model === 'glock' ? 'glock' : 'usp', listener: () => listenerPose(),
   resetScore: () => { state.kills = state.deaths = 0; me.kills = me.deaths = 0; hud.setKD(0, 0); },
   specOn: () => !player.alive && state.respawnT <= 0 && !state.vr,
   unlock: () => { state.menuOpen = true; mouseDown = rightDown = false; hud.clickToPlay(false); if (document.pointerLockElement) document.exitPointerLock(); },
@@ -894,6 +914,12 @@ const modeCtx = {
     lockPointer();
     setTimeout(() => { if (!locked && !touch && state.running && !state.paused && !state.vr && !state.menuOpen) hud.clickToPlay(true); }, 400);
   },
+  // без тела: ждать входа в матч или следующего раунда
+  deadMe: (p, yaw) => {
+    if (p) player.spawn(p, yaw);
+    player.alive = false; player.hp = 0; state.respawnT = 0; state.specStarted = true; state.killer = { name: '', weapon: '' };
+    W.reloadT = 0; mouseDown = false; vanim?.stop(); hud.deathPanel(null); hud.deathRed(false); hud.setHP(0);
+  },
   shake: (k) => { W.recTP += (0.02 + Math.random() * 0.03) * k; W.recTY += (Math.random() - 0.5) * 0.05 * k; },
 };
 bomb = new BombMode(modeCtx); ffa = new FfaMode(modeCtx);
@@ -901,19 +927,14 @@ bomb = new BombMode(modeCtx); ffa = new FfaMode(modeCtx);
 const bombLocal = bomb, bombNet = new BombNet({
   ...modeCtx, net, remotes, onKill,
   order: (id) => (id === net.id ? state.netInfo?.since : remotes.get(id)?.since) * 1 || Infinity,   // о ком ещё не знаем — в конец очереди
-  // без тела: ждать входа в матч или следующего раунда
-  deadMe: (p, yaw) => {
-    if (p) player.spawn(p, yaw);
-    player.alive = false; player.hp = 0; state.respawnT = 0; state.specStarted = true; state.killer = { name: '', weapon: '' };
-    W.reloadT = 0; mouseDown = false; vanim?.stop(); hud.deathPanel(null); hud.deathRed(false); hud.setHP(0);
-  },
 });
 
 // оружие на земле: падает с погибших, можно подобрать
 const sayRk = (d) => net.send({ t: 'ev', d: bomb.net ? { ...d, rk: bomb.rk } : d });
 const drops = new Drops({
   scene, world, audio, me, bots, W, net, say: sayRk, envMap: () => settings.envMap ? envMap : null, listener: () => listenerPose(),
-  rounds: () => bomb.active, primaryOf: () => slots()[0], cfgOf: (id) => loadout[id], slotFree: (w) => w !== 'pistol' && !slots()[0], takeMine: takeDrop, armBot: (b) => eco()?.armBot(b),
+  rounds: () => bomb.active, primaryOf: () => slots()[0] || slots()[1], cfgOf: (id) => loadout[id], slotFree: (w) => { if (WEAPONS[w].nade) { const l = myNades(); return l.length < NADE_MAX && l.filter((x) => x === w).length < NADE[w].max; } return !slots()[w === 'pistol' ? 1 : 0]; },
+  eye: (o) => camera.getWorldPosition(o), dir: (o) => camera.getWorldDirection(o), takeMine: takeDrop, armBot: (b) => eco()?.armBot(b),
 });
 // гранаты в мире (nades.js)
 nades = new Nades({
@@ -932,6 +953,11 @@ nades = new Nades({
     else if (e instanceof Remote) net.send({ t: 'hit', target: e.id, dmg: Math.round(dmg * 10) / 10, head: false, w });
     else if (e.isBot && e.takeDamage(dmg, src, false, w)) { if (e === src) hud.kill(e.name, e.name, w, false, false); else onKill(src, e, w, false); }
   },
+});
+// радар: своих видно всегда, врагов — пока на них смотришь (дым мешает)
+const radar = new Radar({
+  me, world, ents: () => game.allEntities().filter((e) => e !== me && !e.out), yaw: () => player.yaw, eye: () => camera.getWorldPosition(_v1), smoke: (a, b) => !!nades.blocks(a, b),
+  bomb: () => { if (!bomb.active) return null; const T = me.team === 'T', s = bomb.bombState; return { carrier: T && s === 'carried' ? bomb.carrier : null, pos: T && (s === 'dropped' || s === 'planted') ? bomb.bombPos : null, hot: s === 'planted' }; },
 });
 // вспышка: белый экран и застывший кадр, который медленно гаснет (в очках — белая плоскость перед глазами)
 const flashQ = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); flashQ.position.z = -0.25; flashQ.renderOrder = 999; flashQ.visible = false; camera.add(flashQ);
@@ -953,8 +979,9 @@ function blindTick(dt) { if (!bl.k) return; bl.t += dt; const u = bl.t < bl.hold
 function groundTick(dt, use) {
   const rk = bomb.active ? (bomb.match || 0) * 100 + bomb.round : 0;
   if (rk !== W.rk) { W.rk = rk; drops.clear(); nades.clear(); }
-  drops.update(dt, use);
-  touch?.setNear(!!drops.near);
+  const q = W.takeQ; W.takeQ = false; drops.update(dt, use || q);
+  const d = drops.near, cur = d && !WEAPONS[d.w].nade ? slots()[d.w === 'pistol' ? 1 : 0] : null;
+  hud.pick(d, d && (cur ? 'Заменит ' + WEAPONS[cur].name : 'Подобрать'));
 }
 
 // Шаги, прыжок и приземление — свои, ботов и сетевых игроков. Присевший идёт бесшумно (как в CS2).
@@ -1284,7 +1311,7 @@ function respawn(p0, yaw0) {
   W.reloadT = 0; vanim?.stop('reload');
   W.recP = W.recY = W.recTP = W.recTY = 0; W.fireT = -1; W.burstN = 0; W.driftX = W.driftY = 0;
   touch?.clearToggles();
-  if (gear) { gear = null; syncLoadout(); if (!slots().includes(curId())) equipId(loadout.primary, true); }   // подобранное — только до гибели
+  gone = {}; if (gear) { gear = null; syncLoadout(); if (!slots().includes(curId())) equipId(loadout.primary, true); }   // подобранное — только до гибели
   if (!me.inv) W.nades = DEF_NADES.slice();
   if (W.nade) equipId(loadout.primary, true);
   for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
@@ -1372,6 +1399,21 @@ function pickTeam(vr, online) {
     onCancel: () => { state.picking = false; $('menu').classList.remove('hidden'); },
   });
 }
+// «Сменить команду» из паузы: своя команда или «Отмена» — просто назад в игру; сменить можно не чаще раза в 10 с
+const TEAM_WAIT = 10;
+function changeTeam() {
+  if (!bomb.active || state.vr) return;
+  const online = !!bomb.net, v = world.meta.pick, back = () => { state.picking = false; if (state.running) resume(false); };
+  pickCam.position.fromArray(v.pos); pickCam.lookAt(...v.look);
+  state.picking = true; $('menu').classList.add('hidden');
+  openTeamPick({
+    mapName: MAPS[state.mapId]?.name || '', me: settings.name || 'Вы', live: online, cur: () => me.team,
+    roster: () => bomb.roster(),
+    wait: () => Math.ceil(TEAM_WAIT - (performance.now() - (W.teamT || -1e9)) / 1000),
+    onPick: (team) => { back(); if (team !== me.team && bomb.active) { W.teamT = performance.now(); bomb.changeTeam(team); } },
+    onCancel: back,
+  });
+}
 function startGame(mode, vr, team) {
   audio.ensure();
   if (!state.mapReady) { toast('Карта ещё загружается…'); return; }
@@ -1384,7 +1426,7 @@ function startGame(mode, vr, team) {
   bomb.stop(); ffa.stop(); bomb = netBomb ? bombNet : bombLocal;
   state.mode = mode; state.running = true; state.paused = false; state.menuOpen = false;
   state.kills = 0; state.deaths = 0; me.kills = 0; me.deaths = 0;
-  fx.clearDecals(); drops.clear(); nades.clear(); gear = null; W.sentLo = ''; W.nades = []; W.nadeL = null;
+  fx.clearDecals(); drops.clear(); nades.clear(); gear = null; gone = {}; W.sentLo = ''; W.nades = []; W.nadeL = null;
   for (const b of bots) b.dispose(); bots.length = 0;
   curModel().group.removeFromParent(); W.c4 = false; W.nade = null;
   touch?.setMode(netBomb ? 'bomb' : mode);
@@ -1419,7 +1461,7 @@ function pause(fromXR) {
   // во время матча выбора карты и режима нет: на телефоне экран гаснет, игра встаёт на паузу, и случайное касание меняло карту под игроками
   $('menu').classList.add('inmatch'); app.openTab('');
   $('menu').classList.remove('hidden'); $('pause-box').classList.remove('hidden');
-  $('btn-resume-vr').classList.toggle('hidden', !state.xrSupported);
+  $('btn-resume-vr').classList.toggle('hidden', !state.xrSupported); $('btn-team').classList.toggle('hidden', !bomb.active || state.vr);
   hud.show(false);
   if (document.pointerLockElement) document.exitPointerLock();
   if (fromXR) toast('Вы вышли из VR. Нажмите «Вернуться в VR», чтобы продолжить.');
@@ -1431,13 +1473,14 @@ function resume(vr) {
   else { hud.show(true); lockPointer(); }
 }
 function leave() {
+  if (state.picking) cancelTeamPick();
   $('menu').classList.remove('inmatch'); app.openTab(state.mode === 'online' ? 'online' : 'play');
   state.running = false; state.paused = false; hud.deathPanel(null);
   if (xr.session) xr.session.end();
   curModel().group.removeFromParent();
   bomb.stop(); ffa.stop(); bomb = bombLocal; W.c4 = false; W.nade = null; state.menuOpen = false; touch?.setMode(null);
   for (const b of bots) b.dispose(); bots.length = 0;
-  clearRemotes(); drops.clear(); nades.clear(); gear = null; syncLoadout();
+  clearRemotes(); drops.clear(); nades.clear(); gear = null; gone = {}; syncLoadout();
   if (state.mode === 'online') { net.close(); state.mapReady = state.mapId === world.id; $('online-go').classList.add('hidden'); $('net-status').textContent = ''; }
   state.mode = null;
   curModel().group.removeFromParent();
@@ -1931,7 +1974,8 @@ renderer.setAnimationLoop(() => {
     camera.getWorldPosition(viewer.pos); viewer.lodDist = settings.shader >= 2 ? 18 : 9;
     // dbg.steps — автотесты: несколько шагов игры за кадр (медленный программный рендер)
     if (!state.paused || state.mode === 'online') for (let i = 0, n = dbg.steps || 1; i < n; i++) updateGame(state.paused ? 0 : dt, now, dt);
-    fx.update(dt, viewer.pos); hud.update(dt);
+    fx.update(dt, viewer.pos); hud.update(dt); if (!state.vr && !state.paused) radar.update(dt);
+    { const f = bomb.active && bomb.frozen && !state.vr && !state.picking; if (f !== W.frz) { W.frz = f; document.body.classList.toggle('frz', f); } }   // перед раундом цвета приглушены
     world.sky.position.copy(rig.position); world.followShadow(rig.position); world.cullDetails(rig.position, dbg.cam || camera);
     const wm = curModel();
     setScoped(player.alive && isFullScope(wm) && W.ads > 0.85);
@@ -1941,10 +1985,12 @@ renderer.setAnimationLoop(() => {
     }
     if (renderer.xr.isPresenting) camera.layers.enable(VM_LAYER); else { camera.layers.disable(VM_LAYER); syncVM(); updateVmShade(dt); }
     updateCharm(wm, state.paused && state.mode !== 'online' ? 0 : dt);
-    if (dbg.cam) { renderer.render(scene, dbg.cam); if (dbg.vm) renderVM(); }  // отладочная камера автотестов
+    if (state.picking) { pickCam.aspect = innerWidth / innerHeight; pickCam.updateProjectionMatrix(); world.sky.position.copy(pickCam.position); world.cullDetails(pickCam.position, pickCam); renderer.render(scene, pickCam); }
+    else if (dbg.cam) { renderer.render(scene, dbg.cam); if (dbg.vm) renderVM(); }  // отладочная камера автотестов
     else if (renderer.xr.isPresenting) renderer.render(scene, camera);   // в VR оружие в настоящих руках — обычный проход
     else if (settings.bloom) { ensureComposer(); bloomPass.enabled = true; composer.render(); }
     else { renderer.render(scene, camera); renderVM(); }
+    if (!state.vr && me.inv && !state.paused) eco()?.drawShop(dt, renderer, envMap);
     if (bl.snap) { bl.snap = false; if (!state.vr) hud.flashShot(renderer.domElement); }
   } else {
     setScoped(false);
@@ -1958,7 +2004,7 @@ renderer.setAnimationLoop(() => {
 // ================= Старт =================
 const app = {
   editTouch: () => { if (touch) { touch.enterFullscreen(); touch.layout.open(); } },
-  state, startGame, resume, leave, connectOnline, previewWeapon,
+  state, startGame, resume, leave, changeTeam, connectOnline, previewWeapon,
   selectMap: (id) => { if (!state.running) selectMap(id); },   // идёт матч — новую карту загрузит выход из него
   getLoadout: () => JSON.parse(JSON.stringify(userLoadout)), setLoadout,
   showSide: () => { arsenal.rotY = Math.PI / 2 - 0.35; arsenal.rotX = 0; arsenal.zoomT = 3.2; arsenal.kick = true; },   // выбрали брелок — показать его вблизи

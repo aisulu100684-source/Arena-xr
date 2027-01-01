@@ -6,9 +6,9 @@
 // • Здоровье, деньги и вещи каждый игрок считает сам и рассылает (pv); гибель — событие die.
 // • Попадание — событие hit тому, в кого попали. rk — номер матча и раунда: сообщения прошлого раунда не учитываются.
 // Сообщения идут через net.send({ t: 'ev', d, to }) — одинаково для сервера (server.js) и для P2P-комнат.
-import { BombMode, TM, HALF } from './bomb.js?v=202701011718';
-import { ECON, DEF_PISTOL } from './shop.js?v=202701011718';
-import { WEAPON_LIMITS } from './net.js?v=202701011718';
+import { BombMode, TM, HALF } from './bomb.js?v=202701011906';
+import { ECON, DEF_PISTOL } from './shop.js?v=202701011906';
+import { WEAPON_LIMITS } from './net.js?v=202701011906';
 
 export const TEAM_MAX = 5;
 const WARM = 30;   // с, разминка перед матчем
@@ -48,6 +48,7 @@ export class BombNet extends BombMode {
   roster() {
     const out = { T: [], CT: [], size: TEAM_MAX };
     if (this.fresh()) for (const [id, team] of this.gs.P) if (id !== this.ctx.net.id) out[team]?.push({ name: this.ctx.remotes.get(id)?.name || 'Игрок' });
+    if (this.entered) { for (const k of ['T', 'CT']) out[k].full = this.warmup && k !== this.ctx.me.team && out[k].length >= TEAM_MAX ? 'мест нет' : ''; return out; }   // смена команды: при равных составах меняются двое
     for (const s of ['T', 'CT']) out[s].full = out[s].length >= TEAM_MAX ? 'мест нет' : out[s].length > out[other(s)].length ? 'здесь больше' : '';
     return out;
   }
@@ -116,7 +117,8 @@ export class BombNet extends BombMode {
     this.reAt = this.spot(me.team); this.reT = clock();
     c.spawnMe(this.ground(this.reAt[0], this.reAt[2], this.reAt[1] + 1), this.reAt[3]);
     if (this.vr) this.autoBuy(me);
-    c.refillAmmo(); this.syncMe(me.inv.primary || 'pistol'); this.spec = null;
+    me.inv.pistol ||= this.defPistol(me); this.freshBuys(me);
+    c.refillAmmo(); this.syncMe(this.best(me)); this.spec = null;
   }
   // очередь в ведущие: кто раньше вошёл в комнату
   rank() {
@@ -131,16 +133,17 @@ export class BombNet extends BombMode {
     for (;;) {
       const T = this.ents.filter((e) => e.team === 'T'), CT = this.ents.filter((e) => e.team === 'CT'), d = T.length - CT.length;
       if (Math.abs(d) < 2) break;
-      const e = (d > 0 ? T : CT).pop(); e.team = other(e.team); this.resetEnt(e); moved.push(e);
+      const S = d > 0 ? T : CT, e = S.filter((x) => !x.chose).pop() || S.pop(); e.team = other(e.team); this.resetEnt(e); moved.push(e);
     }
+    for (const e of this.ents) e.chose = false;   // кто сам выбрал сторону, остаётся на ней
     if (moved.length) for (const e of this.ents) this.look(e);
     if (moved.includes(c.me)) this.movedMsg();
   }
   movedMsg() { this.ctx.hud.message(`Команды уравняли — теперь вы за ${this.ctx.me.team === 'T' ? 'террористов' : 'спецназ'}`, 3.5); }
   // игрок вошёл: в ожидании, на разминке и в заморозке — сразу на базу, посреди раунда — ждёт следующего
-  admit(r, team) {
+  admit(r, team, sure) {
     const L = (s) => this.ents.filter((e) => e.team === s);
-    if (L(team).length > L(other(team)).length || L(team).length >= TEAM_MAX) team = other(team);
+    if (!sure && (L(team).length > L(other(team)).length || L(team).length >= TEAM_MAX)) team = other(team);
     if (L(team).length >= TEAM_MAX) return;
     const mates = L(team), avg = mates.reduce((a, e) => a + (e.money || 0), 0) / (mates.length || 1), now = this.warmup || this.phase === 'freeze';
     const j = { n: ++this.jn, al: +now, m: this.warmup ? ECON.max : Math.max(ECON.start, Math.round(avg / 50) * 50), at: now ? this.spot(team) : null };
@@ -149,6 +152,34 @@ export class BombNet extends BombMode {
     if (r.isMe) this.enter(j);
     else { r.kills = r.deaths = 0; r.money = j.m; r.armor = 0; r.inv = { primary: null, pistol: DEF_PISTOL[team] }; this.place(r, j.al, j.at); this.look(r); }
     this.key = '';
+  }
+  // смена команды: у остальных — просьба ведущему. На разминке — свободно (перед матчем составы уравняются).
+  // В матче — туда, где игроков не больше; иначе просьба ждёт минуту, пока кто-нибудь оттуда не захочет обратно, и двое меняются местами
+  changeTeam(team) {
+    const me = this.ctx.me; if (!this.entered || me.team === team) return;
+    this.want = this.picked = team; this.closeBuy(true);
+    if (!this.roomIn(me, team)) this.ctx.hud.notice('Ждём игрока, который поменяется с вами');
+    if (this._host) this.moveTo(me, team); else this.say({ k: 'in', team }, this.hostId);
+  }
+  evenBots() { }
+  roomIn(r, team) { const n = (s) => this.ents.filter((e) => e !== r && e.team === s).length; return n(team) < TEAM_MAX && (this.warmup || n(team) <= n(other(team))); }
+  moveTo(r, team) {
+    if (r.team === team) { this.key = ''; return; }
+    const W = this.wish ||= new Map(), L = [[r, team]];
+    if (!this.roomIn(r, team)) {
+      const q = this.ents.find((e) => e.team === team && clock() - (W.get(this.idOf(e)) ?? -99) < 60);
+      if (!q) { if (!this.warmup) W.set(this.idOf(r), clock()); this.key = ''; return; }
+      L.push([q, r.team]);
+    }
+    for (const [e] of L) {
+      if (this.carrier === e) super.dropBomb(e, false);
+      if (this.defuser === e) { this.defuser = null; this.defT = 0; }
+      W.delete(this.idOf(e));
+    }
+    this.ents = this.ents.filter((e) => !L.some(([q]) => q === e));
+    for (const [e, t] of L) { this.admit(e, t, true); e.chose = true; }
+    if (this.phase === 'freeze' && this.bombState === 'dropped') this.giveBomb();
+    for (const e of this.ents) this.look(e);
   }
   // игрок вышел или пропал со связи: до следующего раунда команда играет без него
   remove(e) {
@@ -251,7 +282,8 @@ export class BombNet extends BombMode {
 
   // ---------- магазин и табло ----------
   canBuy(e) { return this.warmup ? e.alive && this.entered : super.canBuy(e); }
-  timeText() { return this.warmup ? '' : super.timeText(); }
+  zone(e) { return this.warmup ? null : super.zone(e); }
+  timeLeft() { return this.warmup ? null : super.timeLeft(); }
   topNote() { return this.phase === 'lobby' ? 'Ожидание игроков' : this.phase === 'warm' ? 'Разминка' : ''; }
 
   // ---------- попадания и гибель ----------
@@ -274,7 +306,7 @@ export class BombNet extends BombMode {
     this.seen.set(from, clock());
     if (d.k === 'in') {
       if (!this._host || (d.team !== 'T' && d.team !== 'CT')) return;
-      if (this.ents.includes(r)) this.key = ''; else this.admit(r, d.team);
+      if (!this.ents.includes(r)) this.admit(r, d.team); else this.moveTo(r, d.team);
       return;
     }
     if (d.k === 'pv') return this.onPv(r, d);
@@ -309,7 +341,7 @@ export class BombNet extends BombMode {
   }
   fell(v) { if (!v.alive && !v.avatar.alive) return; v.alive = false; v.hp = 0; v.avatar.die(); super.onDeath(v); }
   onPv(r, d) {
-    const inv = { primary: PRIM.includes(d.p) ? d.p : null, pistol: PIST.includes(d.s) ? d.s : 'usp' };
+    const inv = { primary: PRIM.includes(d.p) ? d.p : null, pistol: PIST.includes(d.s) ? d.s : null };
     r.inv = inv; r.money = clamp(d.m, 0, ECON.max); r.armor = clamp(d.a, 0, 100); r.helmet = !!d.h; r.kit = !!d.ki; r.kills = clamp(d.kl, 0, 999); r.deaths = clamp(d.d, 0, 999);
     if (d.rk !== this.rk || !this.ents.includes(r)) return;
     const hp = clamp(d.hp, 0, 100); if (r.alive && hp < r.hp) r.avatar.hitReact();
@@ -365,7 +397,7 @@ export class BombNet extends BombMode {
     }
     // сам игрок: вошёл в матч, новый раунд или место отдали (пропадал со связи)
     if (!mine) { if (wasIn) { this.entered = false; this.askAt = 0; if (me.alive) c.deadMe(null); } }
-    else if (!wasIn) this.enter(this.J[myId]);
+    else if (!wasIn || (!newRound && this.J[myId] && this.J[myId].n !== this.myN)) this.enter(this.J[myId]);   // вошёл или сменил команду
     else if (newRound) {
       const s = this.sp[myId];
       const swap = me.wasTeam !== me.team, half = g.r === HALF + 1;
@@ -386,9 +418,9 @@ export class BombNet extends BombMode {
   }
   // вход в матч
   enter(j) {
-    const c = this.ctx, me = c.me; this.entered = true; j ||= { al: 0, m: ECON.start };
+    const c = this.ctx, me = c.me, was = this.entered; this.entered = true; this.myN = j?.n; j ||= { al: 0, m: ECON.start };
     this.resetEnt(me); me.money = clamp(j.m, 0, ECON.max);
-    c.resetScore();
+    if (!was) c.resetScore();
     if (j.al && isPos(j.at, 4)) { c.spawnMe(this.ground(j.at[0], j.at[2], j.at[1] + 1), j.at[3]); this.roundFx(); }
     else { this.syncMe(null); c.deadMe(null); c.hud.message('Вы вступите в игру в следующем раунде', 4); }
     if (this.picked !== me.team) { this.picked = me.team; this.movedMsg(); }

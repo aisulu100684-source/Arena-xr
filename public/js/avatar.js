@@ -2,10 +2,10 @@
 // руки держат оружие через IK, корпус наклоняется по направлению взгляда, хитбоксы, ник.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202701011718';
-import { buildWeapon, disposeWeapon, WEAPONS, NADE_IDS } from './weapons.js?v=202701011718';
-import { buildNade } from './nademodels.js?v=202701011718';
-import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr, setSoldierCamo } from './charmat.js?v=202701011718';
+import { assets } from './assets.js?v=202701011906';
+import { buildWeapon, disposeWeapon, WEAPONS, NADE_IDS } from './weapons.js?v=202701011906';
+import { buildNade } from './nademodels.js?v=202701011906';
+import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr, setSoldierCamo } from './charmat.js?v=202701011906';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _seg = new THREE.Line3(), _cp = new THREE.Vector3(), _rp = new THREE.Vector3();
 const _sa = new THREE.Vector3(), _sb = new THREE.Vector3();
@@ -178,7 +178,7 @@ export class Avatar {
     this.lastPos = (this.lastPos || new THREE.Vector3()).copy(st.pos);
     this.root.position.copy(st.pos);
     this.root.rotation.y = st.yaw + Math.PI;
-    this.pitch = st.pitch || 0; this.crouch = !!st.crouch;
+    this.pitch = st.pitch || 0; this.crouch = !!st.crouch; this.rest = st.rest || null;   // rest — оружие опущено наискось поперёк груди [вниз, влево, высота, вперёд, вбок]
     if (st.shooting) this.shootT = 0.12;
     this.shootT = Math.max(0, this.shootT - dt);
 
@@ -238,6 +238,7 @@ export class Avatar {
     // оружие: наклон по взгляду + небольшая отдача
     this.aim.position.y = this.crouch ? 0.98 : 1.42;
     this.aim.rotation.set(-this.pitch + this.shootT * 0.4, 0, 0);
+    if (this.rest) { const [p, y, h, z, x] = this.rest; this.aim.position.set(x, h, z); this.aim.rotation.set(p, y, 0, 'YXZ'); }
     this.aim.updateMatrixWorld(true);
     if (!this.weapon) return;
     // руки к рукоятям оружия

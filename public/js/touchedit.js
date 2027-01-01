@@ -1,10 +1,10 @@
 // Раскладка кнопок на телефоне: где стоит, размер, прозрачность, скрыта ли. Хранится в settings.tl: { кнопка: { x, y, r, b, s, o, off, w, h } }.
 // x, y — отступ от ближнего края (r — от правого, b — от нижнего) без выреза экрана: на другом экране кнопка остаётся у своего края.
-import { settings, saveSettings, onSettingsChange } from './settings.js?v=202701011718';
-import { ICONS } from './icons.js?v=202701011718';
+import { settings, saveSettings, onSettingsChange } from './settings.js?v=202701011906';
+import { ICONS } from './icons.js?v=202701011906';
 
 const $ = (id) => document.getElementById(id);
-const HUD = { wcard: 'wcard', ncard: 'ncard', hp: 'hud-bottom', cash: 'bm-cash' }, GROWS = new Set(['hp', 'cash']);   // у этих ширина меняется — держатся углом, а не серединой
+const HUD = { wcard: 'wcard', ncard: 'ncard', hp: 'hud-bottom', cash: 'bm-cash', radar: 'radar' }, GROWS = new Set(['hp', 'cash']);   // у этих ширина меняется — держатся углом, а не серединой
 const KEEP = new Set(['pause', 'fire']);   // без паузы и огня не остаться
 const lim = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -46,7 +46,7 @@ export function touchLayout(btns) {
     document.body.appendChild(ed);
     const bar = $('tl-bar'), ring = $('tl-sel'), s = $('tl-s'), o = $('tl-o'), hide = $('tl-hide'); let sel = 'fire', drag = null;
     const mark = () => {
-      const q = els[sel].getBoundingClientRect(), e = L[sel]; ring.style.cssText = `left:${q.left - 4}px;top:${q.top - 4}px;width:${q.width + 8}px;height:${q.height + 8}px;border-radius:${btns[sel] && sel !== 'pause' ? '50%' : '12px'}`;
+      const q = els[sel].getBoundingClientRect(), e = L[sel]; ring.style.cssText = `left:${q.left - 4}px;top:${q.top - 4}px;width:${q.width + 8}px;height:${q.height + 8}px;border-radius:${(btns[sel] && sel !== 'pause') || sel === 'radar' ? '50%' : '12px'}`;
       s.value = e?.s ?? 1; o.value = 1 - (e?.o ?? 1); hide.disabled = KEEP.has(sel); hide.classList.toggle('on', !!e?.off);
     };
     const change = (more, mid) => { const q = els[sel].getBoundingClientRect(), k = more.s ? more.s / (L[sel]?.s ?? 1) : 1; set(sel, q.left + q.width * (1 - k) / 2, q.top + q.height * (1 - k) / 2, more); mark(); };   // размер растёт из середины

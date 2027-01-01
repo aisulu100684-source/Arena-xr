@@ -1,12 +1,12 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { CHARMS, charmArt } from './charms.js?v=202701011718';
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202701011718';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel, setKnifeModel } from './weapons.js?v=202701011718';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202701011718';
-import { skinsFor, rarityOf } from './skins.js?v=202701011718';
-import { GLOVES } from './charmat.js?v=202701011718';
-import { MAPS } from './world.js?v=202701011718';
-import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202701011718';
+import { CHARMS, charmArt } from './charms.js?v=202701011906';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202701011906';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel, setKnifeModel } from './weapons.js?v=202701011906';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202701011906';
+import { skinsFor, rarityOf } from './skins.js?v=202701011906';
+import { GLOVES } from './charmat.js?v=202701011906';
+import { MAPS } from './world.js?v=202701011906';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202701011906';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -122,6 +122,7 @@ export function initUI(app) {
   // ---------- пауза ----------
   $('btn-resume').addEventListener('click', () => app.resume(false));
   $('btn-resume-vr').addEventListener('click', () => app.resume(true));
+  $('btn-team').addEventListener('click', () => app.changeTeam());
   $('btn-leave').addEventListener('click', () => app.leave());
 
   // ---------- арсенал ----------

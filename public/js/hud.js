@@ -1,9 +1,9 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202701011718';
-import { knifeName } from './knife.js?v=202701011718';
-import { SKIN_BY_ID, rarityOf } from './skins.js?v=202701011718';
-import { ICONS } from './icons.js?v=202701011718';
+import { WEAPONS, ATTACHMENTS, PISTOLS } from './weapons.js?v=202701011906';
+import { knifeName } from './knife.js?v=202701011906';
+import { SKIN_BY_ID, rarityOf } from './skins.js?v=202701011906';
+import { ICONS } from './icons.js?v=202701011906';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -138,12 +138,31 @@ export class HUD {
   // бомба у игрока: 0 — нет, 1 — несёт, 2 — стоит на точке (значок мигает)
   carry(n) { if (n === this._cr) return; this._cr = n; $('c4-ind').setAttribute('class', n ? (n > 1 ? 'on site' : 'on') : ''); }
   spec(t) { if (t === this._spec) return; this._spec = t; $('bm-spec').textContent = t; }
+  // что это за вещь: название, скин, цвет редкости, силуэт
+  label(id, c = {}) {
+    if (WEAPONS[id].nade) return { name: WEAPONS[id].name, skin: '', col: '#c9d1d9', icon: ICONS[id] };
+    const name = id === 'pistol' ? PISTOLS[c.model]?.name || WEAPONS.pistol.name : WEAPONS[id].name, s = SKIN_BY_ID[c.skin];
+    return { name, skin: s && s.id !== 'default' ? s.name : '', col: rarityOf(c.skin, id).color, icon: ICONS[id === 'pistol' ? c.model || 'deagle' : id] || ICONS.ak };
+  }
+  // Строка-уведомление: вспыхивает белой полосой, показывает текст 3 с и гаснет
+  notice(text, id, cfg) {
+    const el = $('notice'), l = id && this.label(id, cfg);
+    el.innerHTML = `<span>${esc(text)}${l ? ': ' + esc(l.name) + (l.skin ? ` <i style="color:${l.col}">| ${esc(l.skin)}</i>` : '') : ''}</span>`;
+    el.className = ''; void el.offsetWidth; el.className = 'on' + (this.round?.my === 'T' && this.bm ? ' T' : '');
+  }
+  // Плашка «взять с земли»: силуэт, название | скин, что будет
+  pick(d, what) {
+    const key = d ? d.id + what : ''; if (key === this._pick) return; this._pick = key;
+    const el = $('pick'); el.classList.toggle('on', !!d); if (!d) return;
+    const l = this.label(d.w, d.cfg), [w, h, p] = l.icon, v = el.querySelector('svg'); v.setAttribute('viewBox', `0 0 ${w} ${h}`); v.firstElementChild.setAttribute('d', p);
+    el.style.setProperty('--r', l.col); el.querySelector('b').textContent = l.name; el.querySelector('em').textContent = l.skin; el.querySelector('p i').textContent = l.skin ? '|' : ''; el.querySelector('small').textContent = what;
+  }
   // Оружие в руках — карточка: сверху «оружие | скин» (скин цветом редкости), в середине силуэт, снизу полоса цвета редкости.
   // Остальные слоты — в колесе (wheel). list: [{ id, cfg, on }] — основное, пистолет, нож, бомба, дальше виды гранат (у них своя карточка и своё колесо)
   setSlots(list) {
     this.slotList = list.map((s) => {
       if (!s.id) return null;
-      if (WEAPONS[s.id].nade) return { on: s.on, bomb: true, key: s.key, name: WEAPONS[s.id].name, col: '#c9d1d9', skin: s.n > 1 ? '×' + s.n : '', icon: ICONS[s.id] };
+      if (WEAPONS[s.id].nade) return { id: s.id, on: s.on, bomb: true, key: s.key, name: WEAPONS[s.id].name, col: '#c9d1d9', skin: s.n > 1 ? '×' + s.n : '', icon: ICONS[s.id] };
       const knife = s.id === 'knife', bomb = s.id === 'c4', c = s.cfg || {}, stock = !c.skin || c.skin === 'default';
       return { on: s.on, key: s.key, bomb, knife, name: knife && SKIN_BY_ID[c.skin]?.st ? '★ СтатТрек' : (knife && !stock ? '★ ' : '') + (knife ? stock ? knifeName(c) : knifeName(c).replace(/^Нож[- ]/, '') : WEAPONS[s.id].name), col: bomb ? '#ffb04a' : rarityOf(c.skin, s.id).color, skin: bomb ? 'Бомба' : SKIN_BY_ID[c.skin]?.name || 'Заводской',
         icon: ICONS[knife ? c.model || 'butterfly' : s.id === 'pistol' ? c.model || 'deagle' : s.id] || ICONS.ak };
@@ -174,19 +193,23 @@ export class HUD {
   }
   // Колесо выбора: справа пистолет, снизу основное, слева нож, сверху бомба; колесо гранат — поровну на каждый вид. sel — что под пальцем (или -1)
   wheelSecs() {
-    const P = Math.PI, n = this.slotList.length - 4; if (!this.nadeWheel) return [[1, 0, P / 4], [0, P / 2, P / 4], [2, P, P / 4], [3, -P / 2, P / 4]];
-    return Array.from({ length: n }, (_, k) => [4 + k, -P / 2 + 2 * P * k / n, P / n]);
+    const P = Math.PI; if (!this.nadeWheel) return [[1, 0, P / 4], [0, P / 2, P / 4], [2, P, P / 4], [3, -P / 2, P / 4]];
+    // у каждой гранаты своё место, есть она или нет: сверху огонь, справа дым, снизу осколочная, слева вспышка (ложная — между ними, если куплена)
+    const at = (...ids) => { const i = this.slotList.findIndex((s, k) => k > 3 && s && ids.includes(s.id)); return i < 0 ? -9 : i; };
+    const L = [[at('molotov', 'incendiary'), 'INC'], [at('smoke'), 'SMOKE'], [at('he'), 'HE']]; if (at('decoy') > 0) L.push([at('decoy'), 'DECOY']); L.push([at('flash'), 'FLASH']);
+    return L.map(([i, t], k) => [i, -P / 2 + 2 * P * k / L.length, P / L.length, t]);
   }
   wheelAt(a) { let b = -1, bd = 9; for (const [i, c, q] of this.wheelSecs()) { const d = Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))); if (d <= q + 1e-6 && d < bd) { bd = d; b = i; } } return b; }
   wheel(open, sel = -1) {
     const el = $('wheel'), key = open ? sel : null; if (key === this._wheel) return; this._wheel = key;
     el.classList.toggle('on', !!open); if (!open) return;
     const pt = (r, a) => (r * Math.cos(a)).toFixed(3) + ' ' + (r * Math.sin(a)).toFixed(3), IN = 12.7;
-    el.innerHTML = this.wheelSecs().map(([i, a, q]) => {
+    el.innerHTML = this.wheelSecs().map(([i, a, q, t]) => {
       const s = this.slotList?.[i], on = i === sel && s, R = on ? 31 : 30.2, g = 0.12, da = g / R, db = g / IN;
       let o = `<path class="${on ? 'sel' : s ? 'full' : ''}" d="M${pt(R, a - q + da)}A${R} ${R} 0 0 1 ${pt(R, a + q - da)}L${pt(IN, a + q - db)}A${IN} ${IN} 0 0 0 ${pt(IN, a - q + db)}z"/>`;
       if (on) o += `<path class="arc" d="M${pt(IN, a - q)}A${IN} ${IN} 0 0 1 ${pt(IN, a + q)}"/>`;
-      if (s) { const [w, h, d] = s.icon, k = Math.min((i > 2 ? 11 : i ? 13.6 : 15.5) / w, (i > 2 ? 11 : 8) / h) * (on ? 1.05 : 1); o += `<path class="ic" fill-rule="evenodd" transform="translate(${(21.6 * Math.cos(a) - w * k / 2).toFixed(2)} ${(21.6 * Math.sin(a) - h * k / 2).toFixed(2)}) scale(${k.toFixed(4)})" d="${d}"/>`; }
+      if (s) { const [w, h, d] = s.icon, k = Math.min((i > 2 ? 11 : i ? 13.6 : 15.5) / w, (i > 3 ? 8.2 : i > 2 ? 11 : 8) / h) * (on ? 1.05 : 1); o += `<path class="ic" fill-rule="evenodd" transform="translate(${(21.6 * Math.cos(a) - w * k / 2).toFixed(2)} ${(21.6 * Math.sin(a) - h * k / 2 - (t ? 1.5 : 0)).toFixed(2)}) scale(${k.toFixed(4)})" d="${d}"/>`; }
+      if (t) o += `<text class="${s ? '' : 'no'}" x="${(21.6 * Math.cos(a)).toFixed(2)}" y="${(21.6 * Math.sin(a) + 5.4).toFixed(2)}">${t}</text>`;
       return o;
     }).join('');
   }
