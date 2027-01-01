@@ -468,3 +468,28 @@ html.touch-play .wc u svg{width:20px;height:20px}
 .tp-btn svg{width:calc(3.6*var(--u));height:calc(3.6*var(--u));fill:#efefef;stroke:#3a3a3a;stroke-width:2.6;stroke-linecap:round}
 .tp-btn svg.ln{fill:none;stroke:#efefef;stroke-width:2.2}
 @media(max-aspect-ratio:1/1){#team-pick{--u:1vw}.tp-side{padding-top:12vh}.tp-map{display:none}.tp-bar{height:auto;padding:1vh 4vw max(2vh,env(safe-area-inset-bottom))}.tp-btn{flex:1;height:48px}}
+
+/* ===== раскладка кнопок (js/touchedit.js) ===== */
+#set-touch{display:none;margin-bottom:16px}
+html.touch #set-touch{display:grid}
+.tl-off{visibility:hidden!important;pointer-events:none!important}
+.tl-off *{visibility:inherit!important}
+#tl-ed{position:fixed;inset:0;z-index:50;touch-action:none;background:rgba(6,8,11,.35)}
+#tl-sel{position:absolute;border:2px dashed var(--acc);pointer-events:none;box-sizing:border-box}
+#tl-bar{position:absolute;left:calc(50% - 78px);bottom:10px;transform:translateX(-50%);width:292px;box-sizing:border-box;padding:10px 12px;border-radius:12px;background:rgba(14,18,24,.94);border:1px solid var(--line);display:grid;gap:4px;touch-action:none;transition:opacity .12s}
+#tl-bar.dim{opacity:.15}
+#tl-bar label{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;margin:0;font-size:13px}
+#tl-bar label input{margin:0;width:100%;min-height:34px;touch-action:none}
+#tl-bar div{display:flex;gap:6px;margin-top:2px}
+#tl-bar button{flex:1 1 auto;padding:0 8px;min-height:40px;font-size:13px}
+#tl-hide svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#tl-hide .x{display:none}
+#tl-hide.on .x{display:block}
+#tl-hide.on{color:var(--acc);border-color:var(--acc)}
+html.tl-edit #menu{display:none}
+html.tl-edit #touch,html.tl-edit #hud{display:block!important;z-index:51;pointer-events:none}
+html.tl-edit #tl-ed{z-index:52;background:none}
+html.tl-edit #hud>*:not(#weapon-bar):not(#hud-bottom):not(#bm-cash),html.tl-edit #t-stick{display:none!important}
+html.tl-edit #touch .t-btn,html.tl-edit #ncard,html.tl-edit #bm-cash{display:flex!important}
+html.tl-edit .tl-off{visibility:visible!important;filter:grayscale(1) brightness(.6)}
+html.tl-edit #rotate-hint{z-index:60}

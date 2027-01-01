@@ -2,7 +2,8 @@
 // Левая половина экрана — плавающий джойстик (дотянуть до края вперёд = бег),
 // правая — обзор пальцем. Кнопка огня тоже поворачивает камеру, пока палец на ней.
 
-import { NADE_IDS } from './weapons.js?v=202701011652';
+import { touchLayout } from './touchedit.js?v=202701011718';
+import { NADE_IDS } from './weapons.js?v=202701011718';
 const CART = '<svg viewBox="0 0 24 22.5" aria-hidden="true"><path d="M0 1.25H4.6L7.5 5.1H22.5L20.7 12.6H8" fill="none" stroke="#fff" stroke-width="2.45"/><path d="M7.2 14.8h14v2.45h-14z" fill="#fff"/><circle cx="9.9" cy="20.2" r="2.25" fill="#fff"/><circle cx="18.5" cy="20.2" r="2.25" fill="#fff"/></svg>';
 const LOB = '<svg viewBox="0 0 24 24" width="27" height="27" aria-hidden="true"><path d="M3 19C5 8 13 5 19 13" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="3.4 2.4"/><circle cx="19" cy="16.5" r="3.6" fill="#fff"/></svg>';
 const BTNS = [
@@ -42,6 +43,7 @@ export class TouchControls {
     this.btn = {};
     for (const el of root.querySelectorAll('.t-btn')) this.btn[el.dataset.b] = el;
 
+    this.layout = touchLayout(this.btn);   // своя раскладка кнопок (Настройки → «Кнопки на экране»)
     const opt = { passive: false };
     root.addEventListener('touchstart', (e) => this._start(e), opt);
     root.addEventListener('touchmove', (e) => this._move(e), opt);

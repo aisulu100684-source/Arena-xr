@@ -2,8 +2,8 @@
 // Подобрать: пройти по оружию, если слот пуст; если занят — E (на телефоне кнопка «рука»), своё при этом остаётся на земле.
 // В сетевой игре оружие роняет сам погибший: событие wd всем остальным, подобрал — wt.
 import * as THREE from 'three';
-import { buildWeapon, disposeWeapon, WEAPONS, PRIMARIES, PISTOL_IDS, validLoadout } from './weapons.js?v=202701011652';
-import { IS_MOBILE } from './settings.js?v=202701011652';
+import { buildWeapon, disposeWeapon, WEAPONS, PRIMARIES, PISTOL_IDS, validLoadout } from './weapons.js?v=202701011718';
+import { IS_MOBILE } from './settings.js?v=202701011718';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const MAX = IS_MOBILE ? 10 : 18, LIFE = 45, G = 15, REACH = 1.0, TAKE = 1.5;

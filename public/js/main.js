@@ -6,33 +6,33 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202701011652';
-import { TouchControls } from './touch.js?v=202701011652';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202701011652';
-import { World, MAPS } from './world.js?v=202701011652';
-import { Player } from './player.js?v=202701011652';
-import { WEAPONS, NADE_IDS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202701011652';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202701011652';
-import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202701011652';
-import { FIRE_DEAGLE } from './deagle.js?v=202701011652';
-import { ViewAnim } from './viewarms.js?v=202701011652';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202701011652';
-import { Bot } from './bots.js?v=202701011652';
-import { NetTrack } from './nettrack.js?v=202701011652';
-import { FX } from './fx.js?v=202701011652';
-import { Audio } from './sound.js?v=202701011652';
-import { HUD } from './hud.js?v=202701011652';
-import { Net } from './net.js?v=202701011652';
-import { initUI, toast } from './ui.js?v=202701011652';
-import { BombMode, c4ViewModel } from './bomb.js?v=202701011652';
-import { BombNet } from './bombnet.js?v=202701011652';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202701011652';
-import { FfaMode } from './shop.js?v=202701011652';
-import { Drops } from './drops.js?v=202701011652';
-import { nadeViewModel, nadePlay, nadeStep, nadeLen, nadeMeta, nadeWarm } from './nadeview.js?v=202701011652';
-import { NadeHand } from './nadehand.js?v=202701011652';
-import { Nades } from './nades.js?v=202701011652';
-import { Flames } from './nadefx.js?v=202701011652';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202701011718';
+import { TouchControls } from './touch.js?v=202701011718';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202701011718';
+import { World, MAPS } from './world.js?v=202701011718';
+import { Player } from './player.js?v=202701011718';
+import { WEAPONS, NADE_IDS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202701011718';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202701011718';
+import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202701011718';
+import { FIRE_DEAGLE } from './deagle.js?v=202701011718';
+import { ViewAnim } from './viewarms.js?v=202701011718';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202701011718';
+import { Bot } from './bots.js?v=202701011718';
+import { NetTrack } from './nettrack.js?v=202701011718';
+import { FX } from './fx.js?v=202701011718';
+import { Audio } from './sound.js?v=202701011718';
+import { HUD } from './hud.js?v=202701011718';
+import { Net } from './net.js?v=202701011718';
+import { initUI, toast } from './ui.js?v=202701011718';
+import { BombMode, c4ViewModel } from './bomb.js?v=202701011718';
+import { BombNet } from './bombnet.js?v=202701011718';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202701011718';
+import { FfaMode } from './shop.js?v=202701011718';
+import { Drops } from './drops.js?v=202701011718';
+import { nadeViewModel, nadePlay, nadeStep, nadeLen, nadeMeta, nadeWarm } from './nadeview.js?v=202701011718';
+import { NadeHand } from './nadehand.js?v=202701011718';
+import { Nades } from './nades.js?v=202701011718';
+import { Flames } from './nadefx.js?v=202701011718';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -1957,6 +1957,7 @@ renderer.setAnimationLoop(() => {
 
 // ================= Старт =================
 const app = {
+  editTouch: () => { if (touch) { touch.enterFullscreen(); touch.layout.open(); } },
   state, startGame, resume, leave, connectOnline, previewWeapon,
   selectMap: (id) => { if (!state.running) selectMap(id); },   // идёт матч — новую карту загрузит выход из него
   getLoadout: () => JSON.parse(JSON.stringify(userLoadout)), setLoadout,

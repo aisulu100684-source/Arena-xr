@@ -55,7 +55,7 @@ export const GAME_FIELDS = [
   { key: 'showFps', name: 'Показывать FPS', type: 'check' },
 ];
 
-const DEFAULT_GAME = { fov: 78, sens: 1, touchSens: 1, adsSens: 0.7, invertY: false, turnSpeed: 140, volume: 0.7, xrRate: 90, turn: 'snap', snapAngle: 30, gunAngle: -12, leftHanded: false, vmHand: 'right', keyHands: 'KeyH', showFps: false, name: '' };
+const DEFAULT_GAME = { fov: 78, sens: 1, touchSens: 1, adsSens: 0.7, invertY: false, turnSpeed: 140, volume: 0.7, xrRate: 90, turn: 'snap', snapAngle: 30, gunAngle: -12, leftHanded: false, vmHand: 'right', keyHands: 'KeyH', tl: null, showFps: false, name: '' };
 
 function load() {
   try { return JSON.parse(localStorage.getItem('arenaxr.settings') || 'null'); } catch { return null; }
