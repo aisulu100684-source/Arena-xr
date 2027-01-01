@@ -1,7 +1,7 @@
 // Звук игры. Все записи лежат одним файлом assets/sounds/sfx.pack (сборка — scripts/sounds/build.py):
 // [длина заголовка, uint32 LE][JSON { имя: [смещение, длина, громкость] }][mp3 подряд].
 // «ak.0, ak.1, …» — варианты одного звука: каждый раз играет другой, поэтому очередь и шаги не звучат как заевшая пластинка.
-import { settings } from './settings.js?v=202701010755';
+import { settings } from './settings.js?v=202701011236';
 
 const PACK = 'assets/sounds/sfx.pack?v=4';
 // звуки, которые дал владелец игры (assets/sounds): попадание в голову и смерть. Шлем (hs_helmet) и урон от падения (fall_dmg)
