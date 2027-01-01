@@ -4,7 +4,7 @@
 // Шейдер красит роли в цвета камуфляжа, прячет невыбранные детали и меняет тон кожи,
 // поэтому из одной модели получается много разных бойцов.
 import * as THREE from 'three';
-import { IS_MOBILE } from './settings.js?v=202701011236';
+import { IS_MOBILE } from './settings.js?v=202701011409';
 
 export const ROLES = ['skin', 'uniform', 'gloves', 'pants', 'boots', 'mask', 'helmet', 'visor', 'vest', 'webbing', 'accent', 'eyes', 'metal'];
 const TINTED = ['uniform', 'gloves', 'pants', 'boots', 'mask', 'helmet', 'vest', 'webbing', 'accent'];
@@ -31,7 +31,7 @@ const PLAYER_CAMOS = ['desert', 'woodland', 'urban', 'navy', 'winter'];
 // Перчатки игрока (рисуются шейдером поверх ткани рук от первого лица, свои оригинальные расцветки).
 // style: 10 — спортивные (a — основной, b — кант и манжета, c — сетчатая панель на тыле, d — ладонь), 11 — кожаные водительские (a — кожа, b — ремешок)
 export const GLOVES = [
-  { id: 'default', name: 'Стандартные', style: 0, css: 'repeating-conic-gradient(#5a5a5c 0 25%,#3c3c3e 0 50%) 0 0/8px 8px' },
+  { id: 'default', name: 'Стандартные', style: 0, css: 'radial-gradient(circle at 50% 35%,#3a3735 0 30%,#232120 75%)' },
   { id: 'miami', name: 'Спортивные · Майами', style: 10, a: '#d81f7c', b: '#22c3c6', c: '#8a9098', d: '#a8195f', css: 'linear-gradient(135deg,#d81f7c 0 45%,#22c3c6 45% 52%,#8a9098 52%)' },
   { id: 'night', name: 'Спортивные · Ночь', style: 10, a: '#1b1c1f', b: '#d3212d', c: '#4a4d53', d: '#26272a', css: 'linear-gradient(135deg,#1b1c1f 0 45%,#d3212d 45% 52%,#4a4d53 52%)' },
   { id: 'ocean', name: 'Спортивные · Океан', style: 10, a: '#1f3d78', b: '#eeeeee', c: '#7f95b8', d: '#1a2d55', css: 'linear-gradient(135deg,#1f3d78 0 45%,#eee 45% 52%,#7f95b8 52%)' },
@@ -80,8 +80,8 @@ function patchVertex(sh, u) {
   sh.uniforms.uHideParts = u.uHideParts;
   sh.uniforms.uGloveV = u.uGlove;
   sh.vertexShader = VERT_DECL + sh.vertexShader
-    .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (uGloveV.w > 1.5) objectNormal = normalize(objectNormal + aFlatN);')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (uGloveV.w > 1.5) transformed += aFlat;')   // спортивные: кисть без «холмов» костяшек
+    .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (abs(uGloveV.w - 1.0) > 0.5) objectNormal = normalize(objectNormal + aFlatN);')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (abs(uGloveV.w - 1.0) > 0.5) transformed += aFlat;')   // все перчатки, кроме 3D: кисть без бугров на костяшках, как в CS2
     .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + VERT_HIDE);
 }
 
@@ -161,9 +161,13 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   if (uArms > 0.5 && uGlove.w > 0.5 && uGlove.w < 1.5 && vGlove.w > 0.5) discard;
   if (uArms > 0.5 && uGlove.w > 1.5 && (vGlove.y < CH_CUT || role != 2)) discard;
   if (uArms > 0.5 && role == 2 && uGlove.x < 0.5) {
-    // стандартные перчатки рук — гладкая резина: текстура размыта (без вязки), остаются только крупные накладки и панели
-    glOn = 1.0; glRough = 0.36;
-    diffuseColor.rgb = uPal[2] * textureLod(map, vMapUv, 4.5).rgb * 2.0 * (0.94 + 0.12 * ch_noise(vMapUv * 6.0));
+    // стандартные перчатки рук, как в CS2: простая тёмная ткань без накладок и швов; на запястье — подшитый край
+    glOn = 1.0; glRough = 0.66;
+    vec2 gp = vMapUv * 700.0; float gf = ch_fp(gp), wv = ch_noise(gp) * ch_aaH(gf);
+    float hem = smoothstep(-0.17, -0.13, vGlove.y) * (1.0 - smoothstep(-0.08, -0.04, vGlove.y));
+    diffuseColor.rgb = uPal[2] * 0.27 * vec3(1.06, 1.0, 0.96) * (0.9 + 0.2 * ch_noise(vMapUv * 9.0)) * (0.94 + 0.12 * wv);
+    diffuseColor.rgb *= mix(1.0, 1.18, hem);
+    glH = 0.0007 * hem + 0.00012 * wv;
   }
   if (role == 2 && uGlove.x > 0.5) {
     // свои перчатки: рисунок строится по координатам на кисти (vGlove: поперёк, вдоль, ладонь/тыл) — панели, канты, строчка, ткань и рельеф
@@ -285,7 +289,7 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   }`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  if (chSkin) metalnessFactor = 0.0;\n  if (glOn > 0.5) metalnessFactor = 0.0;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if (glOn > 0.5 && glRough >= 0.0) roughnessFactor = glRough;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5 && uGlove.x > 9.5 && uGlove.x < 10.5) normal = nonPerturbedNormal;\n  if (glOn > 0.5) {\n    normal = ch_bump(-vViewPosition, normal, glH, faceDirection);\n    vec3 nx = dFdx(normal), ny = dFdy(normal);   // где рельеф мельче пикселя — блик шире и слабее, без искр\n    roughnessFactor = sqrt(min(1.0, roughnessFactor * roughnessFactor + min(0.5, 0.8 * (dot(nx, nx) + dot(ny, ny)))));\n  }')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (glOn > 0.5 && (uGlove.x < 0.5 || uGlove.x > 9.5 && uGlove.x < 10.5)) normal = nonPerturbedNormal;\n  if (glOn > 0.5 && uGlove.x > 10.5) normal = normalize(mix(normal, nonPerturbedNormal, 0.8));\n  if (glOn > 0.5) {\n    normal = ch_bump(-vViewPosition, normal, glH, faceDirection);\n    vec3 nx = dFdx(normal), ny = dFdy(normal);   // где рельеф мельче пикселя — блик шире и слабее, без искр\n    roughnessFactor = sqrt(min(1.0, roughnessFactor * roughnessFactor + min(0.5, 0.8 * (dot(nx, nx) + dot(ny, ny)))));\n  }')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.15, 0.1) * uFlash;');
   };
   m.customProgramCacheKey = () => 'soldier-v18';

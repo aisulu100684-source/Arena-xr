@@ -5,12 +5,12 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202701011236';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202701011236';
-import { solveArm } from './avatar.js?v=202701011236';
-import { Inert } from './smooth.js?v=202701011236';
-import { deagleDraw, deagleReload, deagleInspect, DGL_R, DGL_RS, DGL_L, DGL_HAND, DGL_PIV } from './deagle.js?v=202701011236';
-import { uspsMech, deagleMech } from './weapons.js?v=202701011236';
+import { assets, loadGLTF } from './assets.js?v=202701011409';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202701011409';
+import { solveArm } from './avatar.js?v=202701011409';
+import { Inert } from './smooth.js?v=202701011409';
+import { deagleDraw, deagleReload, deagleInspect, DGL_R, DGL_RS, DGL_L, DGL_HAND, DGL_PIV } from './deagle.js?v=202701011409';
+import { uspsMech, deagleMech } from './weapons.js?v=202701011409';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -74,6 +74,7 @@ function flatHands(mesh) {
     }
     for (let j = 0; j < u; j++) if (M[j] && NB[j].length) { Q[j * 3] = T[j * 3]; Q[j * 3 + 1] = T[j * 3 + 1]; Q[j * 3 + 2] = T[j * 3 + 2]; }
   }
+  knuckleShell(geo, id, Q, M, NB);
   // нормали сглаженной кисти (по сваренным вершинам), смещение — с весом маски
   const N = new Float64Array(u * 3), e1 = V(), e2 = V(), fn = V(), pa = V(), pb = V(), pc = V();
   for (let t = 0; t < ix.length; t += 3) {
@@ -92,6 +93,39 @@ function flatHands(mesh) {
   }
   geo.setAttribute('aFlat', new THREE.BufferAttribute(out, 3));
   geo.setAttribute('aFlatN', new THREE.BufferAttribute(outN, 3));
+}
+// Кулак как в CS2: тыл кисти и основания пальцев — одна гладкая поверхность. Верх накладок на костяшках срезается до неё, провалы между
+// пальцами поднимаются (щель остаётся тонкой складкой). KSH — высота поверхности по длине кисти: [вдоль, c0, c1, c2], z = c0 + c1·a + c2·a²
+const KSH = [[0.5, -0.142, 0.03, 1], [0.62, -0.124, 0.04, 0.8], [0.75, -0.108, 0.035, 0.62], [0.87, -0.09, 0.03, 0.48], [0.98, -0.066, 0.02, 0.5], [1.1, -0.052, 0.01, 0.38], [1.3, -0.05, 0.01, 0.18], [1.6, -0.045, 0.01, 0.12]];
+const KDIP = 0.022, KFILL = 0.7;   // глубина мягких ложбинок между костяшками и насколько подняты щели
+function knuckleShell(geo, id, Q, M, NB) {
+  const AG = geo.attributes.aGlove, A2 = geo.attributes.aGlove2, pos = geo.attributes.position, n = pos.count, u = M.length, ss = THREE.MathUtils.smoothstep;
+  // направление «от ладони к тылу» в координатах сетки — для каждой кисти своё: по вершинам (позиция ~ линейна по координатам кисти)
+  for (const side of [-1, 1]) {
+    const S = new Float64Array(16), rhs = [new Float64Array(4), new Float64Array(4), new Float64Array(4)], list = [];
+    for (let i = 0; i < n; i++) {
+      if (AG.getW(i) < 0.5 || Math.sign(pos.getX(i)) !== side) continue; list.push(i);
+      const r = [AG.getX(i), AG.getY(i), AG.getZ(i), 1], P = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+      for (let a = 0; a < 4; a++) { for (let b = 0; b < 4; b++) S[a * 4 + b] += r[a] * r[b]; for (let c = 0; c < 3; c++) rhs[c][a] += r[a] * P[c]; }
+    }
+    if (!list.length) continue;
+    const inv = new THREE.Matrix4().fromArray(S).invert().elements, J = rhs.map(h => [0, 1, 2, 3].map(a => inv[a] * h[0] + inv[a + 4] * h[1] + inv[a + 8] * h[2] + inv[a + 12] * h[3]));
+    const back = new THREE.Matrix4().set(...J[0], ...J[1], ...J[2], 0, 0, 0, 1), fwd = back.clone().invert(), v = V(), done = new Set();
+    for (const i of list) {
+      const j = id[i]; if (done.has(j)) continue; done.add(j);
+      if (A2.getX(i) > 0.3) continue;
+      v.set(Q[j * 3], Q[j * 3 + 1], Q[j * 3 + 2]).applyMatrix4(fwd);
+      const a = v.x, b = v.y, w = ss(b, 0.5, 0.68); if (w <= 0 || b > 1.6) continue;
+      let k = 1; while (k < KSH.length - 1 && KSH[k][0] < b) k++;
+      const f = ss(b, KSH[k - 1][0], KSH[k][0]), c = [1, 2, 3].map(q => THREE.MathUtils.lerp(KSH[k - 1][q], KSH[k][q], f));
+      const soft = ss(b, 0.72, 0.98), top = c[0] + c[1] * a + c[2] * a * a + KDIP * soft * (0.5 + 0.5 * Math.cos((a - 0.16) * Math.PI * 2 / 0.205)), mid = 0.05, t = (mid - v.z) / (mid - top);
+      if (t <= 0) continue;
+      const edge = 1 - ss(Math.abs(a + 0.035) / 0.415, 0.5, 0.95), fill = KFILL * edge * (1 - ss(b, 1.2, 1.55)), x = Math.min(1, t);
+      const t2 = (t > 1 ? 1 + 0.05 * (t - 1) : x + ((1 - (1 - x) ** 3) - x) * fill);
+      v.z = mid - (mid - top) * (t + (t2 - t) * w); v.applyMatrix4(back);
+      Q[j * 3] = v.x; Q[j * 3 + 1] = v.y; Q[j * 3 + 2] = v.z;
+    }
+  }
 }
 // сетка из колец точек (кольца — вдоль, точки — по кругу): позиции и индексы; closed — замкнуть по кругу
 function gridGeo(rings, closed = true) {
