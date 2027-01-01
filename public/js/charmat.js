@@ -4,7 +4,7 @@
 // Шейдер красит роли в цвета камуфляжа, прячет невыбранные детали и меняет тон кожи,
 // поэтому из одной модели получается много разных бойцов.
 import * as THREE from 'three';
-import { IS_MOBILE } from './settings.js?v=202701011426';
+import { IS_MOBILE } from './settings.js?v=202701011434';
 
 export const ROLES = ['skin', 'uniform', 'gloves', 'pants', 'boots', 'mask', 'helmet', 'visor', 'vest', 'webbing', 'accent', 'eyes', 'metal'];
 const TINTED = ['uniform', 'gloves', 'pants', 'boots', 'mask', 'helmet', 'vest', 'webbing', 'accent'];
@@ -31,7 +31,7 @@ const PLAYER_CAMOS = ['desert', 'woodland', 'urban', 'navy', 'winter'];
 // Перчатки игрока (рисуются шейдером поверх ткани рук от первого лица, свои оригинальные расцветки).
 // style: 10 — спортивные (a — основной, b — кант и манжета, c — сетчатая панель на тыле, d — ладонь), 11 — кожаные водительские (a — кожа, b — ремешок)
 export const GLOVES = [
-  { id: 'default', name: 'Стандартные', style: 0, css: 'radial-gradient(circle at 50% 35%,#3a3735 0 30%,#232120 75%)' },
+  { id: 'default', name: 'Стандартные', style: 0, css: 'linear-gradient(180deg,#3d3f43 0 66%,#121315 66% 71%,#383c45 71%)' },
   { id: 'miami', name: 'Спортивные · Майами', style: 10, a: '#d81f7c', b: '#22c3c6', c: '#8a9098', d: '#a8195f', css: 'linear-gradient(135deg,#d81f7c 0 45%,#22c3c6 45% 52%,#8a9098 52%)' },
   { id: 'night', name: 'Спортивные · Ночь', style: 10, a: '#1b1c1f', b: '#d3212d', c: '#4a4d53', d: '#26272a', css: 'linear-gradient(135deg,#1b1c1f 0 45%,#d3212d 45% 52%,#4a4d53 52%)' },
   { id: 'ocean', name: 'Спортивные · Океан', style: 10, a: '#1f3d78', b: '#eeeeee', c: '#7f95b8', d: '#1a2d55', css: 'linear-gradient(135deg,#1f3d78 0 45%,#eee 45% 52%,#7f95b8 52%)' },
@@ -166,44 +166,30 @@ float ch_n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   if (uArms > 0.5 && uGlove.w > 0.5 && uGlove.w < 1.5 && vGlove.w > 0.5) discard;
   if (uArms > 0.5 && uGlove.w > 1.5 && (vGlove.y < CH_CUT || role != 2)) discard;
   if (uArms > 0.5 && role == 2 && uGlove.x < 0.5) {
-    // стандартные перчатки рук: тёмная кожа. Координаты — на кисти (поперёк, вдоль, ладонь/тыл), шум объёмный — без швов и растяжений.
-    // Тыл: три прошитых рубчика между пястными костями, мелкие заломы у запястья и костяшек; пальцы: складки на сгибах, боковой шов; край подшит, манжета — резинка
+    // стандартные перчатки рук, как в CS2: тонкая тёмно-серая матовая ткань без швов на тыле, мягкие заломы; у запястья — широкая манжета
+    // с тёмной линией по краю и коротким разрезом над ней. Координаты — на кисти (поперёк, вдоль, ладонь/тыл), шум объёмный — без растяжений
     glOn = 1.0;
     vec3 g3 = vGlove.xyz; float a = g3.x, b = g3.y, z = g3.z;
-    float fw = max(fwidth(a), fwidth(b)) + 1e-5, fz = fwidth(z) + 1e-5, back = 1.0 - smoothstep(0.0, 0.07, z), th = smoothstep(0.25, 0.55, vGlove2.x), fing = smoothstep(0.96, 1.06, b) * (1.0 - th);
-    float mot = ch_n3(g3 * 6.0), warp = ch_n3(g3 * 4.0 + 7.0);
-    float gr1 = ch_n3(g3 * 75.0), gr2 = ch_n3(g3 * 150.0), gF = ch_aaH(fw * 75.0), gF2 = ch_aaH(fw * 150.0);
-    float grain = (gr1 - 0.5) * gF + (gr2 - 0.5) * 0.6 * gF2;
-    // заломы: гребни шума, вытянутые поперёк кисти
-    float f1 = 1.0 - abs(2.0 * ch_n3(vec3(a * 3.5 + warp * 1.5, b * 15.0 + warp * 5.0, z * 5.0)) - 1.0), f2 = 1.0 - abs(2.0 * ch_n3(vec3(a * 9.0, b * 26.0 - warp * 6.0, z * 11.0) + 3.0) - 1.0);
-    float fm = mix(0.28, 1.0, max(max(1.0 - smoothstep(0.05, 0.42, b), smoothstep(0.66, 0.86, b) * (1.0 - smoothstep(1.02, 1.12, b))), th * 0.8));
-    float crease = (pow(f1, 5.0) + 0.45 * pow(f2, 5.0) * ch_aa(fw * 26.0)) * fm, crH = (pow(f1, 4.0) + 0.3 * pow(f2, 4.0) * ch_aaH(fw * 26.0)) * fm;
-    vec3 col = vec3(0.040, 0.0335, 0.0300) * (0.78 + 0.44 * mot) * (1.0 + 0.5 * grain) * (1.0 - 0.34 * min(crease, 1.0));
-    float h = grain * 0.0001 - crH * 0.00022 + (mot - 0.5) * 0.0005, rough = 0.5 + 0.16 * (1.0 - mot) + 0.15 * crease;
-    float dash = smoothstep(0.3, 0.42, abs(fract(b * 30.0) - 0.5) * 2.0), dashA = ch_aa(fw * 30.0);
-    // рубчики на тыле и щели между пальцами — продолжение друг друга
+    float fw = max(fwidth(a), fwidth(b)) + 1e-5, back = 1.0 - smoothstep(0.0, 0.07, z), th = smoothstep(0.25, 0.55, vGlove2.x), fing = smoothstep(0.96, 1.06, b) * (1.0 - th);
+    float mot = ch_n3(g3 * 5.0), warp = ch_n3(g3 * 4.0 + 7.0), fine = (ch_n3(g3 * 110.0) - 0.5) * ch_aaH(fw * 110.0);
+    // мягкие заломы ткани: сильнее у манжеты и перед костяшками
+    float fn = 2.0 * ch_n3(vec3(a * 3.0 + warp * 1.6, b * 11.0 + warp * 5.0, z * 4.0)) - 1.0, f1 = 1.0 - sqrt(fn * fn + 0.05);   // гребень сглажен — без тонких линий
+    float fm = mix(0.3, 1.0, max(1.0 - smoothstep(0.1, 0.5, b), smoothstep(0.62, 0.84, b) * (1.0 - smoothstep(1.0, 1.1, b)) * 0.7));
+    float fold = f1 * f1 * f1 * fm;
+    vec3 col = vec3(0.0395, 0.0430, 0.0485) * (0.84 + 0.32 * mot) * (1.0 + 0.3 * fine) * (1.0 - 0.2 * fold);
+    float h = fine * 0.00005 - fold * 0.0005 + (mot - 0.5) * 0.0009, rough = 0.66 + 0.1 * (1.0 - mot);
+    // щели между пальцами и складки на сгибах
     for (int k = 0; k < 3; k++) {
-      float aK = k == 0 ? 0.155 : k == 1 ? -0.045 : -0.25, d = abs(a - aK * (0.5 + 0.5 * clamp(b, 0.0, 1.0)));
-      float on = smoothstep(0.3, 0.34, b) * (1.0 - smoothstep(0.83, 0.88, b)) * back * (1.0 - th);
-      float rb = (1.0 - smoothstep(0.004, 0.0125 + fw, d)) * on, gv = (1.0 - smoothstep(0.004, 0.011 + fw, abs(d - 0.018))) * on;
-      float st = (1.0 - smoothstep(0.0025, 0.0045 + fw, d)) * on * mix(0.45, dash, dashA);
-      col *= 1.0 - 0.5 * gv; col = mix(col, col * 1.35, rb); col = mix(col, vec3(0.16, 0.14, 0.12), st * 0.55);
-      h += rb * 0.00045 - gv * 0.0002;
-      float gap = (1.0 - smoothstep(0.0, 0.03 + fw, abs(a - aK))) * fing * back; col *= 1.0 - 0.62 * gap; h -= gap * 0.0002;
+      float gap = (1.0 - smoothstep(0.0, 0.034 + fw, abs(a - (k == 0 ? 0.155 : k == 1 ? -0.045 : -0.25)))) * fing * back; col *= 1.0 - 0.5 * gap;
     }
-    // складки на сгибах пальцев
-    float jd = min(abs(b - 1.4 - 0.05 * a), abs(b - 1.655 - 0.05 * a)), jn = (1.0 - smoothstep(0.003, 0.012 + fw, jd)) + 0.6 * (1.0 - smoothstep(0.002, 0.009 + fw, abs(jd - 0.026))); jn *= fing;
-    col *= 1.0 - 0.42 * min(jn, 1.0); h -= jn * 0.0002;
-    // боковой шов пальцев
-    float sd = abs(z - 0.055), sm = (1.0 - smoothstep(0.003, 0.006 + fz, sd)) * fing, ss2 = (1.0 - smoothstep(0.003, 0.0055 + fz, abs(sd - 0.016))) * fing * mix(0.45, dash, dashA);
-    col *= 1.0 - 0.5 * sm; col = mix(col, vec3(0.15, 0.13, 0.115), ss2 * 0.45); h -= sm * 0.0002;
-    // подшитый край и резинка манжеты
-    float hemU = (b + 0.045) / 0.045, hem = (1.0 - smoothstep(0.86, 1.0, abs(hemU))), knit = 1.0 - smoothstep(-0.095, -0.088, b);
-    float hs = (1.0 - smoothstep(0.0035, 0.006 + fw, abs(abs(b + 0.045) - 0.027))) * mix(0.45, smoothstep(0.3, 0.42, abs(fract(atan(z - 0.05, a) * 9.0) - 0.5) * 2.0), dashA);
-    col = mix(col, col * 1.12, hem); col = mix(col, vec3(0.16, 0.14, 0.12), hs * 0.6); h += hem * 0.0007;
-    col *= 1.0 - 0.55 * (1.0 - smoothstep(0.0, 0.016, abs(b + 0.0945))) ;
-    float phi = atan(z - 0.05, a) * 13.0, rib = 0.5 + 0.5 * cos(phi * 2.0), rA = ch_aa(fwidth(phi) * 0.35); rib = mix(0.5, rib, rA);
-    col = mix(col, vec3(0.042, 0.041, 0.042) * (0.45 + 0.9 * rib) * (0.9 + 0.2 * gr1), knit); h = mix(h, rib * 0.0006 * rA, knit); rough = mix(rough, 0.9, knit);
+    float jn = (1.0 - smoothstep(0.003, 0.018 + fw, min(abs(b - 1.4 - 0.05 * a), abs(b - 1.655 - 0.05 * a)))) * fing; col *= 1.0 - 0.28 * jn; h -= jn * 0.00015;
+    // манжета: линия чуть дугой, сама манжета холоднее по тону и слегка приподнята; разрез — короткий, на тыле ближе к большому пальцу
+    float cb = b - 0.17 - 0.10 * (a - 0.02) * (a - 0.02) * 4.0 + 0.03 * a, cuffIn = 1.0 - smoothstep(-0.006 - fw, 0.006 + fw, cb);
+    float ln = 1.0 - smoothstep(0.005, 0.0105 + fw, abs(cb)), lip = (1.0 - smoothstep(0.0, 0.03, abs(cb + 0.03)));
+    col = mix(col, col * vec3(0.96, 1.02, 1.14), cuffIn); col *= 1.0 + 0.22 * lip; h += cuffIn * 0.0005 + lip * 0.0003;
+    float sl = max(abs(a - 0.075 + 0.25 * (b - 0.24)) - 0.0035 - 0.03 * max(0.0, 0.29 - b) * 0.5, max(cb * -1.0, b - 0.315));
+    float slit = (1.0 - smoothstep(0.0, 0.007 + fw, sl)) * back * (1.0 - th);
+    float dk = max(ln, slit); col *= 1.0 - 0.82 * dk; h -= dk * 0.0005; rough = mix(rough, 0.95, dk);
     diffuseColor.rgb = col; glRough = rough; glH = h;
   }
   if (role == 2 && uGlove.x > 0.5) {
