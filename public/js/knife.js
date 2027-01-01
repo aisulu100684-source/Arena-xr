@@ -2,10 +2,10 @@
 // вокруг своих осей — это нужно для раскрытия, «флипов» при осмотре и складывания.
 // Ось X — вдоль клинка (как у моделей оружия), толщина — по Z.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202612311825';
-import { KNIFE_CLIPS, stepKnife, warmKnife } from './knifeanim.js?v=202612311825';
-import { bake, read, Inert } from './smooth.js?v=202612311825';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeSagaMaterial, makeFinishMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202612311825';
+import { assets } from './assets.js?v=202701010707';
+import { KNIFE_CLIPS, stepKnife, warmKnife } from './knifeanim.js?v=202701010707';
+import { bake, read, Inert } from './smooth.js?v=202701010707';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeSagaMaterial, makeFinishMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202701010707';
 
 const K = 8;            // геометрия в «дециметрах»: узоры скинов (по координатам) получают нужный масштаб
 const PIV = 0.006;      // оси рукоятей: у обуха (+Y, безопасная) и у лезвия (−Y, «кусачая»)
@@ -266,7 +266,8 @@ function apply(km) {
 export function knifeDraw(km) { km.k.draw = 0; km.k.inspect = -1; km.k.attack = -1; }
 export function knifeInspect(km) { if (km.k.attack < 0) { km.k.inspect = 0; } }
 export function knifeAttack(km, heavy) {
-  const k = km.k; k.attack = 0; k.heavy = heavy; k.inspect = -1; if (!heavy) k.alt = !k.alt;
+  const k = km.k; k.attack = 0; k.heavy = heavy; k.inspect = -1; k.draw = 1;   // удар обрывает доставание: после удара рука не возвращается к нему
+  if (!heavy) k.alt = !k.alt;
 }
 export const KNIFE_POSE = [0.45, 0.55, 0.35, -1.2];
 export const ATTACK_TIME = { light: 0.42, heavy: 0.95 };
