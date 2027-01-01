@@ -29,11 +29,11 @@
 ## Звуки игры (`public/assets/sounds/sfx.pack`)
 Собраны для этого проекта скриптом `scripts/sounds/build.py` из свободных записей с OpenGameArt; звуки других игр в них не использованы. Свист ножа, рикошеты, писк бомбы и низ взрыва синтезированы.
 - Выстрелы сведены из таких записей (обрезаны, изменены высота и громкость, наложены друг на друга):
-  - Q009, «Q009's weapon sounds», CC-BY-SA 3.0: https://opengameart.org/content/q009s-weapon-sounds — АК, M4, MP5, Glock, USP, 1911, дробовик
+  - Q009, «Q009's weapon sounds», CC-BY-SA 3.0: https://opengameart.org/content/q009s-weapon-sounds — АК, M4, MP5, Glock, USP, 1911, дробовик, взрыв осколочной гранаты
   - Michel Baradari (apollo-music.de), «Chaingun, pistol, rifle, shotgun shots», CC-BY 3.0: https://opengameart.org/content/chaingun-pistol-rifle-shotgun-shots — AWP, Deagle, выстрелы с глушителем
   - «Superpowers assets sound effects», CC0: https://opengameart.org/content/superpowers-assets-sound-effects · «25 CC0 bang / firework SFX», CC0: https://opengameart.org/content/25-cc0-bang-firework-sfx
   - «The Free Firearm Sound Library», Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney, CC0: https://opengameart.org/content/the-free-firearm-sound-library
-  - Полученные выстрелы с записями Q009 (`ak`, `m4`, `smg`, `glock`, `usp`, `m1911`, `shotgun`) распространяются на тех же условиях — CC-BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/
+  - Полученные выстрелы с записями Q009 (`ak`, `m4`, `smg`, `glock`, `usp`, `m1911`, `shotgun`) и взрывы `nade_he` распространяются на тех же условиях — CC-BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/
 - Затвор и магазин AWP, магазин M4 — Restrained Firearms Soundpack, https://envalid.com, CC-BY 4.0 (обрезано): https://github.com/sakkaku/restrained-firearms-soundpack
 - Затвор пистолета — «Handling Guns», CC-BY-SA 3.0 (обрезано): https://opengameart.org/content/handling-guns
 - Помпа дробовика, магазины и затворы АК и M4 — Mike Koenig (SoundBible.com), CC-BY 3.0 (обрезано): https://opengameart.org/content/shotgun-shoot-reload
@@ -42,6 +42,8 @@
 - Удары — qubodup, «Impact», CC0: https://opengameart.org/content/impact · взрыв (один слой) — «100 CC0 SFX», CC0: https://opengameart.org/content/100-cc0-sfx
 - Попадания пуль в игрока: ValhallaProject, «Body impacts», CC-BY 4.0 (обрезано, изменены высота и тембр): https://freesound.org/people/ValhallaProject/sounds/761506/ · «8 wet squish, slurp impacts», Independent.nu, CC0: https://opengameart.org/content/8-wet-squish-slurp-impacts · Will Leamon, «Fleshy Fight Sounds», OGA-BY 3.0 (обрезано): https://opengameart.org/content/fleshy-fight-sounds
 - Шорох ткани — Vinrax, «Cloth swing sounds», CC-BY 3.0 (обрезано и обработано): https://opengameart.org/content/cloth-swing-sounds
+
+- Гранаты (чека, броски, отскоки, стекло, хлопки, огонь): собраны из тех же записей CC0 — «100 CC0 SFX» https://opengameart.org/content/100-cc0-sfx, Superpowers, «25 CC0 bang / firework SFX», «Equipment clicks» — и синтеза; модели, значки, дым, огонь и анимации рук сделаны для этого проекта.
 
 ## Звуки из файлов (`public/assets/sounds`)
 Предоставлены владельцем проекта (метаданные из файлов удалены):

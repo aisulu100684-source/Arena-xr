@@ -11,8 +11,8 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/meta-caravan.js).
 import * as THREE from 'three';
-import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202701011529';
-import { teamBots } from './teampick.js?v=202701011529';
+import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202701011621';
+import { teamBots } from './teampick.js?v=202701011621';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -473,6 +473,7 @@ export class BombMode extends BuyMode {
     }
     if (e.money >= 1000 || (e.armor >= 100 && e.money >= 350)) b('vesthelm'); else b('vest');
     if (!T && e.money >= 400) b('kit');
+    this.someNades(e, 4);
   }
   // закупка ботов: пистолетный раунд — броня или пистолет; дальше винтовка, если хватает с бронёй, иначе «форс» или экономия
   botBuy(b) {
@@ -489,6 +490,7 @@ export class BombMode extends BuyMode {
     }
     if (b.inv.primary) { if (b.money >= 1000 || (b.armor >= 100 && b.money >= 350)) buy('vesthelm'); else if (b.armor < 100) buy('vest'); }
     if (!T && b.inv.primary && !b.kit && b.money >= 400 && Math.random() < 0.7) buy('kit');
+    if (b.inv.primary && b.money >= 300) this.someNades(b, 1 + (Math.random() * 3 | 0));
   }
   // вид бомбы от первого лица: внизу перед камерой, клавиатурой к себе; при закладке опускается и «набирается код»
   poseView(wm, dt, k) {

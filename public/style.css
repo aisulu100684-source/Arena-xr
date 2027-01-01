@@ -110,6 +110,8 @@ kbd{display:inline-block;background:#1f2732;border:1px solid var(--line);border-
 #vignette{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,0,0,.65));transition:opacity .4s}
 #death-red{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(175,0,0,.42) 30%,rgba(110,0,0,.78));transition:opacity .3s}
 #death-red.on{opacity:1}
+#flash{position:fixed;inset:0;z-index:4;background:#fff;visibility:hidden;pointer-events:none}
+#flash canvas{width:100%;height:100%;display:block}
 #killfeed{position:absolute;right:18px;top:16px;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
 #killfeed div{background:rgba(0,0,0,.55);padding:4px 10px;border-radius:5px;font-size:14px}
 #killfeed .me{box-shadow:inset 0 0 0 1px var(--acc)}
@@ -161,6 +163,21 @@ html.touch-play #death-panel .dp-head{font-size:16px}
 .wc u svg{width:16px;height:16px;fill:#fff}
 .wc>*,.wc u svg{pointer-events:none}
 /* колесо выбора оружия — в центре вокруг прицела */
+/* гранаты — отдельная маленькая карточка у правого края */
+#ncard{position:absolute;right:0;bottom:calc(100% + 6px);box-sizing:border-box;width:96px;height:70px;border-radius:3px;background:rgba(20,23,27,.56);transition:background .1s linear}
+#ncard.none{display:none}
+#ncard.on{background:rgba(12,14,17,.8)}
+#ncard b{position:absolute;left:0;right:0;top:9%;height:54%;display:block}
+#ncard b svg{width:100%;height:100%;fill:#f2f4f6;display:block}
+#ncard p{position:absolute;left:0;right:0;bottom:9%;height:20%;margin:0;display:flex;justify-content:center;gap:5px}
+#ncard i{width:10px;height:100%;opacity:.5;display:block}
+#ncard i.on{opacity:1}
+#ncard i svg{width:100%;height:100%;fill:#fff;display:block}
+#ncard kbd{position:absolute;left:7px;top:6px;font:inherit;font-size:11px;font-weight:700;line-height:1;color:#b9c0c8;background:none;border:0;padding:0;box-shadow:none;min-width:0}
+#ncard *{pointer-events:none}
+html.touch-play #ncard{pointer-events:auto;touch-action:none;top:calc(100% + 5px);bottom:auto;width:80px;height:58px}
+html.touch-play #ncard::after{content:"";position:absolute;inset:-4px -12px -2px -10px}
+html.touch-play #ncard kbd{display:none}
 #wheel{position:absolute;left:50%;top:50%;width:66vh;height:66vh;transform:translate(-50%,-50%);opacity:0;visibility:hidden;transition:opacity .06s linear,visibility 0s .06s}
 #wheel.on{opacity:1;visibility:visible;transition:opacity .06s linear}
 #hud:has(#wheel.on) #center-msg{visibility:hidden}
@@ -236,7 +253,7 @@ html.touch #panel,html.touch #side,html.touch .rooms{touch-action:pan-y}
 /* HUD над слоем касаний, но пропускает касания — кроме полоски оружия */
 html.touch-play #hud{z-index:7}
 html.touch-play #weapon-bar{right:calc(12px + env(safe-area-inset-right));top:10px;bottom:auto}
-html.touch-play .wc{pointer-events:auto;width:204px;height:72px}
+html.touch-play .wc{pointer-events:auto;touch-action:none;width:204px;height:72px}
 html.touch-play .wc p{font-size:10.5px;line-height:13px}
 html.touch-play .wc>svg{top:25px;height:36px}
 html.touch-play .wc kbd{display:none}
@@ -384,13 +401,16 @@ html.touch-play #score-top{display:none}
 #bm-top i{white-space:nowrap}
 @media (max-width:1040px){body.bm #score-top{display:none}}
 @media (max-width:760px){#bm-top i::after{content:''}#bm-top i::before{content:'👤 '}}
-/* телефон: кнопки вида — под карточкой оружия */
+/* телефон: под карточкой оружия — гранаты, левее них кнопки вида */
+html.touch-play .t-light{right:calc(104px + env(safe-area-inset-right))}
+html.touch-play .t-hands{right:calc(156px + env(safe-area-inset-right))}
 html.touch-play .t-light,html.touch-play .t-hands{top:92px}
 @media (max-width:760px){
   html.touch-play .wc{width:158px;height:50px;padding:5px 8px}
   html.touch-play .wc p{font-size:8.5px;line-height:11px}
   html.touch-play .wc>svg{top:19px;height:24px}
   html.touch-play .t-light,html.touch-play .t-hands{top:66px}
+  html.touch-play #ncard{width:76px;height:46px}
   html.touch-play #killfeed{right:calc(182px + env(safe-area-inset-right))}
 }
 
@@ -401,8 +421,10 @@ html.touch-play .wc u svg{width:20px;height:20px}
   html.touch-play .wc{height:60px}
   html.touch-play .wc>svg{top:22px;height:30px}
   html.touch-play .t-light,html.touch-play .t-hands{top:74px;width:42px;height:42px}
+  html.touch-play #ncard{width:78px;height:43px;top:calc(100% + 4px)}
   html.touch-play .t-jump{bottom:184px}
 }
+@media (max-height:400px) and (max-width:760px){html.touch-play .t-jump{bottom:184px}}
 
 /* ===== выбор стороны (закладка бомбы) ===== */
 @font-face{font-family:'Sofia XC';font-weight:800;font-display:swap;src:url(assets/fonts/sofia-sans-extra-condensed-cyrillic-800-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}

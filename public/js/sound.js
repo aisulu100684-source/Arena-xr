@@ -1,9 +1,14 @@
 // Звук игры. Все записи лежат одним файлом assets/sounds/sfx.pack (сборка — scripts/sounds/build.py):
 // [длина заголовка, uint32 LE][JSON { имя: [смещение, длина, громкость] }][mp3 подряд].
 // «ak.0, ak.1, …» — варианты одного звука: каждый раз играет другой, поэтому очередь и шаги не звучат как заевшая пластинка.
-import { settings } from './settings.js?v=202701011529';
+import { settings } from './settings.js?v=202701011621';
 
-const PACK = 'assets/sounds/sfx.pack?v=4';
+const PACK = 'assets/sounds/sfx.pack?v=5';
+// событие гранаты → [запись, громкость, с какого расстояния стихает, где уже не слышно, крутизна, «воздух»]
+const NADE_SND = {
+  throw: ['nade_throw', 0.4, 2, 25], bounce: ['nade_bounce', 0.55, 2.4, 35], bottle: ['nade_clink', 0.5, 2.4, 30], he: ['nade_he', 1, 12, 200, 0.7, 60], flash: ['nade_flash', 1, 9, 140, 0.8, 50],
+  smoke_pop: ['nade_smoke', 0.8, 4, 60], smoke_hiss: ['nade_hiss', 0.4, 2.6, 30], glass: ['nade_glass', 0.9, 5, 70], inc: ['nade_inc', 0.9, 6, 80], ignite_big: ['nade_burn', 0.9, 5, 70], fire: ['nade_fire', 0.55, 3.2, 40], hiss: ['nade_out', 0.7, 3.5, 40], decoy_pop: ['nade_pop', 0.7, 5, 60],
+};
 // звуки, которые дал владелец игры (assets/sounds): попадание в голову и смерть. Шлем (hs_helmet) и урон от падения (fall_dmg)
 // лежат там же — fall_dmg подключим, когда в игре появится урон от падения
 const SAMPLES = { hsHit: 'hs_hit', hsKill: 'hs_kill', deathHead: 'death_head', death: 'death', hsHelmet: 'hs_helmet' };
@@ -110,6 +115,19 @@ export class Audio {
   zoom(on) { this.play('zoom', { vol: 0.3, rate: on ? 1 : 0.9 }); }
   // достать оружие
   draw(id) { const k = id === 'knife' ? 'draw_knife' : id === 'pistol' || id === 'c4' ? 'draw_pistol' : 'draw_rifle'; this.play(k, { vol: 0.42 }); }
+
+  // граната в мире: своя запись, громкость и дальность у каждого события
+  nadeAt(name, pos, listener, k = 1) {
+    const p = NADE_SND[name]; if (!p || !this.ctx) return; const d = pos.distanceTo(listener.pos); if (d > p[3]) return;
+    this.play(p[0], { vol: p[1] * k, vary: 0.04, pos, listener, ref: p[2], roll: p[4] ?? 1, air: p[5] ?? 30 });
+  }
+  // звон в ушах после вспышки: тонкий свист, остальное на это время глуше
+  ring(k) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, L = 1.2 + 3.2 * k, c = this.ctx;
+    for (const [f, v] of [[3150, 0.05], [4730, 0.02], [6300, 0.008]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * k, t + 0.03); g.gain.setTargetAtTime(0, t + L * 0.25, L * 0.24); o.connect(g).connect(this.master); o.start(t); o.stop(t + L * 1.6); }
+    const b = this.bus.gain; b.cancelScheduledValues(t); b.setValueAtTime(1, t + 0.12); b.linearRampToValueAtTime(1 - 0.75 * k, t + 0.3); b.setValueAtTime(1 - 0.75 * k, t + L * 0.35); b.linearRampToValueAtTime(1, t + L);
+  }
+  nade(name, id) { const k = this.sfx['nade_' + name + '_' + id] ? 'nade_' + name + '_' + id : 'nade_' + name; if (this.sfx[k]) this.play(k, { vol: 0.5 }); }
 
   // ---------- попадания ----------
   headshot(name) { this.sample(name, HS_VOL[name]); }

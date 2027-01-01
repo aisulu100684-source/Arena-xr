@@ -12,6 +12,7 @@ export const WEAPON_LIMITS = {
   shotgun: { max: 14 * 1.5, rpm: 75, pellets: 9 },
   sniper: { max: 115 * 2.5, rpm: 45, pellets: 1 },
   knife: { max: 180, rpm: 150, pellets: 1 },
+  he: { max: 98, rpm: 60, pellets: 1 }, molotov: { max: 8, rpm: 300, pellets: 1 }, incendiary: { max: 8, rpm: 300, pellets: 1 }, decoy: { max: 5, rpm: 60, pellets: 1 },   // гранаты
 };
 const SLOT_KEYS = ['optic', 'muzzle', 'under', 'side', 'skin', 'model', 'charm'];
 // карты, на которых можно играть онлайн (неизвестное имя — Спонза)
@@ -58,7 +59,7 @@ let p2pApi, p2pMod = null;
 /** Для индикатора в меню: null, если режим не P2P или модуль ещё не загружен. */
 export function netStatus() { return p2pMod ? p2pMod.p2pStatus() : null; }
 function getP2P() {
-  if (!p2pApi) p2pApi = import('./p2p.js?v=202701011529').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
+  if (!p2pApi) p2pApi = import('./p2p.js?v=202701011621').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
   return p2pApi;
 }
 // Какой онлайн использовать: свой сервер (server.js) или общий P2P-сервер.
@@ -313,6 +314,14 @@ class RoomTransport {
       case 'regen':
         if (me.al && me.hp < 100) { me.hp = Math.min(100, me.hp + Math.min(10, num(m.v))); this.mark('hp'); this.net.emit('hp', { t: 'hp', id: this.net.id, hp: me.hp }); }
         break;
+      case 'self': {   // своя граната: урон себе
+        const lim = WEAPON_LIMITS[m.w]; if (!me.al || !lim || !(m.dmg > 0)) break;
+        me.hp = Math.max(0, Math.round((me.hp - Math.min(m.dmg, lim.max)) * 10) / 10); this.mark('hp'); this.net.emit('dmg', { t: 'dmg', target: this.net.id, by: this.net.id, hp: me.hp, head: false });
+        if (me.hp > 0) break;
+        me.al = false; me.d++; me.kb = { q: this.q++, by: this.net.id, w: m.w, h: false }; this.mark('al', 'd', 'kb');
+        this.net.emit('kill', { t: 'kill', killer: this.net.id, victim: this.net.id, w: m.w, head: false, kills: me.k, deaths: me.d });
+        break;
+      }
       case 'fall':
         if (me.al) {
           me.al = false; me.hp = 0; me.d++; me.kb = { q: this.q++, by: this.net.id, w: 'fall', h: false };

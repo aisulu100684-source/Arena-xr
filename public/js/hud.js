@@ -1,9 +1,9 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202701011529';
-import { knifeName } from './knife.js?v=202701011529';
-import { SKIN_BY_ID, rarityOf } from './skins.js?v=202701011529';
-import { ICONS } from './icons.js?v=202701011529';
+import { WEAPONS, ATTACHMENTS } from './weapons.js?v=202701011621';
+import { knifeName } from './knife.js?v=202701011621';
+import { SKIN_BY_ID, rarityOf } from './skins.js?v=202701011621';
+import { ICONS } from './icons.js?v=202701011621';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,7 +44,7 @@ export class HUD {
     $('weapon-name').textContent = wname;
     const att = ['optic', 'muzzle', 'under', 'side'].map(s => cfg[s] && cfg[s] !== 'none' ? ATTACHMENTS[s][cfg[s]]?.name : null).filter(Boolean);
     $('att-line').textContent = att.join(' · ');
-    $('ammo-box').classList.toggle('noammo', !!(WEAPONS[id].melee || WEAPONS[id].bomb));   // у ножа и бомбы патронов нет
+    $('ammo-box').classList.toggle('noammo', !!(WEAPONS[id].melee || WEAPONS[id].bomb || WEAPONS[id].nade));   // у ножа и бомбы патронов нет
     this.weaponName = wname;
   }
   setKD(k, d) { $('kd').textContent = `Убийства ${k} · Смерти ${d}`; this.k = k; this.d = d; }
@@ -139,14 +139,16 @@ export class HUD {
   carry(n) { if (n === this._cr) return; this._cr = n; $('c4-ind').setAttribute('class', n ? (n > 1 ? 'on site' : 'on') : ''); }
   spec(t) { if (t === this._spec) return; this._spec = t; $('bm-spec').textContent = t; }
   // Оружие в руках — карточка: сверху «оружие | скин» (скин цветом редкости), в середине силуэт, снизу полоса цвета редкости.
-  // Остальные слоты — в колесе (wheel). list: [{ id, cfg, on }] — 1 основное, 2 пистолет, 3 нож, 4 бомба
+  // Остальные слоты — в колесе (wheel). list: [{ id, cfg, on }] — основное, пистолет, нож, бомба, дальше виды гранат (у них своя карточка и своё колесо)
   setSlots(list) {
     this.slotList = list.map((s) => {
       if (!s.id) return null;
+      if (WEAPONS[s.id].nade) return { on: s.on, bomb: true, key: s.key, name: WEAPONS[s.id].name, col: '#c9d1d9', skin: s.n > 1 ? '×' + s.n : '', icon: ICONS[s.id] };
       const knife = s.id === 'knife', bomb = s.id === 'c4', c = s.cfg || {}, stock = !c.skin || c.skin === 'default';
-      return { on: s.on, bomb, knife, name: knife && SKIN_BY_ID[c.skin]?.st ? '★ СтатТрек' : (knife && !stock ? '★ ' : '') + (knife ? stock ? knifeName(c) : knifeName(c).replace(/^Нож[- ]/, '') : WEAPONS[s.id].name), col: bomb ? '#ffb04a' : rarityOf(c.skin, s.id).color, skin: bomb ? 'Бомба' : SKIN_BY_ID[c.skin]?.name || 'Заводской',
+      return { on: s.on, key: s.key, bomb, knife, name: knife && SKIN_BY_ID[c.skin]?.st ? '★ СтатТрек' : (knife && !stock ? '★ ' : '') + (knife ? stock ? knifeName(c) : knifeName(c).replace(/^Нож[- ]/, '') : WEAPONS[s.id].name), col: bomb ? '#ffb04a' : rarityOf(c.skin, s.id).color, skin: bomb ? 'Бомба' : SKIN_BY_ID[c.skin]?.name || 'Заводской',
         icon: ICONS[knife ? c.model || 'butterfly' : s.id === 'pistol' ? c.model || 'deagle' : s.id] || ICONS.ak };
     });
+    this.nadeCard(list);
     const i = this.slotList.findIndex(s => s?.on), s = this.slotList[i], el = $('wcard'); if (!s) return;
     const key = [i, s.name, s.skin].join('|'); if (key === this._card) return;
     const first = !this._card; this._card = key;
@@ -154,7 +156,7 @@ export class HUD {
     const put = () => {
       const [w, h, d] = s.icon, svg = el.querySelector('svg');
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.firstElementChild.setAttribute('d', d);
-      el.querySelector('b').textContent = s.name; el.querySelector('em').textContent = s.skin; el.querySelector('kbd').textContent = i + 1;
+      el.querySelector('b').textContent = s.name; el.querySelector('em').textContent = s.skin; el.querySelector('p i').textContent = s.skin ? '|' : ''; el.querySelector('kbd').textContent = s.key;
       el.style.setProperty('--r', s.col); el.classList.toggle('c4', s.bomb); el.classList.toggle('kn', s.knife); el.classList.remove('off');
       // длинное название скина не обрезаем, а уменьшаем строку
       const p = el.querySelector('p'), em = el.querySelector('em'); p.style.fontSize = ''; const over = em.scrollWidth - em.clientWidth, W = p.clientWidth - parseFloat(getComputedStyle(p).paddingRight);
@@ -162,19 +164,35 @@ export class HUD {
     };
     clearTimeout(this._cardT); if (first) put(); else { el.classList.add('off'); this._cardT = setTimeout(put, 100); }
   }
-  // Колесо выбора: справа пистолет, снизу основное, слева нож, сверху бомба. sel — слот под пальцем (или -1)
+  // Карточка гранат: крупно — та, что в руках или достанется первой, под ней мелко все, что при себе
+  nadeCard(list) {
+    const L = list.slice(4), s = L.find(x => x.sel) || L[0], el = $('ncard'), key = s ? s.id + '|' + s.on + '|' + L.map(x => x.id + x.n).join() : '';
+    if (key === this._nc) return; this._nc = key; el.classList.toggle('none', !s); if (!s) return;
+    const ic = (id) => { const [w, h, d] = ICONS[id]; return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill-rule="evenodd" d="${d}"/></svg>`; };
+    el.classList.toggle('on', s.on); el.firstElementChild.innerHTML = ic(s.id);
+    el.children[1].innerHTML = L.map(x => `<i class="${x === s ? 'on' : ''}">${ic(x.id)}</i>`.repeat(x.n)).join('');
+  }
+  // Колесо выбора: справа пистолет, снизу основное, слева нож, сверху бомба; колесо гранат — поровну на каждый вид. sel — что под пальцем (или -1)
+  wheelSecs() {
+    const P = Math.PI, n = this.slotList.length - 4; if (!this.nadeWheel) return [[1, 0, P / 4], [0, P / 2, P / 4], [2, P, P / 4], [3, -P / 2, P / 4]];
+    return Array.from({ length: n }, (_, k) => [4 + k, -P / 2 + 2 * P * k / n, P / n]);
+  }
+  wheelAt(a) { let b = -1, bd = 9; for (const [i, c, q] of this.wheelSecs()) { const d = Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))); if (d <= q + 1e-6 && d < bd) { bd = d; b = i; } } return b; }
   wheel(open, sel = -1) {
     const el = $('wheel'), key = open ? sel : null; if (key === this._wheel) return; this._wheel = key;
     el.classList.toggle('on', !!open); if (!open) return;
-    const pt = (r, a) => (r * Math.cos(a)).toFixed(3) + ' ' + (r * Math.sin(a)).toFixed(3), q = Math.PI / 4, IN = 12.7;
-    el.innerHTML = [[1, 0], [0, 1], [2, 2], [3, 3]].map(([i, n]) => {
-      const s = this.slotList?.[i], on = i === sel && s, R = on ? 31 : 30.2, g = 0.12, a = n * 2 * q, da = g / R, db = g / IN;
+    const pt = (r, a) => (r * Math.cos(a)).toFixed(3) + ' ' + (r * Math.sin(a)).toFixed(3), IN = 12.7;
+    el.innerHTML = this.wheelSecs().map(([i, a, q]) => {
+      const s = this.slotList?.[i], on = i === sel && s, R = on ? 31 : 30.2, g = 0.12, da = g / R, db = g / IN;
       let o = `<path class="${on ? 'sel' : s ? 'full' : ''}" d="M${pt(R, a - q + da)}A${R} ${R} 0 0 1 ${pt(R, a + q - da)}L${pt(IN, a + q - db)}A${IN} ${IN} 0 0 0 ${pt(IN, a - q + db)}z"/>`;
       if (on) o += `<path class="arc" d="M${pt(IN, a - q)}A${IN} ${IN} 0 0 1 ${pt(IN, a + q)}"/>`;
-      if (s) { const [w, h, d] = s.icon, k = Math.min((n % 2 ? 15.5 : 13.6) / w, 8 / h) * (on ? 1.05 : 1); o += `<path class="ic" fill-rule="evenodd" transform="translate(${(21.6 * Math.cos(a) - w * k / 2).toFixed(2)} ${(21.6 * Math.sin(a) - h * k / 2).toFixed(2)}) scale(${k.toFixed(4)})" d="${d}"/>`; }
+      if (s) { const [w, h, d] = s.icon, k = Math.min((i > 2 ? 11 : i ? 13.6 : 15.5) / w, (i > 2 ? 11 : 8) / h) * (on ? 1.05 : 1); o += `<path class="ic" fill-rule="evenodd" transform="translate(${(21.6 * Math.cos(a) - w * k / 2).toFixed(2)} ${(21.6 * Math.sin(a) - h * k / 2).toFixed(2)}) scale(${k.toFixed(4)})" d="${d}"/>`; }
       return o;
     }).join('');
   }
+  // вспышка: a — сила белого, g — насколько виден застывший кадр
+  flash(a, g = 0) { const el = $('flash'); el.style.visibility = a > 0.003 ? 'visible' : 'hidden'; el.style.opacity = a; if (a) el.firstElementChild.style.opacity = (1 - g) * 0.55; }
+  flashShot(src) { const c = $('flash').firstElementChild; c.width = 480; c.height = Math.max(1, Math.round(480 * src.height / src.width)); try { c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); } catch { } }
   teamBoard(show, rows, info) {
     const el = $('bm-board');
     if (!show) { el.classList.add('hidden'); this._board = ''; return; }

@@ -1,9 +1,9 @@
 // Боты для одиночной игры: ходят по карте, ищут врагов в прямой видимости и стреляют.
 import * as THREE from 'three';
-import { Avatar } from './avatar.js?v=202701011529';
-import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202701011529';
-import { CHARMS } from './charms.js?v=202701011529';
-import { randomSkin } from './skins.js?v=202701011529';
+import { Avatar } from './avatar.js?v=202701011621';
+import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202701011621';
+import { CHARMS } from './charms.js?v=202701011621';
+import { randomSkin } from './skins.js?v=202701011621';
 
 export const BOT_NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
 const DIFF = [
@@ -106,6 +106,7 @@ export class Bot {
   // чтобы бот не «видел» сквозь щели. Возвращает видимую точку для прицеливания (или null).
   visibleAim(e, out) {
     this.eye(_a); e.chest(_c);
+    if (this.world.smoke?.(_a, _c)) return null;   // за дымом не видно
     const base = e.pos.y, ch = _c.y - base, hs = [ch, ch + 0.42, ch * 0.62, 0.45];
     let n = 0, first = -1; this.headVis = false;
     for (let i = 0; i < 4; i++) {
@@ -148,7 +149,7 @@ export class Bot {
     this.thinkT = (this.thinkT || 0) - dt;
     if (this.thinkT <= 0) {
       this.thinkT = 0.15 + Math.random() * 0.1;
-      const t = this.findTarget();
+      const t = now < (this.blindT || 0) ? null : this.findTarget();   // ослеплён вспышкой
       if (t !== this.target) { this.target = t; this.seenT = 0; }
       if (t) this.lastSeen = t.pos.clone();
     }
@@ -229,6 +230,9 @@ export class Bot {
       if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) this.ammo = this.stats.mag; }
       else if (this.ammo < this.stats.mag * 0.5) this.reloadT = this.wd.reload;
     }
+    // огонь: из него выбегает, в чужой не заходит
+    const fire = this.world.hot?.(this.pos, 0.7);
+    if (fire && !(plan && (plan.frozen || plan.busy))) { _d.subVectors(this.pos, fire.p); _d.y = 0; const l = _d.length(); if (l > 1e-3) _d.divideScalar(l); else _d.set(1, 0, 0); if (l < 2.9) { wishX = _d.x * sp; wishZ = _d.z * sp; } else { const w = wishX * _d.x + wishZ * _d.z; if (w < 0) { wishX -= _d.x * w; wishZ -= _d.z * w; } } }
     // физика
     const k = 1 - Math.exp(-(this.onGround ? 10 : 2) * dt);
     this.vel.x += (wishX - this.vel.x) * k; this.vel.z += (wishZ - this.vel.z) * k; this.vel.y -= 22 * dt;

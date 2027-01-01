@@ -1,6 +1,7 @@
 // Деньги и магазин — общие для режимов «Закладка бомбы» (bomb.js) и «Каждый сам за себя» (класс FfaMode ниже).
-import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202701011529';
-import { randomSkin } from './skins.js?v=202701011529';
+import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202701011621';
+import { NADE, NADE_MAX } from './nades.js?v=202701011621';
+import { randomSkin } from './skins.js?v=202701011621';
 
 export const ECON = { start: 800, max: 16000, win: 3250, winObj: 3500, lossBase: 1400, lossStep: 500, lossMax: 4, lossStart: 1, plant: 300, defuse: 300, plantedLoss: 600 };
 const KILL_REWARD = { knife: 1500, shotgun: 900, smg: 600, sniper: 100 };   // остальное оружие — $300
@@ -14,6 +15,7 @@ export const SHOP = [
   { cat: 'Тяжёлое', items: [{ id: 'shotgun', kind: 'primary', price: 1050 }] },
   { cat: 'Винтовки', items: [{ id: 'ak', kind: 'primary', price: 2700, team: 'T' }, { id: 'm4', kind: 'primary', price: 2900, team: 'CT' }, { id: 'sniper', kind: 'primary', price: 4750 }] },
   { cat: 'Снаряжение', items: [{ id: 'vest', kind: 'gear', price: 650, name: 'Бронежилет' }, { id: 'vesthelm', kind: 'gear', price: 1000, name: 'Бронежилет и шлем' }, { id: 'kit', kind: 'gear', price: 400, team: 'CT', mode: 'bomb', name: 'Набор сапёра' }] },
+  { cat: 'Гранаты', items: ['flash', 'smoke', 'he', 'molotov', 'incendiary', 'decoy'].map((id) => ({ id, kind: 'nade', price: NADE[id].price, team: NADE[id].team })) },
 ];
 const ITEMS = Object.fromEntries(SHOP.flatMap(c => c.items).map(i => [i.id, i]));
 
@@ -24,7 +26,7 @@ export class BuyMode {
   slots() { return [this.ctx.me.inv?.primary || null, 'pistol', 'knife']; }
 
   // ---------- деньги и снаряжение ----------
-  resetEnt(e) { e.inv = { primary: null, pistol: this.defPistol(e) }; e.armor = 0; e.helmet = false; e.kit = false; }
+  resetEnt(e) { e.inv = { primary: null, pistol: this.defPistol(e), nades: [] }; e.armor = 0; e.helmet = false; e.kit = false; }
   pay(e, amount) {
     const add = Math.min(amount, ECON.max - e.money);   // выше $16 000 деньги просто не прибавляются
     e.money += add;
@@ -51,19 +53,23 @@ export class BuyMode {
     if (!this.sold(it, e)) return null;
     if (it.kind === 'primary') return e.inv.primary === it.id ? null : it.price;
     if (it.kind === 'pistol') return e.inv.pistol === (it.model || this.defPistol(e)) ? null : it.price;
+    if (it.kind === 'nade') return e.inv.nades.filter((x) => x === it.id).length >= NADE[it.id].max ? null : it.price;
     if (it.id === 'vest') return e.armor >= 100 ? null : it.price;
     if (it.id === 'vesthelm') return e.armor >= 100 && e.helmet ? null : e.armor >= 100 ? 350 : e.helmet ? 650 : it.price;
     if (it.id === 'kit') return e.kit ? null : it.price;
     return it.price;
   }
+  // гранат при себе не больше четырёх
+  full(it, e) { return it.kind === 'nade' && e.inv.nades.length >= NADE_MAX; }
   buy(id, e) {
     const it = ITEMS[id]; if (!it || !this.canBuy(e)) return false;
     const price = this.priceOf(it, e);
-    if (price == null || e.money < price) return false;
+    if (price == null || e.money < price || this.full(it, e)) return false;
     e.money -= price;
     if (e.inv.gear) delete e.inv.gear[it.kind];   // купленное — со своим скином, а не с подобранным
     if (it.kind === 'primary') e.inv.primary = it.id;
     else if (it.kind === 'pistol') e.inv.pistol = it.model || this.defPistol(e);
+    else if (it.kind === 'nade') e.inv.nades.push(it.id);
     else if (it.id === 'vest') e.armor = 100;
     else if (it.id === 'vesthelm') { e.armor = 100; e.helmet = true; }
     else if (it.id === 'kit') e.kit = true;
@@ -119,7 +125,7 @@ export class BuyMode {
     ui.cats.innerHTML = SHOP.map((cat) => {
       const items = cat.items.filter(it => this.sold(it, me));
       return items.length ? `<div class="buy-cat"><h4>${cat.cat}</h4>${items.map((it) => {
-        const p = this.priceOf(it, me), owned = p == null, poor = !owned && me.money < p;
+        const p = this.priceOf(it, me), owned = p == null, poor = !owned && (me.money < p || this.full(it, me));
         return `<button type="button" data-buy="${it.id}" class="buy-item${owned ? ' owned' : ''}${poor ? ' poor' : ''}" ${owned || poor ? 'disabled' : ''}>
           <span>${this.itemName(it, me)}</span><b>${owned ? 'есть' : '$' + p}</b></button>`;
       }).join('')}</div>` : '';
@@ -131,6 +137,8 @@ export class BuyMode {
     this.ctx.hud.canBuy(ok);
     if (this.buyOpen) { if (ok) this.renderBuy(); else this.closeBuy(false); }
   }
+  // случайные гранаты, не больше n (боты и VR)
+  someNades(e, n) { const L = ['he', 'flash', 'smoke', e.team === 'CT' ? 'incendiary' : 'molotov', 'decoy'], W = [3, 2.5, 2, 2.5, 0.4]; while (n-- > 0 && L.length) { let r = Math.random() * W.reduce((a, b) => a + b, 0), i = 0; while ((r -= W[i]) > 0 && i < L.length - 1) i++; this.buy(L[i], e); L.splice(i, 1); W.splice(i, 1); } }
   // бот берёт в руки то, что купил
   armBot(b) {
     const id = b.inv.primary || 'pistol', model = id === 'pistol' ? b.inv.pistol : undefined, wm = wdef(id, { model }).model;
@@ -144,7 +152,7 @@ export class BuyMode {
 // Покупать можно где угодно, пока жив. Боты после гибели покупают всё заново.
 export class FfaMode extends BuyMode {
   mode = 'ffa';
-  note = 'Купленное оружие остаётся и после гибели, броню нужно покупать заново. Деньги после гибели снова $16 000.';
+  note = 'Купленное оружие остаётся и после гибели, броню и гранаты нужно покупать заново. Деньги после гибели снова $16 000.';
   defPistol(e) { return e.isMe ? this.ctx.myPistol() : (e.pist ??= Math.random() < 0.5 ? 'glock' : 'usp'); }
   canBuy(e) { return this.active && e.alive; }
   whyNot() { return ''; }
@@ -169,7 +177,7 @@ export class FfaMode extends BuyMode {
   // игрок появился: оружие прежнее, деньги полные, брони нет
   spawnMe() {
     const me = this.ctx.me;
-    me.money = ECON.max; me.armor = 0; me.helmet = false;
+    me.money = ECON.max; me.armor = 0; me.helmet = false; me.inv.nades = [];
     if (this.vr) this.auto(me);   // меню в очках не открыть — закупка сама
     this.syncMe(me.inv.primary || 'pistol');
   }
@@ -181,6 +189,6 @@ export class FfaMode extends BuyMode {
   auto(e) {
     const r = Math.random();
     if (!e.inv.primary) this.buy(e.isMe ? this.ctx.myPrimary() : r < 0.2 ? 'sniper' : r < 0.5 ? 'ak' : r < 0.8 ? 'm4' : r < 0.9 ? 'smg' : 'shotgun', e);
-    this.buy('vesthelm', e);
+    this.buy('vesthelm', e); this.someNades(e, e.isMe ? 4 : Math.random() * 3 | 0);
   }
 }

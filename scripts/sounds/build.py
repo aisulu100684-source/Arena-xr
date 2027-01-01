@@ -140,6 +140,51 @@ debris = norm(fftconvolve(debris, (np.exp(-np.arange(1500) / 240))[:, None], axe
 boom = mix((bang, 1, 0), (norm(src(X + '100-CC0-SFX_0/explosion.ogg')), .6, 0), (rumble, .85, 0), (debris, .16, 0), (tone(95, 27, 1.1, .36), 1.0, 0))
 add('c4_boom.0', fade(limit(soft(norm(space(boom, 1.6, .16, 80, 2600)[:int(3.8 * SR)], 1), 2.4), .95), .0005, .9), None, 128, False)
 
+# ---------- гранаты и оружие на земле ----------
+# металл, стекло, взрыв — CC0 записи; огонь, шипение дыма и хлопок вспышки собраны здесь из шума
+M1, TD = X + '100-CC0-SFX_0/', X2 + 'superpowers-asset-packs-soundeffects_2/sound effects/'
+hitm = lambda f, r=1, lo=90, hi=None, s=.5: (lambda x: norm(fade(filt(pitch(x[max(0, onset(x, .15) - 40):][:int(s * r * SR)], r), lo, hi), .0005, .08)))(src(f))
+env = lambda n, a, d: np.minimum(1, np.arange(n) / SR / a)[:, None] * np.exp(-np.arange(n) / SR / d)[:, None]
+def crackle(sec, seed, rate=38, lo=700, hi=7000):        # треск: редкие короткие щелчки разной силы
+    r = np.random.default_rng(seed); n = int(sec * SR); o = np.zeros((n, 2))
+    for _ in range(int(sec * rate)):
+        i = r.integers(0, n - 900); L = r.integers(60, 700); a = r.pareto(2.2) * .16 + .03; c = r.normal(size=(L, 1)) * np.exp(-np.arange(L) / (L * .2))[:, None]; o[i:i + L] += c * min(a, 1.2) * np.array([[r.uniform(.5, 1), r.uniform(.5, 1)]])
+    return filt(o, lo, hi)
+def flame(sec, seed, lo=55, hi=700):                     # гул пламени: низкий шум, который дышит
+    n = noise(sec, seed); t = np.arange(len(n)) / SR; r = np.random.default_rng(seed + 1); w = np.interp(t, np.linspace(0, sec, int(sec * 9) + 2), r.uniform(.45, 1, int(sec * 9) + 2)); return norm(filt(n, lo, hi)) * w[:, None]
+add('wpn_drop.0', part(mix((hitm(M1 + 'metal_03.ogg', .8), .8, 0), (norm(filt(pitch(stone, .9), 90, 5000)), .8, 0), (hitm(M1 + 'metal_07.ogg', .95), .45, .13), (thud(.7, 150)[0], .8, 0))), .85)
+add('wpn_drop.1', part(mix((hitm(M1 + 'metal_05.ogg', .75), .8, 0), (norm(filt(pitch(stone, 1), 90, 5000)), .8, 0), (hitm(M1 + 'metal_09.ogg', .9), .4, .16), (thud(.7, 140)[0], .8, 0))), .85)
+add('nade_draw.0', mix((c(CL, 2.05, 2.4, 260, 9000, a=.02, b=.1), .6, 0), (part(gear(9.62, 9.8, 1.2)), .35, .09)))
+add('nade_draw_molotov.0', mix((c(CL, 2.05, 2.4, 260, 9000, a=.02, b=.1), .6, 0), (hitm(M1 + 'glass_01.ogg', .85, 300), .22, .12)))
+add('nade_pin.0', part(mix((c(E3, 5.09, 5.2, 700, r=1.3), .8, 0), (hitm(M1 + 'metal_10.ogg', 1.9, 1500, s=.25), .5, .05), (c(E3, 4.32, 4.42, 900, r=1.4), .6, .11))), .8)
+add('nade_throw.0', whoosh(.3, 260, 1700, 31), .8); add('nade_throw.1', whoosh(.27, 300, 2000, 32), .8)
+add('nade_toss.0', whoosh(.2, 500, 1500, 33) * .8, .5); add('nade_catch.0', part(mix((c(CL, .15, .4, 200, 6000, a=.004, b=.1), .6, 0), (thud(.5, 230, .06)[0], .6, 0), (c(E3, 6.4, 6.6, 300, r=1.2), .35, .005))), .75)
+add('nade_rattle.0', part(mix(*[(hitm(M1 + 'metal_12.ogg', 1.5 + .12 * k, 900, s=.12), .6 - .1 * (k % 2), .07 * k) for k in range(5)])), .7)
+add('nade_lid.0', part(mix((c(E3, 7.97, 8.1, 1200, r=1.5), .9, 0), (hitm(M1 + 'metal_11.ogg', 2.2, 2500, s=.2), .35, .008))), .75)
+n_ = noise(.16, 41); add('nade_flick.0', mix((filt(n_, 2500, 12000) * env(len(n_), .004, .03), 1.2, 0), (c(E3, 9.63, 9.78, 900, r=1.4), .5, 0)), .7)
+n_ = flame(.9, 42, 120, 1600); add('nade_ignite.0', mix((n_ * env(len(n_), .05, .25), 1, 0), (crackle(.9, 43, 20), .6, 0)), .75)
+for i, (f, r) in enumerate((('metal_01', 1.25), ('metal_04', 1.35), ('metal_08', 1.2))): add(f'nade_bounce.{i}', part(mix((hitm(M1 + f + '.ogg', r, 250, s=.3), .75, 0), (norm(filt(pitch(stone, 1.35), 140, 7000)), .7, 0))), .85)
+for i, f in enumerate(('glass_02', 'glass_03')): add(f'nade_clink.{i}', part(mix((hitm(M1 + f + '.ogg', .85, 300, s=.3), .8, 0), (norm(filt(pitch(stone, 1.3), 140, 6000)), .4, 0))), .8)
+def blast(v, seed):   # осколочная: резкий треск, плотный низ, осыпь
+    b = norm(src(Q + v)); t = np.arange(int(2.6 * SR)) / SR; low = norm(filt(noise(2.6, seed), 30, 260, 2)) * (np.exp(-t / .42) * np.minimum(1, t / .01))[:, None]; cr = filt(noise(.09, seed + 1), 900, 15000) * env(int(.09 * SR), .0004, .014)
+    dr = crackle(2.6, seed + 2, 60, 900, 6000) * (np.exp(-t / .6) * np.clip((t - .2) / .3, 0, 1))[:, None]
+    x = mix((b[max(0, onset(b, .2) - 30):], 1, 0), (norm(src(M1 + 'explosion.ogg')), .7, 0), (low, .8, 0), (cr, 2.4, 0), (dr, .3, 0), (tone(120, 34, .7, .2), .9, 0)); return fade(limit(soft(norm(space(x, 1.3, .15, 90, 3000)[:int(2.8 * SR)], 1), 2.3), .95), .0004, .8)
+add('nade_he.0', blast('grenade.ogg', 51), None, 112); add('nade_he.1', blast('grenade3.ogg', 56), None, 112)
+n_ = noise(.5, 61); fb = mix((filt(n_, 300, 16000) * env(len(n_), .0003, .035), 3, 0), (body(BG + 'shot_01.ogg'), .8, 0), (tone(210, 60, .3, .06), 1, 0), (filt(noise(.8, 62), 200, 2500) * env(int(.8 * SR), .002, .13), 1.1, 0))
+add('nade_flash.0', fade(limit(soft(norm(space(fb, 1.3, .2, 300, 5000), 1), 2.6), .95)[:int(1.8 * SR)], .0003, .6), None, 112)
+n_ = noise(2.2, 63); t = np.arange(len(n_)) / SR; hs = norm(filt(n_, 1400, 9000)) * (np.minimum(1, t / .03) * (.3 + .7 * np.exp(-t / .5)))[:, None] + norm(filt(noise(2.2, 64), 120, 900)) * (np.exp(-t / .3) * .7)[:, None]
+add('nade_smoke.0', fade(mix((hs, .8, .02), (tone(260, 80, .16, .04), .9, 0), (filt(noise(.06, 65), 800, 12000) * env(int(.06 * SR), .0004, .012), 2, 0)), .0004, .7), .9)
+n_ = noise(1.5, 66); t = np.linspace(0, 1, len(n_)); add('nade_hiss.0', norm(filt(n_, 1800, 9500)) * (np.sin(np.pi * t) ** .6)[:, None], .7, 80)
+gb = norm(src(TD + 'western-fps-2d/glass-breaking-2.ogg')[:int(1.3 * SR)])
+add('nade_glass.0', part(mix((gb, .9, 0), (hitm(M1 + 'glass_05.ogg', 1, 200, s=.9), .6, .01), (norm(filt(pitch(stone, 1.1), 120, 6000)), .5, 0))), .9)
+n_ = flame(1.3, 67, 90, 2600); wf = n_ * env(len(n_), .04, .38)
+add('nade_burn.0', fade(soft(mix((wf, 1.2, 0), (tone(90, 42, .5, .17), .7, .02), (crackle(1.5, 68, 45), .5, .1)), 1.5), .002, .4), .9)
+add('nade_inc.0', fade(mix((filt(noise(.3, 69), 400, 14000) * env(int(.3 * SR), .0004, .03), 2.2, 0), (tone(200, 60, .25, .06), .9, 0), (wf, 1, .02), (hs[:int(1.2 * SR)], .25, .03)), .0004, .4), .9)
+t = np.arange(int(2.1 * SR)) / SR; lp = (np.clip(t / .45, 0, 1) * np.clip((2.1 - t) / .6, 0, 1))[:, None]
+for i in range(3): add(f'nade_fire.{i}', soft(mix((flame(2.1, 70 + i * 3), .8, 0), (norm(filt(noise(2.1, 71 + i * 3), 500, 3200)), .12, 0), (crackle(2.1, 72 + i * 3, 42), .8, 0)), 1.3) * lp, .85, 80)
+n_ = noise(1.3, 80); add('nade_out.0', norm(filt(n_, 1500, 9000)) * env(len(n_), .03, .32), .8)
+n_ = noise(.3, 81); add('nade_pop.0', fade(soft(mix((filt(n_, 300, 12000) * env(len(n_), .0004, .03), 2, 0), (tone(240, 70, .2, .045), 1, 0), (norm(src(M1 + 'explosion.ogg'))[:int(.4 * SR)], .5, 0)), 1.6), .0004, .1), .9)
+
 # ---------- упаковка ----------
 def level(x): return max(np.sqrt((x[i:i + 2400] ** 2).mean()) for i in range(0, max(1, len(x) - 1200), 1200))   # громкость самых громких 50 мс
 head, body = {}, b''
@@ -147,7 +192,8 @@ for name, (x, k, m) in S.items():
     assert np.isfinite(x).all(), name
     b = mp3(x, k, m); g = 1.0
     # громкость выравниваем здесь, баланс между звуками задаёт sound.js
-    if m: g = min(4 if name.startswith('whiz') else 1.6, .2 / level(x))
+    if name.startswith(('nade_he', 'nade_flash')): g = 1.0
+    elif m: g = min(4 if name.startswith('whiz') else 1.6, .2 / level(x))
     elif not name.startswith(('swing', 'c4')): g = min(1.4, max(.6, .26 / level(x)))
     head[name] = [len(body), len(b), round(float(g), 3)]; body += b
     if OUT: os.makedirs(OUT, exist_ok=True); sf.write(f'{OUT}/{name}.wav', x, SR)

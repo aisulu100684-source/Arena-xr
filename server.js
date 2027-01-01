@@ -30,6 +30,7 @@ const WEAPON_LIMITS = {
   shotgun: { max: 14 * 1.5, rpm: 75, pellets: 9 },
   sniper: { max: 115 * 2.5, rpm: 45, pellets: 1 },
   knife: { max: 180, rpm: 150, pellets: 1 },
+  he: { max: 98, rpm: 60, pellets: 1 }, molotov: { max: 8, rpm: 300, pellets: 1 }, incendiary: { max: 8, rpm: 300, pellets: 1 }, decoy: { max: 5, rpm: 60, pellets: 1 },   // гранаты
 };
 
 // ---------- Комнаты ----------
@@ -125,6 +126,12 @@ function handleConnection(ws) {
         break;
       case 'regen':
         if (me.alive && me.hp < 100) { me.hp = Math.min(100, me.hp + Math.min(10, +m.v || 0)); broadcast(room, { t: 'hp', id: me.id, hp: me.hp }); }
+        break;
+      case 'self': // своя граната: урон себе
+        if (me.alive && WEAPON_LIMITS[m.w] && +m.dmg > 0) {
+          me.hp = Math.max(0, me.hp - Math.min(+m.dmg, WEAPON_LIMITS[m.w].max)); broadcast(room, { t: 'dmg', target: me.id, by: me.id, hp: me.hp, head: false });
+          if (me.hp <= 0) { me.alive = false; me.deaths++; broadcast(room, { t: 'kill', killer: me.id, victim: me.id, w: m.w, head: false, kills: me.kills, deaths: me.deaths }); }
+        }
         break;
       case 'fall': // падение за карту
         if (me.alive) { me.alive = false; me.hp = 0; me.deaths++; broadcast(room, { t: 'kill', killer: me.id, victim: me.id, w: 'fall', head: false, kills: me.kills, deaths: me.deaths }); }

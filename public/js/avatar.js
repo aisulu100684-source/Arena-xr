@@ -2,9 +2,10 @@
 // руки держат оружие через IK, корпус наклоняется по направлению взгляда, хитбоксы, ник.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202701011529';
-import { buildWeapon, disposeWeapon, WEAPONS } from './weapons.js?v=202701011529';
-import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr, setSoldierCamo } from './charmat.js?v=202701011529';
+import { assets } from './assets.js?v=202701011621';
+import { buildWeapon, disposeWeapon, WEAPONS, NADE_IDS } from './weapons.js?v=202701011621';
+import { buildNade } from './nademodels.js?v=202701011621';
+import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr, setSoldierCamo } from './charmat.js?v=202701011621';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _seg = new THREE.Line3(), _cp = new THREE.Vector3(), _rp = new THREE.Vector3();
 const _sa = new THREE.Vector3(), _sb = new THREE.Vector3();
@@ -70,6 +71,11 @@ function blobShadow() {
   const m = new THREE.Mesh(_blob.geo, _blob.mat); m.position.y = 0.025; m.renderOrder = 1; return m;
 }
 
+// граната в правой руке у бойца (левая свободна)
+function heldNade(id) {
+  const group = new THREE.Group(), m = buildNade(id, true), at = (y) => { const o = new THREE.Object3D(); o.position.y = y; group.add(o); return o; }; m.scale.setScalar(1.15); m.rotation.y = -0.8; group.add(m);
+  return { group, gripR: new THREE.Vector3(0, -0.02, 0), gripMarkerR: at(-0.02), muzzle: at(0.1) };
+}
 export class Avatar {
   constructor(scene, { name = 'Игрок', bot = false, envMap = null, camo = null, tagColor = null } = {}) {
     this.scene = scene; this.envMap = envMap; this.bot = bot; this.name = name;
@@ -134,11 +140,11 @@ export class Avatar {
     if (this.weaponKey === key) return;
     this.weaponKey = key;
     disposeWeapon(this.weapon);
-    this.weapon = buildWeapon(id, cfg, { lite: true, envMap: this.envMap });
+    this.weapon = NADE_IDS.includes(id) ? heldNade(id) : buildWeapon(id, cfg, { lite: true, envMap: this.envMap });
     this.weaponId = id;
     const g = this.weapon.group;
     // ствол по +Z — туда смотрит модель; нож — остриём вперёд и чуть вверх, как в боевой стойке
-    const pistol = id === 'pistol', knife = id === 'knife';
+    const pistol = id === 'pistol' || NADE_IDS.includes(id), knife = id === 'knife';
     g.rotation.set(knife ? -0.35 : 0, Math.PI, knife ? 0.25 : 0);
     if (knife) g.scale.setScalar(1.3); // иначе издалека нож не разглядеть
     // рукоять — в точку правой кисти относительно плеча

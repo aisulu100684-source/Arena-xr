@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Arena XR — шутер для Meta Quest 3 и ПК</title>
-<meta name="arena-ver" content="202701011529">
-<link rel="stylesheet" href="style.css?v=202701011529">
+<meta name="arena-ver" content="202701011621">
+<link rel="stylesheet" href="style.css?v=202701011621">
 <script type="importmap">
 {
   "imports": {
@@ -20,6 +20,7 @@
 <canvas id="c"></canvas>
 
 <!-- ===== HUD (ПК) ===== -->
+<div id="flash"><canvas width="2" height="2"></canvas></div>
 <div id="hud" class="hidden">
   <div id="crosshair"><i></i><i></i><i></i><i></i></div>
   <div id="hitmarker"></div>
@@ -38,7 +39,7 @@
     <div id="ammo-box"><div id="weapon-name">—</div><div><span id="ammo-num">0</span><span id="ammo-max">/0</span></div><div id="att-line"></div></div>
   </div>
   <div id="score-top"><span id="kd">0 / 0</span><span id="ping"></span><span id="fps"></span></div>
-  <div id="weapon-bar"><div class="wc" id="wcard"><p><b></b><i>|</i><em></em></p><svg aria-hidden="true"><path fill-rule="evenodd"/></svg><kbd></kbd><u title="Перезарядка (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></u></div></div>
+  <div id="weapon-bar"><div class="wc" id="wcard"><p><b></b><i>|</i><em></em></p><svg aria-hidden="true"><path fill-rule="evenodd"/></svg><kbd></kbd><u title="Перезарядка (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></u></div><div id="ncard" class="none"><b></b><p></p><kbd>4</kbd></div></div>
   <svg id="wheel" viewBox="-33 -33 66 66" aria-hidden="true"></svg>
   <div id="scoreboard" class="hidden"><h3>Счёт</h3><table><thead><tr><th>Игрок</th><th>Убийства</th><th>Смерти</th></tr></thead><tbody id="sb-body"></tbody></table></div>
   <div id="click-to-play" class="hidden">Нажмите, чтобы играть</div>
@@ -211,7 +212,7 @@
 </div>
 
 <div id="toast"></div>
-<script src="config.js?v=202701011529"></script>
-<script type="module" src="js/main.js?v=202701011529"></script>
+<script src="config.js?v=202701011621"></script>
+<script type="module" src="js/main.js?v=202701011621"></script>
 </body>
 </html>

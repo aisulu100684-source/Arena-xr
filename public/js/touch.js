@@ -2,7 +2,9 @@
 // Левая половина экрана — плавающий джойстик (дотянуть до края вперёд = бег),
 // правая — обзор пальцем. Кнопка огня тоже поворачивает камеру, пока палец на ней.
 
+import { NADE_IDS } from './weapons.js?v=202701011621';
 const CART = '<svg viewBox="0 0 24 22.5" aria-hidden="true"><path d="M0 1.25H4.6L7.5 5.1H22.5L20.7 12.6H8" fill="none" stroke="#fff" stroke-width="2.45"/><path d="M7.2 14.8h14v2.45h-14z" fill="#fff"/><circle cx="9.9" cy="20.2" r="2.25" fill="#fff"/><circle cx="18.5" cy="20.2" r="2.25" fill="#fff"/></svg>';
+const LOB = '<svg viewBox="0 0 24 24" width="27" height="27" aria-hidden="true"><path d="M3 19C5 8 13 5 19 13" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="3.4 2.4"/><circle cx="19" cy="16.5" r="3.6" fill="#fff"/></svg>';
 const BTNS = [
   // id, подпись, класс позиции, режим: hold — пока держишь, toggle — переключатель, tap — одно нажатие
   ['fire', '', 'fire', 'hold'],
@@ -48,24 +50,25 @@ export class TouchControls {
     root.addEventListener('contextmenu', (e) => e.preventDefault());
 
     // карточка оружия: касание — перезарядка или осмотр; удержать — колесо, вести палец к нужному и отпустить
-    const card = document.getElementById('wcard'); let w = null;
+    // карточка гранат: касание — достать, ещё раз — следующая; удержать — колесо только из гранат
+    for (const [card, nade] of [[document.getElementById('wcard'), false], [document.getElementById('ncard'), true]]) { let w = null;
     const find = (e) => [...e.changedTouches].find(t => t.identifier === w?.id);
     card?.addEventListener('touchstart', (e) => {
       if (!this.active) return;
       e.preventDefault();
       if (w) return; const t = e.changedTouches[0];
-      w = { id: t.identifier, x: t.clientX, y: t.clientY, t0: e.timeStamp, open: false }; w.T = setTimeout(() => { w.open = !!this.cb.wheel?.(true); }, 180);
+      w = { id: t.identifier, x: t.clientX, y: t.clientY, t0: e.timeStamp, open: false }; w.T = setTimeout(() => { w.open = !!this.cb.wheel?.(true, false, nade); }, 180);
     }, opt);
     card?.addEventListener('touchmove', (e) => {
       const t = find(e); if (!t) return; e.preventDefault();
       const dx = t.clientX - w.x, dy = t.clientY - w.y;
       if (Math.hypot(dx, dy) > 16) w.moved = true;
-      if (!w.open && w.moved) { clearTimeout(w.T); w.open = !!this.cb.wheel?.(true); }
+      if (!w.open && w.moved) { clearTimeout(w.T); w.open = !!this.cb.wheel?.(true, false, nade); }
       if (w.open) this.cb.wheelMove?.(dx, dy, 16);
     }, opt);
     const up = (e) => { if (!find(e)) return; e.preventDefault(); clearTimeout(w.T); const ok = e.type === 'touchend', tap = ok && !w.moved && e.timeStamp - w.t0 < 230;   // время касания, а не таймера: в просевшем кадре колесо могло успеть открыться
-      if (w.open) this.cb.wheel?.(false, ok && !tap); if (tap || (ok && !w.open)) this.cb.tap?.(); w = null; };
-    card?.addEventListener('touchend', up, opt); card?.addEventListener('touchcancel', up, opt);
+      if (w.open) this.cb.wheel?.(false, ok && !tap); if (tap || (ok && !w.open)) nade ? this.cb.nade?.() : this.cb.tap?.(); w = null; };
+    card?.addEventListener('touchend', up, opt); card?.addEventListener('touchcancel', up, opt); }
     // жесты браузера (масштаб двумя пальцами, двойной тап) в игре не нужны
     document.addEventListener('gesturestart', (e) => e.preventDefault());
     this.rotate = document.getElementById('rotate-hint');
@@ -93,8 +96,8 @@ export class TouchControls {
   }
   // оружие в руках: прицел есть только у AWP, с ножом та же кнопка — сильный удар; при смене оружия прицел снимается
   setWeapon(id) {
-    this.stab = id === 'knife'; this.unscope();
-    this.btn.ads.textContent = this.stab ? '🗡' : '◎';
+    const nade = NADE_IDS.includes(id); this.stab = id === 'knife' || nade; this.unscope();   // граната: огонь — бросок, эта кнопка — бросок снизу (обе — средний)
+    if (nade) this.btn.ads.innerHTML = LOB; else this.btn.ads.textContent = this.stab ? '🗡' : '◎';
     this.btn.ads.classList.toggle('hidden', id !== 'sniper' && !this.stab);
   }
   unscope() { this.ads = false; this.btn.ads.classList.remove('on'); }

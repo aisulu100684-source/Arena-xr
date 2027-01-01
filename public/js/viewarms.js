@@ -5,12 +5,13 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202701011529';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202701011529';
-import { solveArm } from './avatar.js?v=202701011529';
-import { Inert } from './smooth.js?v=202701011529';
-import { deagleDraw, deagleReload, deagleInspect, DGL_R, DGL_RS, DGL_L, DGL_HAND, DGL_PIV } from './deagle.js?v=202701011529';
-import { uspsMech, deagleMech } from './weapons.js?v=202701011529';
+import { assets, loadGLTF } from './assets.js?v=202701011621';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202701011621';
+import { solveArm } from './avatar.js?v=202701011621';
+import { Inert } from './smooth.js?v=202701011621';
+import { nadeHands, nadeAttach } from './nadeview.js?v=202701011621';
+import { deagleDraw, deagleReload, deagleInspect, DGL_R, DGL_RS, DGL_L, DGL_HAND, DGL_PIV } from './deagle.js?v=202701011621';
+import { uspsMech, deagleMech } from './weapons.js?v=202701011621';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -1462,6 +1463,7 @@ export class ViewAnim {
     if (this.wm === wm) return;
     this.wm = wm; this.info = null; this.inert?.reset(); this.lastH = this.cutHands = null; this.pc = null;
     if (!wm || wm.melee) { this.info = wm ? { melee: true } : null; return; }
+    if (wm.nade) { this.info = { nade: true }; return; }
     if (wm.c4) { this.info = { c4: true }; return; }   // бомба: руки держат брикет с боков (поза — в pose)
     const body = wm.inner.children[0];
     const gun = body.getObjectByName('Gun') || body;
@@ -1480,7 +1482,7 @@ export class ViewAnim {
   }
 
   play(name, opts = {}) {
-    const wm = this.wm; if (!wm || !this.info || this.info.melee || this.info.c4) { this.clip = null; return 0; }
+    const wm = this.wm; if (!wm || !this.info || this.info.melee || this.info.c4 || this.info.nade) { this.clip = null; return 0; }
     const kind = this.info.kind;
     let c;
     if (name === 'reload') {
@@ -1573,7 +1575,7 @@ export class ViewAnim {
     if (!wm || !I) return;
     const c = this.clip, t = c ? Math.min(1, this.t) : 0;
     // --- детали ---
-    if (!I.melee && !I.c4) {
+    if (!I.melee && !I.c4 && !I.nade) {
       const P = I.P, tmp = [0, 0, 0, 0, 0];
       const magKey = (o, rows) => {
         const m = P.Magazine, ml = wm.magLean; keyed(rows, t, tmp);
@@ -1618,6 +1620,7 @@ export class ViewAnim {
     const poleR = cam.localToWorld(V(0.75, -0.9, 0.25)), poleL = cam.localToWorld(V(-0.75, -0.9, 0.1));
     // VR: свободная левая рука сжимает контроллер
     const offT = vr ? this.ctrlTarget(vr.off) : null;
+    if (I.nade) { this.poseNade(wm, poleR, poleL, offT, vr); A.shell.visible = false; return; }
     if (I.c4) { this.poseC4(wm, poleR, poleL, offT); A.shell.visible = false; return; }
     if (I.melee) {
       const k = wm.gripMarkerR;
@@ -1743,6 +1746,13 @@ const lw = hide ? (hk && kk.inspect >= 0 && kk.attack < 0 ? 11 : 26) : 13, lt = 
 
   // бомба в руках: ладони на боковых гранях брикета, пальцы уходят под него; при закладке правая кисть над клавиатурой
   // (wm.plant 0…1 — из bomb.js, wm.press — номер нажимаемой клавиши или -1)
+  // граната: обе кисти ведёт nadeview.js; в VR правая держит гранату на контроллере
+  poseNade(wm, poleR, poleL, offT, vr) {
+    const T = nadeHands(wm, vr ? wm.group : this.camera, !!vr);
+    this.applyTarget(this.arms.R, T.R, poleR); this.applyTarget(this.arms.L, offT || T.L, poleL);
+    if (!vr) nadeAttach(wm);
+  }
+
   poseC4(wm, poleR, poleL, offT) {
     const g = wm.model, q = g.getWorldQuaternion(new THREE.Quaternion());
     const T = (p, f, n, curl, idx, inset) => ({ p: g.localToWorld(V(...p)), f: V(...f).normalize().applyQuaternion(q), n: V(...n).normalize().applyQuaternion(q), curl, idx: idx ?? curl, inset });

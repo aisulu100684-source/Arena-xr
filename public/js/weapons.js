@@ -1,18 +1,20 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202701011529';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202701011529';
-import { DGL_SLIDE, DGL_CYC } from './deagle.js?v=202701011529';
-import { buildKnife, KNIVES } from './knife.js?v=202701011529';
-import { settings, IS_MOBILE } from './settings.js?v=202701011529';
-import { attachCharm, CHARM_BY_ID } from './charms.js?v=202701011529';
-import { GLOVE_IDS } from './charmat.js?v=202701011529';
+import { assets } from './assets.js?v=202701011621';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202701011621';
+import { DGL_SLIDE, DGL_CYC } from './deagle.js?v=202701011621';
+import { buildKnife, KNIVES } from './knife.js?v=202701011621';
+import { settings, IS_MOBILE } from './settings.js?v=202701011621';
+import { attachCharm, CHARM_BY_ID } from './charms.js?v=202701011621';
+import { GLOVE_IDS } from './charmat.js?v=202701011621';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 export const PRIMARIES = ['ak', 'm4', 'sniper', 'smg', 'shotgun'];   // основное оружие: при себе только одно
 
 // Модели — реалистичное оружие (CC0, см. CREDITS.md) в натуральную величину.
 // hand — где у камеры находится рукоять (хват правой рукой) в положении «от бедра».
+export const NADE_IDS = ['he', 'flash', 'smoke', 'molotov', 'incendiary', 'decoy'];
+function nade(name, dmg = 0) { return { name, cls: 'Граната', nade: true, len: 0.12, att: 0.1, dmg, head: 1, rpm: 60, auto: false, mag: 0, reload: 0, pellets: 1, spread: [0, 0], recoil: 0, range: 0, mobility: 1.05, mounts: { optic: null, under: null }, hand: [0, 0, 0], slots: { optic: ['none'], muzzle: ['none'], under: ['none'], side: ['none'] } }; }
 export const WEAPONS = {
   pistol: {
     name: 'Desert Eagle', cls: 'Пистолет', model: 'real/deagle', real: true, len: 0.27, att: 0.12,
@@ -70,16 +72,19 @@ export const WEAPONS = {
     dmg: 0, head: 1, rpm: 60, auto: false, mag: 0, reload: 0, pellets: 1, spread: [0, 0], recoil: 0, range: 0, mobility: 1.0,
     mounts: { optic: null, under: null }, hand: [0, 0, 0], slots: { optic: ['none'], muzzle: ['none'], under: ['none'], side: ['none'] },
   },
+  // гранаты (слот 4): поведение — в nades.js, вид в руках — в nadeview.js
+  he: nade('Осколочная граната', 98), flash: nade('Световая граната'), smoke: nade('Дымовая граната'), molotov: nade('Коктейль Молотова', 8), incendiary: nade('Зажигательная граната', 8), decoy: nade('Ложная граната', 5),
 };
 
 // Бронежилет (режим «Закладка бомбы», как в CS2): попадание в тело при броне (или в голову при шлеме) отнимает у здоровья
 // только долю урона (пробитие брони оружием), половина остального уходит в броню. Если брони не хватает — остаток идёт в здоровье.
 // АК — 0.81, а не 0.775 как в CS2: у нашего АК 31 урона за пулю, и так он по-прежнему убивает 4 пулями в тело и в бронежилете.
-const ARMOR_PEN = { ak: 0.81, m4: 0.75, sniper: 0.975, smg: 0.65, shotgun: 0.5, knife: 0.85, deagle: 0.93, usp: 0.5, glock: 0.47, m1911: 0.5 };
+const ARMOR_PEN = { ak: 0.81, m4: 0.75, sniper: 0.975, smg: 0.65, shotgun: 0.5, knife: 0.85, deagle: 0.93, usp: 0.5, glock: 0.47, m1911: 0.5, he: 0.58, decoy: 0.5 };
 export function armorPen(id, model) { return id === 'pistol' ? (ARMOR_PEN[model] ?? 0.5) : (ARMOR_PEN[id] ?? 0.75); }
 /** Урон здоровью с учётом брони сущности ent (armor 0..100, helmet); броня уменьшается. */
 export function armorDamage(ent, dmg, head, id, model) {
-  if (!(ent.armor > 0) || (head && !ent.helmet) || !id || id === 'fall' || id === 'c4') return dmg;
+  if (!(ent.armor > 0) || (head && !ent.helmet) || !id || id === 'fall' || id === 'c4' || id === 'molotov' || id === 'incendiary') return dmg;   // огонь броню не замечает
+
   let hp = dmg * armorPen(id, model), ar = (dmg - hp) * 0.5;
   if (ar > ent.armor) { ar = ent.armor; hp = dmg - ar * 2; }
   ent.armor = Math.max(0, ent.armor - ar);
