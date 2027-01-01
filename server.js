@@ -88,8 +88,8 @@ function handleConnection(ws) {
       case 'shot': // для трассеров и звука у остальных
         if (me.alive && Array.isArray(m.o) && Array.isArray(m.e)) broadcast(room, { t: 'shot', id: me.id, o: m.o.slice(0, 3), e: m.e.slice(0, 27), w: clean(m.w, 10), s: !!m.s }, me.id);
         break;
-      case 'ev': { // закладка бомбы: события пересылаем как есть, правила считают сами игроки (bombnet.js)
-        if (room.mode !== 'bomb' || !m.d || typeof m.d !== 'object') break;
+      case 'ev': { // закладка бомбы, оружие на земле, гранаты: события пересылаем как есть, правила считают сами игроки
+        if (!m.d || typeof m.d !== 'object') break;
         const out = { t: 'ev', id: me.id, d: m.d };
         if (m.to != null) { const p = room.players.get(m.to); if (p) send(p.ws, out); } else broadcast(room, out, me.id);
         break;

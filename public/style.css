@@ -360,7 +360,7 @@ body.bm #c4-ind.on{display:block}
 .buy .buy-note{font-size:12px;color:var(--muted);margin:8px 0 0}
 /* телефон: кнопка «действие» только в режиме бомбы */
 .t-use{display:none!important}
-#touch.bm .t-use{display:flex!important}
+#touch.bm .t-use,#touch.near .t-use{display:flex!important}
 .t-btn.hidden{display:none!important}
 .t-use{right:calc(198px + env(safe-area-inset-right));bottom:182px;font-size:24px}
 /* телефон: деньги — рядом с патронами, кнопка магазина — тёмный круг правее (место радара в таких играх) */

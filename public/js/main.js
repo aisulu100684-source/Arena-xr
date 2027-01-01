@@ -6,28 +6,29 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202701011434';
-import { TouchControls } from './touch.js?v=202701011434';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202701011434';
-import { World, MAPS } from './world.js?v=202701011434';
-import { Player } from './player.js?v=202701011434';
-import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202701011434';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202701011434';
-import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202701011434';
-import { FIRE_DEAGLE } from './deagle.js?v=202701011434';
-import { ViewAnim } from './viewarms.js?v=202701011434';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202701011434';
-import { Bot } from './bots.js?v=202701011434';
-import { NetTrack } from './nettrack.js?v=202701011434';
-import { FX } from './fx.js?v=202701011434';
-import { Audio } from './sound.js?v=202701011434';
-import { HUD } from './hud.js?v=202701011434';
-import { Net } from './net.js?v=202701011434';
-import { initUI, toast } from './ui.js?v=202701011434';
-import { BombMode, c4ViewModel } from './bomb.js?v=202701011434';
-import { BombNet } from './bombnet.js?v=202701011434';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202701011434';
-import { FfaMode } from './shop.js?v=202701011434';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202701011529';
+import { TouchControls } from './touch.js?v=202701011529';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202701011529';
+import { World, MAPS } from './world.js?v=202701011529';
+import { Player } from './player.js?v=202701011529';
+import { WEAPONS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202701011529';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202701011529';
+import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202701011529';
+import { FIRE_DEAGLE } from './deagle.js?v=202701011529';
+import { ViewAnim } from './viewarms.js?v=202701011529';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202701011529';
+import { Bot } from './bots.js?v=202701011529';
+import { NetTrack } from './nettrack.js?v=202701011529';
+import { FX } from './fx.js?v=202701011529';
+import { Audio } from './sound.js?v=202701011529';
+import { HUD } from './hud.js?v=202701011529';
+import { Net } from './net.js?v=202701011529';
+import { initUI, toast } from './ui.js?v=202701011529';
+import { BombMode, c4ViewModel } from './bomb.js?v=202701011529';
+import { BombNet } from './bombnet.js?v=202701011529';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202701011529';
+import { FfaMode } from './shop.js?v=202701011529';
+import { Drops } from './drops.js?v=202701011529';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -276,6 +277,7 @@ function loadLoadout() { try { return validLoadout(JSON.parse(localStorage.getIt
 let userLoadout = loadLoadout(), loadout = userLoadout, modePistol = null;
 setStatCount(userLoadout.knife.st || 0);
 applyPistol(loadout);
+let gear = null;   // подобранное с земли { primary: { w, cfg }, pistol: { w, cfg } }: где оружие покупают — в me.inv.gear, иначе здесь (до гибели)
 let bomb = null, ffa = null;   // режимы «Закладка бомбы» и «Каждый сам за себя» с покупкой оружия (создаются ниже)
 const eco = () => bomb.active ? bomb : ffa.active ? ffa : null;   // режим, где оружие покупают
 const bots = [];
@@ -523,7 +525,41 @@ function equipId(id, silent) {
   if (state.vr) hud.attachGunAmmo(wm);
   if (!silent) audio.draw(wm.c4 ? 'c4' : curId());
 }
-function effLoadout() { return modePistol ? { ...userLoadout, pistol: setPistolModel(userLoadout.pistol, modePistol) } : userLoadout; }
+function effLoadout() {
+  const g = me.inv ? me.inv.gear : gear; if (!modePistol && !g) return userLoadout;
+  const lo = { ...userLoadout };
+  if (modePistol) lo.pistol = setPistolModel(userLoadout.pistol, modePistol);
+  if (g?.pistol) lo.pistol = g.pistol.cfg;   // подобранное — со своим скином
+  if (g?.primary) { lo.primary = g.primary.w; lo[lo.primary] = g.primary.cfg; }
+  return lo;
+}
+// действующее снаряжение сменилось: модели, которые построены по-старому, собрать заново; остальным игрокам — новый вид
+function syncLoadout() {
+  loadout = effLoadout(); applyPistol(loadout);
+  for (const id of [...PRIMARIES, 'pistol']) {
+    const old = W.models[id]; if (!old || JSON.stringify(old.cfg) === JSON.stringify(loadout[id])) continue;
+    const held = !!old.group.parent && !W.c4 && curId() === id && state.running;
+    old.group.removeFromParent(); disposeWeapon(old); delete W.models[id];
+    if (held) equipId(id, true);
+  }
+  if (net.connected) { const k = JSON.stringify(loadout); if (k !== W.sentLo) { W.sentLo = k; net.send({ t: 'loadout', loadout }); } }
+}
+// ---------- оружие на земле (drops.js) ----------
+function throwGun(id) {
+  const d = V(); camera.getWorldPosition(_v1); camera.getWorldDirection(d);
+  const h = world.raycast(_v1, d, 0.6), p = _v1.clone().addScaledVector(d, h ? Math.max(0, h.distance - 0.15) : 0.45); p.y -= 0.15;
+  drops.put({ w: id, cfg: loadout[id], ammo: W.ammo[id], yaw: player.yaw, pos: p, vel: d.multiplyScalar(4.2).add(_v2.set(0, 1.8, 0)) }, true);
+}
+function takeDrop(d) {
+  const i = d.w === 'pistol' ? 1 : 0, cur = slots()[i];
+  if (cur) throwGun(cur);
+  drops.take(d);
+  const g = me.inv ? (me.inv.gear ??= {}) : (gear ??= {});
+  g[i ? 'pistol' : 'primary'] = { w: d.w, cfg: d.cfg };
+  if (me.inv) { if (i) me.inv.pistol = modePistol = d.cfg.model; else me.inv.primary = d.w; }
+  syncLoadout(); W.ammo[d.w] = Math.min(d.ammo, WEAPONS[d.w].mag);
+  equipId(d.w);
+}
 function setLoadout(lo) {
   userLoadout = validLoadout(lo); loadout = effLoadout(); setStatCount(userLoadout.knife.st || 0);
   applyPistol(loadout); W.ammo.pistol = Math.min(W.ammo.pistol ?? WEAPONS.pistol.mag, WEAPONS.pistol.mag);
@@ -536,15 +572,9 @@ function setLoadout(lo) {
 // режим бомбы: пистолет — купленный (Glock-18 у T, USP-S у CT, Desert Eagle); null — снова свой из арсенала
 function setModePistol(model) {
   model = model || null;
-  if (model === modePistol) return;
-  modePistol = model; loadout = effLoadout(); applyPistol(loadout);
-  const old = W.models.pistol;
-  if (old) {
-    const held = !!old.group.parent;
-    old.group.removeFromParent(); disposeWeapon(old); delete W.models.pistol;
-    if (held && !W.c4 && curId() === 'pistol' && state.running) equipId('pistol', true);
-  }
-  W.ammo.pistol = WEAPONS.pistol.mag;
+  const same = model === modePistol; modePistol = model;
+  syncLoadout();
+  if (!same) W.ammo.pistol = WEAPONS.pistol.mag;
 }
 function refillAmmo() {
   for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
@@ -804,7 +834,7 @@ const game = {
   scene, world, envMap,
   allEntities() { return [me, ...bots, ...remotes.values()]; },
   // режим бомбы: гибель бота (уронить бомбу) и задачи ботов
-  onDeath(e) { bomb?.onDeath(e); },
+  onDeath(e) { bomb?.onDeath(e); drops.fromDead(e); },
   botArm(b) { if (!ffa?.active) return false; ffa.spawnBot(b); return true; },
   botPlan(b, dt, now) { return bomb?.active ? bomb.botPlan(b, dt, now) : null; },
   botFire(bot, origin, dir, err) {
@@ -853,6 +883,20 @@ const bombLocal = bomb, bombNet = new BombNet({
     W.reloadT = 0; mouseDown = false; vanim?.stop(); hud.deathPanel(null); hud.deathRed(false); hud.setHP(0);
   },
 });
+
+// оружие на земле: падает с погибших, можно подобрать
+const sayRk = (d) => net.send({ t: 'ev', d: bomb.net ? { ...d, rk: bomb.rk } : d });
+const drops = new Drops({
+  scene, world, audio, me, bots, W, net, say: sayRk, envMap: () => settings.envMap ? envMap : null, listener: () => listenerPose(),
+  rounds: () => bomb.active, primaryOf: () => slots()[0], cfgOf: (id) => loadout[id], slotFree: (w) => w !== 'pistol' && !slots()[0], takeMine: takeDrop, armBot: (b) => eco()?.armBot(b),
+});
+// новый раунд или матч — на земле пусто
+function groundTick(dt, use) {
+  const rk = bomb.active ? (bomb.match || 0) * 100 + bomb.round : 0;
+  if (rk !== W.rk) { W.rk = rk; drops.clear(); }
+  drops.update(dt, use);
+  touch?.setNear(!!drops.near);
+}
 
 // Шаги, прыжок и приземление — свои, ботов и сетевых игроков. Присевший идёт бесшумно (как в CS2).
 const STEP = { d: 0, vy: 0, air: 0, who: new WeakMap() };
@@ -1153,6 +1197,7 @@ function die(info) {
   audio.myDeath(!!info.head); hud.deathRed(true);   // в голову — death5 + «попадание в голову 2», иначе — обычный звук смерти
   hud.setKD(state.kills, state.deaths);
   W.reloadT = 0; mouseDown = false; vanim?.stop();
+  drops.fromDead(me);
   bomb.onDeath(me, info);   // режим бомбы: уронить бомбу, прервать закладку
   // бот, убивший игрока, тоже получает счёт и деньги (в сетевом матче у других игроков — их собственные)
   if ((state.mode !== 'online' || bomb.net) && info.ent && info.ent !== me && info.ent.pos && info.weapon !== 'c4') { info.ent.kills = (info.ent.kills || 0) + 1; eco()?.onKill(info.ent, me, info.weapon); }
@@ -1178,6 +1223,7 @@ function respawn(p0, yaw0) {
   W.reloadT = 0; vanim?.stop('reload');
   W.recP = W.recY = W.recTP = W.recTY = 0; W.fireT = -1; W.burstN = 0; W.driftX = W.driftY = 0;
   touch?.clearToggles();
+  if (gear) { gear = null; syncLoadout(); if (!slots().includes(curId())) equipId(loadout.primary, true); }   // подобранное — только до гибели
   for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
   hud.setHP(100); if (!W.c4) hud.setAmmo(W.ammo[curId()], WEAPONS[curId()].mag, false);
   if (state.vr) placeRig(p, yaw0 ?? rig.rotation.y);
@@ -1200,7 +1246,11 @@ function remoteShot(oa, ea, w, s, model) {
   audio.shot(w, s, o, ear, model); if (ea.length > 2) audio.whiz(o, V().fromArray(ea), ear);
 }
 function setupNet() {
-  net.on('ev', (m) => { if (state.netInfo?.mode === 'bomb') bombNet.recv(m.id, m.d); });
+  net.on('ev', (m) => {
+    const d = m.d, k = d && typeof d === 'object' ? d.k : '';
+    if (k === 'wd' || k === 'wt') { if (state.mode === 'online' && state.running && remotes.has(m.id) && (!bomb.net || d.rk === bomb.rk)) drops.recv(d); return; }
+    if (state.netInfo?.mode === 'bomb') bombNet.recv(m.id, d);
+  });
   net.on('join', (m) => { if (!remotes.has(m.p.id)) { addRemote(m.p); hud.message(`${m.p.name} вошёл в игру`, 2); } });
   net.on('leave', (m) => { const r = remotes.get(m.id); if (r) { hud.message(`${r.name} вышел`, 2); bombNet.onLeave(r); r.dispose(); remotes.delete(m.id); } });
   net.on('s', (m) => { const now = performance.now(); for (const a of m.p) { if (a[0] === net.id) continue; remotes.get(a[0])?.push(a.slice(1), now); } });
@@ -1270,7 +1320,7 @@ function startGame(mode, vr, team) {
   bomb.stop(); ffa.stop(); bomb = netBomb ? bombNet : bombLocal;
   state.mode = mode; state.running = true; state.paused = false; state.menuOpen = false;
   state.kills = 0; state.deaths = 0; me.kills = 0; me.deaths = 0;
-  fx.clearDecals();
+  fx.clearDecals(); drops.clear(); gear = null; W.sentLo = '';
   for (const b of bots) b.dispose(); bots.length = 0;
   curModel().group.removeFromParent(); W.c4 = false;
   touch?.setMode(netBomb ? 'bomb' : mode);
@@ -1323,7 +1373,7 @@ function leave() {
   curModel().group.removeFromParent();
   bomb.stop(); ffa.stop(); bomb = bombLocal; W.c4 = false; state.menuOpen = false; touch?.setMode(null);
   for (const b of bots) b.dispose(); bots.length = 0;
-  clearRemotes();
+  clearRemotes(); drops.clear(); gear = null; syncLoadout();
   if (state.mode === 'online') { net.close(); state.mapReady = state.mapId === world.id; $('online-go').classList.add('hidden'); $('net-status').textContent = ''; }
   state.mode = null;
   curModel().group.removeFromParent();
@@ -1376,6 +1426,11 @@ function updateGame(dt, now, real = dt) {
     id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats;   // оружие могло смениться (закладка, подбор)
   }
   ffa.update();
+  { // взять оружие с земли: E или кнопка «рука»; пока закладывают или разминируют — нет
+    const use = !state.vr && (keys.has('KeyE') || !!touch?.use), was = curId();
+    groundTick(state.paused ? 0 : dt, use && !W.lastUse && !(bomb.active && bomb.act)); W.lastUse = use;
+    if (curId() !== was) { id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats; }
+  }
   // --- движение ---
   const speedMul = st.mobility * (W.ads > 0.5 ? 0.6 : 1);
   if (player.alive) {
@@ -1872,4 +1927,4 @@ state.arsenalWeapon = 'ak';
 })();
 
 // для отладки и автотестов
-window.__arena = { auto, autoRes, setModePistol, audio, get gun() { return curModel(); }, get bomb() { return bomb; }, bombNet, get ffa() { return ffa; }, touch, me, equipId, setHands, switchHands, get hands() { return HANDS; }, startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, swapSlot, slots, curId, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };
+window.__arena = { drops, auto, autoRes, setModePistol, audio, get gun() { return curModel(); }, get bomb() { return bomb; }, bombNet, get ffa() { return ffa; }, touch, me, equipId, setHands, switchHands, get hands() { return HANDS; }, startReload, dbgVanim: () => vanim, get vmEnvK() { return vmEnvK; }, get dbgFreeze() { return dbg.freeze; }, set dbgFreeze(v) { dbg.freeze = v; }, arsenal, dbg, setLoadout, state, player, world, bots, remotes, W, camera, renderer, scene, game, settings, fire, swapSlot, slots, curId, curModel, net, touch, loadoutNow: () => JSON.parse(JSON.stringify(loadout)), vmCam };

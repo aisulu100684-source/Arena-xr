@@ -1,7 +1,7 @@
 // Звук игры. Все записи лежат одним файлом assets/sounds/sfx.pack (сборка — scripts/sounds/build.py):
 // [длина заголовка, uint32 LE][JSON { имя: [смещение, длина, громкость] }][mp3 подряд].
 // «ak.0, ak.1, …» — варианты одного звука: каждый раз играет другой, поэтому очередь и шаги не звучат как заевшая пластинка.
-import { settings } from './settings.js?v=202701011434';
+import { settings } from './settings.js?v=202701011529';
 
 const PACK = 'assets/sounds/sfx.pack?v=4';
 // звуки, которые дал владелец игры (assets/sounds): попадание в голову и смерть. Шлем (hs_helmet) и урон от падения (fall_dmg)
@@ -139,6 +139,9 @@ export class Audio {
   knifeWall() { this.play('knife_wall', { vol: 0.45, vary: 0.05 }); }
   // щелчок балисонга; без one — раскрытие целиком (два щелчка)
   flip(one) { this.play('flip', { vol: 0.34, vary: 0.05 }); if (!one) this.play('flip', { vol: 0.38, vary: 0.05, at: 0.18 }); }
+
+  // оружие упало на землю
+  clatter(light, k, pos, listener) { this.play(this.sfx.wpn_drop ? 'wpn_drop' : 'tap', { vol: 0.7 * k, rate: light ? 1.2 : 1, vary: 0.06, pos, listener, ref: 2.4, roll: 1.2, air: 25 }); }
 
   // ---------- шаги ----------
   // k — сила (бег 1, шаг тише); pos нет — свои шаги

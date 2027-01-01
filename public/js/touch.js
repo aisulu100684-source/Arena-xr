@@ -15,7 +15,7 @@ const BTNS = [
   ['light', '🔦', 'light', 'tap'],
   ['hands', '🤚', 'hands', 'tap'],   // сменить руку (как H в CS2)
   ['pause', 'II', 'pause', 'tap'],
-  ['use', '✋', 'use', 'hold'],      // заложить / обезвредить бомбу (режим «Закладка бомбы»)
+  ['use', '✋', 'use', 'hold'],      // заложить / обезвредить бомбу (режим «Закладка бомбы»), взять оружие с земли
   ['buy', CART, 'buy', 'tap'],      // магазин: тёмный круг с белой тележкой, виден только пока можно покупать
 ];
 const STICK_R = 56;
@@ -80,6 +80,9 @@ export class TouchControls {
   }
   // режим игры: в «Закладке бомбы» видна кнопка «действие»
   setMode(mode) { this.root.classList.toggle('bm', mode === 'bomb'); if (mode !== 'bomb') this.use = false; }
+
+  // рядом лежит оружие, которое можно взять вместо своего
+  setNear(on) { if (on !== this._near) { this._near = on; this.root.classList.toggle('near', on); } }
 
   reset() {
     this.touches.clear();
