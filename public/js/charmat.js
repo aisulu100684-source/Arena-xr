@@ -4,7 +4,7 @@
 // Шейдер красит роли в цвета камуфляжа, прячет невыбранные детали и меняет тон кожи,
 // поэтому из одной модели получается много разных бойцов.
 import * as THREE from 'three';
-import { IS_MOBILE } from './settings.js?v=202701011409';
+import { IS_MOBILE } from './settings.js?v=202701011426';
 
 export const ROLES = ['skin', 'uniform', 'gloves', 'pants', 'boots', 'mask', 'helmet', 'visor', 'vest', 'webbing', 'accent', 'eyes', 'metal'];
 const TINTED = ['uniform', 'gloves', 'pants', 'boots', 'mask', 'helmet', 'vest', 'webbing', 'accent'];
@@ -140,6 +140,11 @@ float ch_tri(vec2 p) {
 }
 float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(ch_hash(i), ch_hash(i+vec2(1,0)), f.x), mix(ch_hash(i+vec2(0,1)), ch_hash(i+vec2(1,1)), f.x), f.y); }
+// объёмный шум по координатам кисти
+float ch_h3(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float ch_n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(mix(ch_h3(i), ch_h3(i+vec3(1,0,0)), f.x), mix(ch_h3(i+vec3(0,1,0)), ch_h3(i+vec3(1,1,0)), f.x), f.y),
+             mix(mix(ch_h3(i+vec3(0,0,1)), ch_h3(i+vec3(1,0,1)), f.x), mix(ch_h3(i+vec3(0,1,1)), ch_h3(i+vec3(1,1,1)), f.x), f.y), f.z); }
 ` + sh.fragmentShader
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= uSun;').replace('irradiance += getHemisphereLightIrradiance', 'irradiance += ( uArms > 0.5 ? 1.0 : mix( 1.35, 1.5, uSun ) ) * getHemisphereLightIrradiance'))
       .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
@@ -161,13 +166,45 @@ float ch_noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   if (uArms > 0.5 && uGlove.w > 0.5 && uGlove.w < 1.5 && vGlove.w > 0.5) discard;
   if (uArms > 0.5 && uGlove.w > 1.5 && (vGlove.y < CH_CUT || role != 2)) discard;
   if (uArms > 0.5 && role == 2 && uGlove.x < 0.5) {
-    // стандартные перчатки рук, как в CS2: простая тёмная ткань без накладок и швов; на запястье — подшитый край
-    glOn = 1.0; glRough = 0.66;
-    vec2 gp = vMapUv * 700.0; float gf = ch_fp(gp), wv = ch_noise(gp) * ch_aaH(gf);
-    float hem = smoothstep(-0.17, -0.13, vGlove.y) * (1.0 - smoothstep(-0.08, -0.04, vGlove.y));
-    diffuseColor.rgb = uPal[2] * 0.27 * vec3(1.06, 1.0, 0.96) * (0.9 + 0.2 * ch_noise(vMapUv * 9.0)) * (0.94 + 0.12 * wv);
-    diffuseColor.rgb *= mix(1.0, 1.18, hem);
-    glH = 0.0007 * hem + 0.00012 * wv;
+    // стандартные перчатки рук: тёмная кожа. Координаты — на кисти (поперёк, вдоль, ладонь/тыл), шум объёмный — без швов и растяжений.
+    // Тыл: три прошитых рубчика между пястными костями, мелкие заломы у запястья и костяшек; пальцы: складки на сгибах, боковой шов; край подшит, манжета — резинка
+    glOn = 1.0;
+    vec3 g3 = vGlove.xyz; float a = g3.x, b = g3.y, z = g3.z;
+    float fw = max(fwidth(a), fwidth(b)) + 1e-5, fz = fwidth(z) + 1e-5, back = 1.0 - smoothstep(0.0, 0.07, z), th = smoothstep(0.25, 0.55, vGlove2.x), fing = smoothstep(0.96, 1.06, b) * (1.0 - th);
+    float mot = ch_n3(g3 * 6.0), warp = ch_n3(g3 * 4.0 + 7.0);
+    float gr1 = ch_n3(g3 * 75.0), gr2 = ch_n3(g3 * 150.0), gF = ch_aaH(fw * 75.0), gF2 = ch_aaH(fw * 150.0);
+    float grain = (gr1 - 0.5) * gF + (gr2 - 0.5) * 0.6 * gF2;
+    // заломы: гребни шума, вытянутые поперёк кисти
+    float f1 = 1.0 - abs(2.0 * ch_n3(vec3(a * 3.5 + warp * 1.5, b * 15.0 + warp * 5.0, z * 5.0)) - 1.0), f2 = 1.0 - abs(2.0 * ch_n3(vec3(a * 9.0, b * 26.0 - warp * 6.0, z * 11.0) + 3.0) - 1.0);
+    float fm = mix(0.28, 1.0, max(max(1.0 - smoothstep(0.05, 0.42, b), smoothstep(0.66, 0.86, b) * (1.0 - smoothstep(1.02, 1.12, b))), th * 0.8));
+    float crease = (pow(f1, 5.0) + 0.45 * pow(f2, 5.0) * ch_aa(fw * 26.0)) * fm, crH = (pow(f1, 4.0) + 0.3 * pow(f2, 4.0) * ch_aaH(fw * 26.0)) * fm;
+    vec3 col = vec3(0.040, 0.0335, 0.0300) * (0.78 + 0.44 * mot) * (1.0 + 0.5 * grain) * (1.0 - 0.34 * min(crease, 1.0));
+    float h = grain * 0.0001 - crH * 0.00022 + (mot - 0.5) * 0.0005, rough = 0.5 + 0.16 * (1.0 - mot) + 0.15 * crease;
+    float dash = smoothstep(0.3, 0.42, abs(fract(b * 30.0) - 0.5) * 2.0), dashA = ch_aa(fw * 30.0);
+    // рубчики на тыле и щели между пальцами — продолжение друг друга
+    for (int k = 0; k < 3; k++) {
+      float aK = k == 0 ? 0.155 : k == 1 ? -0.045 : -0.25, d = abs(a - aK * (0.5 + 0.5 * clamp(b, 0.0, 1.0)));
+      float on = smoothstep(0.3, 0.34, b) * (1.0 - smoothstep(0.83, 0.88, b)) * back * (1.0 - th);
+      float rb = (1.0 - smoothstep(0.004, 0.0125 + fw, d)) * on, gv = (1.0 - smoothstep(0.004, 0.011 + fw, abs(d - 0.018))) * on;
+      float st = (1.0 - smoothstep(0.0025, 0.0045 + fw, d)) * on * mix(0.45, dash, dashA);
+      col *= 1.0 - 0.5 * gv; col = mix(col, col * 1.35, rb); col = mix(col, vec3(0.16, 0.14, 0.12), st * 0.55);
+      h += rb * 0.00045 - gv * 0.0002;
+      float gap = (1.0 - smoothstep(0.0, 0.03 + fw, abs(a - aK))) * fing * back; col *= 1.0 - 0.62 * gap; h -= gap * 0.0002;
+    }
+    // складки на сгибах пальцев
+    float jd = min(abs(b - 1.4 - 0.05 * a), abs(b - 1.655 - 0.05 * a)), jn = (1.0 - smoothstep(0.003, 0.012 + fw, jd)) + 0.6 * (1.0 - smoothstep(0.002, 0.009 + fw, abs(jd - 0.026))); jn *= fing;
+    col *= 1.0 - 0.42 * min(jn, 1.0); h -= jn * 0.0002;
+    // боковой шов пальцев
+    float sd = abs(z - 0.055), sm = (1.0 - smoothstep(0.003, 0.006 + fz, sd)) * fing, ss2 = (1.0 - smoothstep(0.003, 0.0055 + fz, abs(sd - 0.016))) * fing * mix(0.45, dash, dashA);
+    col *= 1.0 - 0.5 * sm; col = mix(col, vec3(0.15, 0.13, 0.115), ss2 * 0.45); h -= sm * 0.0002;
+    // подшитый край и резинка манжеты
+    float hemU = (b + 0.045) / 0.045, hem = (1.0 - smoothstep(0.86, 1.0, abs(hemU))), knit = 1.0 - smoothstep(-0.095, -0.088, b);
+    float hs = (1.0 - smoothstep(0.0035, 0.006 + fw, abs(abs(b + 0.045) - 0.027))) * mix(0.45, smoothstep(0.3, 0.42, abs(fract(atan(z - 0.05, a) * 9.0) - 0.5) * 2.0), dashA);
+    col = mix(col, col * 1.12, hem); col = mix(col, vec3(0.16, 0.14, 0.12), hs * 0.6); h += hem * 0.0007;
+    col *= 1.0 - 0.55 * (1.0 - smoothstep(0.0, 0.016, abs(b + 0.0945))) ;
+    float phi = atan(z - 0.05, a) * 13.0, rib = 0.5 + 0.5 * cos(phi * 2.0), rA = ch_aa(fwidth(phi) * 0.35); rib = mix(0.5, rib, rA);
+    col = mix(col, vec3(0.042, 0.041, 0.042) * (0.45 + 0.9 * rib) * (0.9 + 0.2 * gr1), knit); h = mix(h, rib * 0.0006 * rA, knit); rough = mix(rough, 0.9, knit);
+    diffuseColor.rgb = col; glRough = rough; glH = h;
   }
   if (role == 2 && uGlove.x > 0.5) {
     // свои перчатки: рисунок строится по координатам на кисти (vGlove: поперёк, вдоль, ладонь/тыл) — панели, канты, строчка, ткань и рельеф

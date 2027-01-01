@@ -5,12 +5,12 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202701011409';
-import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202701011409';
-import { solveArm } from './avatar.js?v=202701011409';
-import { Inert } from './smooth.js?v=202701011409';
-import { deagleDraw, deagleReload, deagleInspect, DGL_R, DGL_RS, DGL_L, DGL_HAND, DGL_PIV } from './deagle.js?v=202701011409';
-import { uspsMech, deagleMech } from './weapons.js?v=202701011409';
+import { assets, loadGLTF } from './assets.js?v=202701011426';
+import { makeSoldierMaterial, setGloveUniforms, GLOVES, GLOVE_CUT } from './charmat.js?v=202701011426';
+import { solveArm } from './avatar.js?v=202701011426';
+import { Inert } from './smooth.js?v=202701011426';
+import { deagleDraw, deagleReload, deagleInspect, DGL_R, DGL_RS, DGL_L, DGL_HAND, DGL_PIV } from './deagle.js?v=202701011426';
+import { uspsMech, deagleMech } from './weapons.js?v=202701011426';
 
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -97,7 +97,7 @@ function flatHands(mesh) {
 // Кулак как в CS2: тыл кисти и основания пальцев — одна гладкая поверхность. Верх накладок на костяшках срезается до неё, провалы между
 // пальцами поднимаются (щель остаётся тонкой складкой). KSH — высота поверхности по длине кисти: [вдоль, c0, c1, c2], z = c0 + c1·a + c2·a²
 const KSH = [[0.5, -0.142, 0.03, 1], [0.62, -0.124, 0.04, 0.8], [0.75, -0.108, 0.035, 0.62], [0.87, -0.09, 0.03, 0.48], [0.98, -0.066, 0.02, 0.5], [1.1, -0.052, 0.01, 0.38], [1.3, -0.05, 0.01, 0.18], [1.6, -0.045, 0.01, 0.12]];
-const KDIP = 0.022, KFILL = 0.7;   // глубина мягких ложбинок между костяшками и насколько подняты щели
+const KDIP = 0.03, KFILL = 0.5;   // глубина мягких ложбинок между костяшками и насколько подняты щели
 function knuckleShell(geo, id, Q, M, NB) {
   const AG = geo.attributes.aGlove, A2 = geo.attributes.aGlove2, pos = geo.attributes.position, n = pos.count, u = M.length, ss = THREE.MathUtils.smoothstep;
   // направление «от ладони к тылу» в координатах сетки — для каждой кисти своё: по вершинам (позиция ~ линейна по координатам кисти)
