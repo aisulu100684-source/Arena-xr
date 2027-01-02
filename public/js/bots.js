@@ -4,10 +4,10 @@
 //  • ноги — идут по сетке путей (nav.js) независимо от взгляда, к стенам не жмутся, в бою шагают только туда, где свободно;
 //  • маршруты каждый раз разные: у каждого похода свой «вкус», натоптанные места обходят.
 import * as THREE from 'three';
-import { Avatar } from './avatar.js?v=202701020952';
-import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202701020952';
-import { CHARMS } from './charms.js?v=202701020952';
-import { randomSkin } from './skins.js?v=202701020952';
+import { Avatar } from './avatar.js?v=202701021118';
+import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202701021118';
+import { CHARMS } from './charms.js?v=202701021118';
+import { randomSkin } from './skins.js?v=202701021118';
 
 export const BOT_NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
 // react — реакция (с), turn — резвость мыши, err — ошибка прицела (рад), lead — как ведёт бегущего, ctl — контроль отдачи,

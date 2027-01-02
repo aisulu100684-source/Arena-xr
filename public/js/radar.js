@@ -21,7 +21,8 @@ const PLACES = {
     [-6, 8, 3, 31, 'Проход к площади'], [-20, -23, -11, 2, 'Галерея'], [8, -25, 24, 0, 'Проход к A'], [-12, -35, 0, -10, 'Переулок спецназа'], [-27, -42, -14, -30, 'Проход к B'], [14, -42, 24, -25, 'Проход к A'],
   ],
 };
-const SEE = 0.18, KEEP = 0.9;   // как часто искать врагов взглядом и сколько держать метку, с
+const SEE = 0.18, KEEP = 1.1, SHOT = 1.8, FADE = 0.5;   // как часто искать врагов взглядом; сколько держать метку, когда скрылся и после выстрела; за сколько она гаснет, с
+const LIVE = SEE * 1.7;   // пока врага видно, метка идёт за ним; потом стоит там, где его видели последний раз
 
 export class Radar {
   // ctx: { me, world, ents() — все, кроме игрока, yaw(), eye(o), smoke(a, b), bomb() }
@@ -34,6 +35,18 @@ export class Radar {
     this.map = id; this.plan = PLAN[id]; this.el.classList.toggle('none', !this.plan); this.seen.clear();
     if (this.plan) this.img.src = `assets/radar/${id}.webp?v=202701011718`;
     this.places = PLACES[id] || []; this.name.textContent = ''; this.place = '';
+  }
+  // кто-то выстрелил: противника показать там, откуда стрелял (своих и так видно)
+  shot(e) { const p = e.pos, now = performance.now() / 1000, s = this.seen.get(e); if (s && now - s.t < LIVE) { s.end = Math.max(s.end, now + SHOT); s.x = p.x; s.z = p.z; } else this.seen.set(e, { x: p.x, z: p.z, t: -9, end: now + SHOT }); }
+  spot(e, now) { let s = this.seen.get(e); if (!s) this.seen.set(e, s = { end: 0 }); s.t = now; s.end = Math.max(s.end, now + KEEP); }
+  // видит ли союзник этого врага: смотрит в его сторону и между ними ни стены, ни дыма
+  mateSees(m, e, now) {
+    if (now < (m.blindT || 0)) return false;   // ослеплён вспышкой
+    if (m.target === e && m.vis) return true;   // бот уже ведёт его прицелом
+    const a = this._m ||= this.ctx.eye().clone(), t = this._t ||= a.clone(), dx = e.pos.x - m.pos.x, dz = e.pos.z - m.pos.z, d = Math.hypot(dx, dz);
+    if (d > 1 && (-Math.sin(m.yaw) * dx - Math.cos(m.yaw) * dz) / d < 0.64) return false;
+    a.set(m.pos.x, m.pos.y + (m.crouch || m.flags & 2 ? 1.02 : 1.6), m.pos.z); t.set(e.pos.x, e.pos.y + 1.35, e.pos.z);
+    return this.ctx.world.visible(a, t) && !this.ctx.smoke(a, t);
   }
   dot(i) { let d = this.pool[i]; if (!d) { d = document.createElement('i'); this.disc.append(d); this.pool.push(d); } return d; }
   update(dt) {
@@ -52,24 +65,27 @@ export class Radar {
     };
     this.north.style.transform = `rotate(${yaw.toFixed(4)}rad)`;
     const M = w.meta?.sites; for (const s of ['A', 'B']) { const e = this.site[s]; e.style.display = M ? '' : 'none'; if (M) at(e, M[s].c[0], M[s].c[1], R * 0.87); }
-    // враги: видны, пока на них смотришь (и ещё чуть-чуть)
+    // враги: видны, пока на них смотришь ты или союзник (и ещё чуть-чуть), и когда стреляют
     const now = performance.now() / 1000, L = c.ents();
     if ((this.seeT -= dt) <= 0) {
       this.seeT = SEE; const eye = c.eye(), t = this._t ||= eye.clone();
       if (me.alive) for (const e of L) {
         if (!e.alive || (me.team && e.team === me.team)) continue;
         const dx = e.pos.x - eye.x, dz = e.pos.z - eye.z, d = Math.hypot(dx, dz); if (d > 1 && (-sn * dx - cs * dz) / d < 0.64) continue;
-        t.set(e.pos.x, e.pos.y + 1.35, e.pos.z); if (w.visible(eye, t) && !c.smoke(eye, t)) this.seen.set(e, now);
+        t.set(e.pos.x, e.pos.y + 1.35, e.pos.z); if (w.visible(eye, t) && !c.smoke(eye, t)) this.spot(e, now);
       }
+      if (me.team) for (const e of L) if (e.alive && e.team && e.team !== me.team && this.seen.get(e)?.t !== now) for (const m of L) if (m.alive && m.team === me.team && this.mateSees(m, e, now)) { this.spot(e, now); break; }
+      for (const [e, s] of this.seen) if (now > s.end || !e.alive) this.seen.delete(e);
     }
     let n = 0; const B = c.bomb();
     for (const e of L) {
       if (!e.alive) continue; const mate = me.team && e.team === me.team;
-      if (!mate && now - (this.seen.get(e) ?? -9) > KEEP) continue;
+      const s = mate ? null : this.seen.get(e); if (!mate && (!s || now > s.end)) continue;
+      if (s && now - s.t < LIVE) { s.x = e.pos.x; s.z = e.pos.z; }
       const d = this.dot(n++), cl = mate ? (e === B?.carrier ? 'mate c4' : 'mate') : 'foe'; if (d.className !== cl) d.className = cl;
-      at(d, e.pos.x, e.pos.z, mate ? R * 0.93 : R * 0.97, mate ? yaw - e.yaw : null);
+      at(d, s ? s.x : e.pos.x, s ? s.z : e.pos.z, mate ? R * 0.93 : R * 0.97, mate ? yaw - e.yaw : null); d.style.opacity = s ? Math.min(1, (s.end - now) / FADE).toFixed(2) : 1;
     }
-    if (B?.pos) { const d = this.dot(n++), cl = 'bomb' + (B.hot ? ' hot' : ''); if (d.className !== cl) d.className = cl; at(d, B.pos.x, B.pos.z, R * 0.87); }
+    if (B?.pos) { const d = this.dot(n++), cl = 'bomb' + (B.hot ? ' hot' : ''); if (d.className !== cl) d.className = cl; d.style.opacity = 1; at(d, B.pos.x, B.pos.z, R * 0.87); }
     for (let i = 0; i < this.pool.length; i++) { const v = i < n ? '' : 'none'; if (this.pool[i].style.display !== v) this.pool[i].style.display = v; }
     const q = this.places.find((b) => p.x >= b[0] && p.x <= b[2] && p.z >= b[1] && p.z <= b[3])?.[4];
     if (q && q !== this.place) this.name.textContent = this.place = q;
