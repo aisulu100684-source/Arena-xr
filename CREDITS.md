@@ -15,7 +15,6 @@
 | Оружие: Glock-18 (пистолет) | Denzo082, «Glok_18 \| Low Poly Game Ready Pistol», Sketchfab; разбивка на подвижные детали, магазин с патронами, масштаб — scripts/weapons/glock.py | CC-BY 4.0 | https://sketchfab.com/3d-models/glok-18-low-poly-game-ready-pistol-2bef29b72ba742b2a35d543664aff859 |
 | Оружие: M4A1 | 3dmodelscc0 — «Free CC0 Guns & Explosives Pack»; доработка — JedBorseth/shooter | CC0 | https://3dmodelscc0.itch.io/free-cc0-guns-explosives-pack |
 | Оружие: M870 (дробовик) | JedBorseth/shooter (смоделирован по реальным размерам), сканы поверхностей ambientCG (Lennart Demes) | CC0 | https://github.com/JedBorseth/shooter, https://ambientcg.com |
-| Обвесы (прицелы, глушители, рукоять, фонарь, сошки) | Quaternius — «50 Low Poly Guns» | CC0 | https://quaternius.com, сборка GLB: https://github.com/Touhid-HZ/shooter-asset-library |
 | Персонаж (солдат: тело MakeHuman, форма, бронежилет, шлем) | MakeHuman (базовая сетка и кожа), снаряжение и атлас — JedBorseth/shooter | CC0 | https://static.makehumancommunity.org/assets/assetpacks/index.html, https://github.com/JedBorseth/shooter |
 | Руки от первого лица (перчатки, рукава с тканевой симуляцией, часы; тот же скелет) | MakeHuman (кисть), перчатки и рукава — JedBorseth/shooter | CC0 | https://github.com/JedBorseth/shooter |
 | Скелет и анимации персонажа | Quaternius — «Universal Animation Library» (+ направленные шаги из JedBorseth/shooter) | CC0 | https://opengameart.org/content/universal-animation-library |
@@ -25,7 +24,7 @@
 
 21 авторский скин (по три на AK-47, AWP и ножи, по два на M4A1, Desert Eagle, USP-S, M1911, MP5 и M870) нарисован для этого проекта кодом: `scripts/skins`, сборка — `node scripts/skins/build.mjs` (плетёнка скина «Сага» — `scripts/skins/knot.py`). Чужие рисунки и скины из других игр не использованы.
 
-Нож-бабочка (модель и анимации), скины, шейдер камуфляжа солдат, коллиматор, лазер, эффекты и весь код игры написаны специально для этого проекта.
+Нож-бабочка (модель и анимации), скины, шейдер камуфляжа солдат, эффекты и весь код игры написаны специально для этого проекта.
 
 ## Звуки игры (`public/assets/sounds/sfx.pack`)
 Собраны для этого проекта скриптом `scripts/sounds/build.py` из свободных записей с OpenGameArt; звуки других игр в них не использованы. Свист ножа, рикошеты, писк бомбы и низ взрыва синтезированы.

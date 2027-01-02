@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Arena XR — шутер для Meta Quest 3 и ПК</title>
-<meta name="arena-ver" content="202701021317">
-<link rel="stylesheet" href="style.css?v=202701021317">
+<meta name="arena-ver" content="202701021347">
+<link rel="stylesheet" href="style.css?v=202701021347">
 <script type="importmap">
 {
   "imports": {
@@ -39,7 +39,7 @@
   </div>
   <div id="hud-bottom">
     <div id="hp-box"><span id="hp-num">100</span><div id="hp-bar"><div id="hp-fill"></div></div><span id="armor-box" class="none" title="Броня"><b id="armor-num">0</b></span><span id="kit-ind" class="hidden" title="Набор сапёра">✂</span><svg id="c4-ind" viewBox="0 0 120 84" aria-label="Бомба у вас"><path fill-rule="evenodd" d="M4 22h20v56h-20zM26 22h8v56h-8zM36 22h8v8h-8zM86 22h8v56h-8zM96 22h20v56h-20zM36 32h48v36h-48zM41 37v10h38v-10zM41 52v4h6v-4zM51 52v4h6v-4zM61 52v4h6v-4zM41 60v4h6v-4zM51 60v4h6v-4zM61 60v4h6v-4zM72 52v12h7v-12zM36 70h48v8h-48zM76 22h8v8h-8zM46 30v-14q0-10 10-10h16q10 0 10 10v6h-4v-6q0-6-6-6h-16q-6 0-6 6v14z"/></svg></div>
-    <div id="ammo-box"><div id="weapon-name">—</div><div><span id="ammo-num">0</span><span id="ammo-max">/0</span></div><div id="att-line"></div></div>
+    <div id="ammo-box"><div id="weapon-name">—</div><div><span id="ammo-num">0</span><span id="ammo-max">/0</span></div></div>
   </div>
   <div id="score-top"><span id="kd">0 / 0</span><span id="ping"></span><span id="fps"></span></div>
   <div id="weapon-bar"><div class="wc" id="wcard"><p><b></b><i>|</i><em></em></p><svg aria-hidden="true"><path fill-rule="evenodd"/></svg><kbd></kbd><u title="Перезарядка (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></u></div><div id="ncard" class="none"><b></b><p></p><kbd>4</kbd></div></div>
@@ -172,7 +172,7 @@
             <li><kbd>Мышь</kbd> обзор, <kbd>ЛКМ</kbd> огонь (можно держать)</li>
             <li><kbd>ПКМ</kbd> прицел — только у AWP</li>
             <li><kbd>Shift</kbd> бег, <kbd>Ctrl</kbd>/<kbd>C</kbd> присесть, <kbd>Пробел</kbd> прыжок</li>
-            <li><kbd>R</kbd> перезарядка, <kbd>F</kbd> осмотр оружия, <kbd>L</kbd> фонарь/лазер</li>
+            <li><kbd>R</kbd> перезарядка, <kbd>F</kbd> осмотр оружия</li>
             <li><kbd>H</kbd> сменить руку: оружие в левой или правой руке, как в CS2 (клавиша и рука по умолчанию — в настройках)</li>
             <li>При себе одно основное оружие, пистолет и нож: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> или колесо, зажать колесо мыши — выбор по кругу, <kbd>Q</kbd> — предыдущее, <kbd>X</kbd> — другое оружие в этот слот</li>
             <li>Нож: <kbd>ЛКМ</kbd> взмах, <kbd>ПКМ</kbd> мощный укол, удар в спину — x3</li>
@@ -192,7 +192,7 @@
             <li>Поднесите <kbd>левую руку</kbd> к цевью — оружие возьмётся двумя руками и будет целиться от правой руки к левой (или зажмите <kbd>левый хват</kbd> рядом с цевьём)</li>
             <li><kbd>A</kbd> перезарядка, <kbd>B</kbd> следующее оружие, <kbd>правый стик</kbd> вверх — другое оружие в этот слот</li>
             <li>Нож в VR: резко махните рукой по противнику или нажмите <kbd>курок</kbd> — укол туда, куда смотрит лезвие</li>
-            <li><kbd>X</kbd> прыжок, <kbd>Y</kbd> фонарь/лазер</li>
+            <li><kbd>X</kbd> прыжок</li>
             <li>Смотрите в оптику — в линзе настоящее увеличенное изображение</li>
           </ul>
         </div>
@@ -203,7 +203,7 @@
             <li><kbd>Палец справа</kbd> обзор (скорость — в настройках)</li>
             <li><kbd>Красная кнопка</kbd> огонь; не отпуская, ведите пальцем — прицел движется</li>
             <li><kbd>◎</kbd> прицел (только у AWP), <kbd>R</kbd> перезарядка</li>
-            <li><kbd>⤒</kbd> прыжок, <kbd>⤓</kbd> присесть, <kbd>🔦</kbd> фонарь, <kbd>🤚</kbd> сменить руку</li>
+            <li><kbd>⤒</kbd> прыжок, <kbd>⤓</kbd> присесть, <kbd>🤚</kbd> сменить руку</li>
             <li>Карточка оружия вверху справа: нажать — перезарядка, а с полным магазином — осмотр; удержать — колесо выбора (ведите палец к оружию и отпустите; то же оружие ещё раз — осмотр). Значок <kbd>↺</kbd> — не хватает патронов</li>
             <li>Круглая кнопка с тележкой слева вверху — магазин (видна, пока можно покупать). Закладка бомбы: достаньте бомбу (удержать карточку оружия и повести вверх) и на точке держите красную кнопку; обезвредить — подойти к бомбе и держать красную кнопку</li>
             <li>Расположение, размер и прозрачность кнопок — в «Настройках», «Кнопки на экране»</li>
@@ -213,13 +213,13 @@
       </div>
       <h3>Об игре</h3>
       <p class="muted">Режим «Закладка бомбы» сделан по правилам соревновательного режима CS2 (деньги за раунды, убийства, закладку и разминирование, цены, время), но упрощён: матч до 7 побед со сменой сторон после 6-го раунда.</p>
-      <p class="muted">Карты: Crytek Sponza (Frank Meinl, Crytek), тренировочная арена из примеров three.js, «Караван-сарай» — своя карта игры (построена кодом). Оружие и обвесы: Quaternius «50 Low Poly Guns» (CC0). Персонажи: Quaternius «Toon Shooter Game Kit» (CC0). Лицензии: Sponza — CRYENGINE Limited License (glTF-версия Khronos Group), арена и three.js — MIT, модели Quaternius — CC0, three-mesh-bvh — MIT.</p>
+      <p class="muted">Карты: Crytek Sponza (Frank Meinl, Crytek), тренировочная арена из примеров three.js, «Караван-сарай» — своя карта игры (построена кодом). Персонажи: Quaternius «Toon Shooter Game Kit» (CC0). Лицензии: Sponza — CRYENGINE Limited License (glTF-версия Khronos Group), арена и three.js — MIT, модели Quaternius — CC0, three-mesh-bvh — MIT.</p>
     </div>
   </section>
 </div>
 
 <div id="toast"></div>
-<script src="config.js?v=202701021317"></script>
-<script type="module" src="js/main.js?v=202701021317"></script>
+<script src="config.js?v=202701021347"></script>
+<script type="module" src="js/main.js?v=202701021347"></script>
 </body>
 </html>

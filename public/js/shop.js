@@ -1,9 +1,9 @@
 // Деньги и магазин — общие для режимов «Закладка бомбы» (bomb.js) и «Каждый сам за себя» (класс FfaMode ниже).
-import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202701021317';
-import { NADE, NADE_MAX } from './nades.js?v=202701021317';
-import { randomSkin } from './skins.js?v=202701021317';
-import { ICONS } from './icons.js?v=202701021317';
-import { ShopDoll } from './shopdoll.js?v=202701021317';
+import { WEAPONS, PISTOLS, wdef } from './weapons.js?v=202701021347';
+import { NADE, NADE_MAX } from './nades.js?v=202701021347';
+import { randomSkin } from './skins.js?v=202701021347';
+import { ICONS } from './icons.js?v=202701021347';
+import { ShopDoll } from './shopdoll.js?v=202701021347';
 
 export const ECON = { start: 800, max: 16000, win: 3250, winObj: 3500, lossBase: 1400, lossStep: 500, lossMax: 4, lossStart: 1, plant: 300, defuse: 300, plantedLoss: 600 };
 const KILL_REWARD = { knife: 1500, shotgun: 900, smg: 600, sniper: 100 };   // остальное оружие — $300
@@ -287,7 +287,7 @@ export class BuyMode {
   armBot(b) {
     const id = b.inv.primary || 'pistol', model = id === 'pistol' ? b.inv.pistol : undefined, wm = wdef(id, { model }).model;
     const skin = (b.skins ??= {})[wm] ??= randomSkin(id, wm);   // свой скин на каждый ствол на весь матч
-    b.arm(id, { optic: id === 'sniper' ? 'builtin' : 'none', muzzle: 'none', under: 'none', side: 'none', skin, model });
+    b.arm(id, { skin, model });
   }
 }
 

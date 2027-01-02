@@ -14,7 +14,7 @@ export const WEAPON_LIMITS = {
   knife: { max: 180, rpm: 150, pellets: 1 },
   he: { max: 98, rpm: 60, pellets: 1 }, molotov: { max: 8, rpm: 300, pellets: 1 }, incendiary: { max: 8, rpm: 300, pellets: 1 }, decoy: { max: 5, rpm: 60, pellets: 1 },   // гранаты
 };
-const SLOT_KEYS = ['optic', 'muzzle', 'under', 'side', 'skin', 'model', 'charm'];
+const SLOT_KEYS = ['skin', 'model', 'charm'];
 // карты, на которых можно играть онлайн (неизвестное имя — Спонза)
 const mapKey = (m) => ['arena', 'caravan', 'sands'].includes(m) ? m : 'sponza';
 const MAX_PLAYERS = 16, MAX_BOMB = 10;   // закладка бомбы — до 5 на 5
@@ -60,7 +60,7 @@ let p2pApi, p2pMod = null;
 /** Для индикатора в меню: null, если режим не P2P или модуль ещё не загружен. */
 export function netStatus() { return p2pMod ? p2pMod.p2pStatus() : null; }
 function getP2P() {
-  if (!p2pApi) p2pApi = import('./p2p.js?v=202701021317').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
+  if (!p2pApi) p2pApi = import('./p2p.js?v=202701021347').then(m => { p2pMod = m; return m.getP2PApi(); }).catch((e) => { console.error(e); p2pApi = null; return null; });
   return p2pApi;
 }
 // Какой онлайн использовать: свой сервер (server.js) или общий P2P-сервер.
@@ -138,7 +138,7 @@ export class Net {
 
 // ---------------- Транспорт «P2P-комнаты» (p2p.js) ----------------
 // Каждый игрок публикует в presence своё состояние целиком:
-//   n имя, since время входа, mp карта, lo обвесы, st [x,y,z,yaw,pitch,оружие,флаги],
+//   n имя, since время входа, mp карта, lo скины и модели, st [x,y,z,yaw,pitch,оружие,флаги],
 //   (само движение — отдельным быстрым каналом, fast(); в presence st попадает раз в секунду — для тех, кто только вошёл)
 //   hp, al (жив), k/d (счёт), sp (время возрождения),
 //   sh последние выстрелы [{q,o,e,w,s}], hi попадания [[q, цель, урон, голова, оружие]],

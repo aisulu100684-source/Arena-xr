@@ -2,10 +2,10 @@
 // руки держат оружие через IK, корпус наклоняется по направлению взгляда, хитбоксы, ник.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets } from './assets.js?v=202701021317';
-import { buildWeapon, disposeWeapon, WEAPONS, NADE_IDS } from './weapons.js?v=202701021317';
-import { buildNade } from './nademodels.js?v=202701021317';
-import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr, setSoldierCamo } from './charmat.js?v=202701021317';
+import { assets } from './assets.js?v=202701021347';
+import { buildWeapon, disposeWeapon, WEAPONS, NADE_IDS } from './weapons.js?v=202701021347';
+import { buildNade } from './nademodels.js?v=202701021347';
+import { makeSoldierMaterial, makeSoldierDepthMaterial, hashStr, setSoldierCamo } from './charmat.js?v=202701021347';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _seg = new THREE.Line3(), _cp = new THREE.Vector3(), _rp = new THREE.Vector3();
 const _sa = new THREE.Vector3(), _sb = new THREE.Vector3();

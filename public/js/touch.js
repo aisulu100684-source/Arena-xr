@@ -2,9 +2,9 @@
 // Левая половина экрана — плавающий джойстик (дотянуть до края вперёд = бег),
 // правая — обзор пальцем. Кнопка огня тоже поворачивает камеру, пока палец на ней.
 
-import { touchLayout } from './touchedit.js?v=202701021317';
-import { NADE_IDS } from './weapons.js?v=202701021317';
-import { ICONS } from './icons.js?v=202701021317';
+import { touchLayout } from './touchedit.js?v=202701021347';
+import { NADE_IDS } from './weapons.js?v=202701021347';
+import { ICONS } from './icons.js?v=202701021347';
 const CART = '<svg viewBox="0 0 24 22.5" aria-hidden="true"><path d="M0 1.25H4.6L7.5 5.1H22.5L20.7 12.6H8" fill="none" stroke="#fff" stroke-width="2.45"/><path d="M7.2 14.8h14v2.45h-14z" fill="#fff"/><circle cx="9.9" cy="20.2" r="2.25" fill="#fff"/><circle cx="18.5" cy="20.2" r="2.25" fill="#fff"/></svg>';
 const LOB = '<svg viewBox="0 0 24 24" width="27" height="27" aria-hidden="true"><path d="M3 19C5 8 13 5 19 13" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="3.4 2.4"/><circle cx="19" cy="16.5" r="3.6" fill="#fff"/></svg>';
 const DROP = (() => { const [w, h, d] = ICONS.ak; return `<svg viewBox="0 0 ${w} ${h + 62}" aria-hidden="true"><path fill-rule="evenodd" fill="#fff" d="${d}"/><path fill="#fff" d="M94 68h12v9H94zM94 82h12v9H94zM86 97h28l-14 17z"/></svg>`; })();
@@ -17,7 +17,6 @@ const BTNS = [
   ['jump', '⤒', 'jump', 'hold'],
   ['crouch', '⤓', 'crouch', 'toggle'],
   ['drop', DROP, 'drop', 'tap'],    // выбросить оружие из рук
-  ['light', '🔦', 'light', 'tap'],
   ['hands', '🤚', 'hands', 'tap'],   // сменить руку (как H в CS2)
   ['pause', 'II', 'pause', 'tap'],
   ['buy', CART, 'buy', 'tap'],      // магазин: тёмный круг с белой тележкой, виден только пока можно покупать
@@ -25,7 +24,7 @@ const BTNS = [
 const STICK_R = 56;
 
 export class TouchControls {
-  // cb: { look(dx, dy), reload(), next(), light(), hands(), pause(), tap() — касание карточки оружия, wheel(open, take), wheelMove(dx, dy, dead), buy() }
+  // cb: { look(dx, dy), reload(), next(), hands(), pause(), tap() — касание карточки оружия, wheel(open, take), wheelMove(dx, dy, dead), buy() }
   constructor(cb) {
     this.cb = cb;
     this.mx = 0; this.my = 0; this.sprint = false;

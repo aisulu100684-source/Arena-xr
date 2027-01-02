@@ -22,7 +22,7 @@ export const GRAPHICS_FIELDS = [
   { key: 'msaa', name: 'Сглаживание MSAA', desc: 'Применяется после перезагрузки страницы', type: 'check' },
   { key: 'bloom', name: 'Пост-обработка (свечение)', desc: 'Bloom для вспышек и неона — только на ПК', type: 'check' },
   { key: 'envMap', name: 'Отражения на оружии ботов и игроков', desc: 'Своё оружие всегда с отражениями', type: 'check' },
-  { key: 'dynLights', name: 'Динамический свет', desc: 'Вспышки выстрелов и фонари освещают сцену', type: 'check' },
+  { key: 'dynLights', name: 'Динамический свет', desc: 'Вспышки выстрелов освещают сцену', type: 'check' },
   { key: 'particles', name: 'Частицы', desc: 'Искры, пыль, кровь', type: 'select', options: ['Минимум', 'Средне', 'Много'] },
   { key: 'decals', name: 'Следы от пуль', desc: 'Сколько следов хранится', type: 'range', min: 0, max: 150, step: 10, fmt: v => v },
   { key: 'drawDist', name: 'Дальность прорисовки', desc: 'Дистанция тумана и камеры', type: 'range', min: 40, max: 400, step: 10, fmt: v => v + ' м' },
@@ -83,7 +83,7 @@ export function keyName(code) {
   return code;
 }
 // клавиши, которые уже заняты в игре (переназначать на них смену руки нельзя)
-export const RESERVED_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyF', 'KeyL', 'KeyQ', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'Tab', 'Escape',
+export const RESERVED_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyF', 'KeyQ', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'Tab', 'Escape',
   'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7']);
 
 // только сохранить, без оповещения слушателей (быстрая смена руки клавишей посреди боя)

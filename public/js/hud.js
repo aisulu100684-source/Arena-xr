@@ -1,10 +1,10 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, ATTACHMENTS, PISTOLS } from './weapons.js?v=202701021317';
-import { knifeName } from './knife.js?v=202701021317';
-import { SKIN_BY_ID, rarityOf } from './skins.js?v=202701021317';
-import { ICONS } from './icons.js?v=202701021317';
-import { SpecHud } from './spechud.js?v=202701021317';
+import { WEAPONS, PISTOLS } from './weapons.js?v=202701021347';
+import { knifeName } from './knife.js?v=202701021347';
+import { SKIN_BY_ID, rarityOf } from './skins.js?v=202701021347';
+import { ICONS } from './icons.js?v=202701021347';
+import { SpecHud } from './spechud.js?v=202701021347';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -43,8 +43,6 @@ export class HUD {
   setWeapon(id, cfg) {
     const wname = WEAPONS[id].melee ? knifeName(cfg) : WEAPONS[id].name;
     $('weapon-name').textContent = wname;
-    const att = ['optic', 'muzzle', 'under', 'side'].map(s => cfg[s] && cfg[s] !== 'none' ? ATTACHMENTS[s][cfg[s]]?.name : null).filter(Boolean);
-    $('att-line').textContent = att.join(' · ');
     $('ammo-box').classList.toggle('noammo', !!(WEAPONS[id].melee || WEAPONS[id].bomb || WEAPONS[id].nade));   // у ножа и бомбы патронов нет
     this.weaponName = wname;
   }

@@ -2,9 +2,9 @@
 // Подобрать: пройти по оружию, если слот пуст; если занят (или издали, глядя на него) — E либо кнопка «рука» на плашке, своё при этом остаётся на земле.
 // В сетевой игре оружие роняет сам погибший: событие wd всем остальным, подобрал — wt.
 import * as THREE from 'three';
-import { buildWeapon, disposeWeapon, WEAPONS, PRIMARIES, PISTOL_IDS, validLoadout, NADE_IDS } from './weapons.js?v=202701021317';
-import { IS_MOBILE } from './settings.js?v=202701021317';
-import { buildNade } from './nademodels.js?v=202701021317';
+import { buildWeapon, disposeWeapon, WEAPONS, PRIMARIES, PISTOL_IDS, validLoadout, NADE_IDS } from './weapons.js?v=202701021347';
+import { IS_MOBILE } from './settings.js?v=202701021347';
+import { buildNade } from './nademodels.js?v=202701021347';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const MAX = IS_MOBILE ? 10 : 18, LIFE = 45, G = 15, REACH = 1.0, TAKE = 1.5, LOOK = 2.7;

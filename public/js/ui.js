@@ -1,12 +1,12 @@
-// Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { CHARMS, charmArt } from './charms.js?v=202701021317';
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202701021317';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel, setKnifeModel } from './weapons.js?v=202701021317';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202701021317';
-import { skinsFor, rarityOf } from './skins.js?v=202701021317';
-import { GLOVES, gloveArt } from './charmat.js?v=202701021317';
-import { MAPS } from './world.js?v=202701021317';
-import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202701021317';
+// Меню: вкладки, выбор карты, арсенал (модели и скины), настройки.
+import { CHARMS, charmArt } from './charms.js?v=202701021347';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202701021347';
+import { WEAPONS, WEAPON_ORDER, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel, setKnifeModel } from './weapons.js?v=202701021347';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202701021347';
+import { skinsFor, rarityOf } from './skins.js?v=202701021347';
+import { GLOVES, gloveArt } from './charmat.js?v=202701021347';
+import { MAPS } from './world.js?v=202701021347';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202701021347';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -140,23 +140,18 @@ export function initUI(app) {
       // пули летят точно в прицел; у дробовика точность — по размеру узора дроби
       ['Точность', st.pellets > 1 ? 1 - Math.min(1, st.spreadHip / 0.09) : 1, st.pellets > 1 ? Math.round((1 - Math.min(1, st.spreadHip / 0.09)) * 100) : 100],
       ['Мобильность', st.mobility, Math.round(st.mobility * 100)],
-      ...(cfg.optic === 'builtin' ? [['Кратность', st.zoom / 8, st.zoom + 'x']] : []),
+      ...(w.zoom ? [['Кратность', st.zoom / 8, st.zoom + 'x']] : []),
     ];
     const wname = w.melee ? (KNIVES[cfg.model] || KNIVES.butterfly).name : w.name;
     $('stats').innerHTML = `<div class="muted" style="margin-bottom:4px"><b style="color:var(--ink)">${esc(wname)}</b> · ${esc(w.cls)} · магазин ${w.mag}</div>` +
       bars.map(([n, v, t]) => `<div class="stat"><span>${n}</span><div class="bar"><i style="width:${Math.round(Math.max(0.03, Math.min(1, v)) * 100)}%"></i></div><span>${t}</span></div>`).join('');
     // при себе только одно основное оружие — здесь его выбирают
     if (PRIMARIES.includes(current)) $('stats').insertAdjacentHTML('beforeend', `<button id="take-primary" class="${lo.primary === current ? 'on' : ''}" ${lo.primary === current ? 'disabled' : ''}>${lo.primary === current ? '✓ Основное оружие — берёте в бой' : 'Взять как основное оружие'}</button>`);
-    // у ножа вместо обвесов — выбор модели
+    // у ножа и пистолета — выбор модели
     if (w.melee) $('slots').innerHTML = `<div class="slot"><div class="slot-name">Нож</div><div class="chips">` +
       KNIFE_IDS.map(k => `<button data-knife="${k}" class="${(cfg.model || 'butterfly') === k ? 'on' : ''}">${esc(KNIVES[k].name)}</button>`).join('') + '</div></div>';
     else $('slots').innerHTML = (current === 'pistol' ? `<div class="slot"><div class="slot-name">Модель</div><div class="chips">` +
-      PISTOL_IDS.map(k => `<button data-pistol="${k}" class="${(cfg.model || 'deagle') === k ? 'on' : ''}">${esc(PISTOLS[k].name)}</button>`).join('') + '</div></div>' : '') +
-      ['optic', 'muzzle', 'under', 'side'].map(s => {
-      const opts = w.slots[s]; if (opts.length < 2) return '';   // выбирать не из чего
-      return `<div class="slot"><div class="slot-name">${SLOT_NAMES[s]}</div><div class="chips">` +
-        opts.map(o => `<button data-slot="${s}" data-v="${o}" class="${cfg[s] === o ? 'on' : ''}">${esc(ATTACHMENTS[s][o].name)}</button>`).join('') + '</div></div>';
-    }).join('');
+      PISTOL_IDS.map(k => `<button data-pistol="${k}" class="${(cfg.model || 'deagle') === k ? 'on' : ''}">${esc(PISTOLS[k].name)}</button>`).join('') + '</div></div>' : '');
     if (!w.melee) $('slots').insertAdjacentHTML('beforeend', `<div class="slot"><div class="slot-name">Брелок</div><div class="charms">` +
       CHARMS.map(c => `<button data-charm="${c.id}" class="${(cfg.charm || 'none') === c.id ? 'on' : ''}" title="${esc(c.name)}"><i${c.id === 'none' ? '' : ` style="background-image:url(${charmArt(c.id)})"`}></i><span>${esc(c.name)}</span></button>`).join('') + '</div></div>');
     // перчатки — общие для всех оружий

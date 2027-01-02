@@ -4,10 +4,10 @@
 //  • ноги — идут по сетке путей (nav.js) независимо от взгляда, к стенам не жмутся, в бою шагают только туда, где свободно;
 //  • маршруты каждый раз разные: у каждого похода свой «вкус», натоптанные места обходят.
 import * as THREE from 'three';
-import { Avatar } from './avatar.js?v=202701021317';
-import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202701021317';
-import { CHARMS } from './charms.js?v=202701021317';
-import { randomSkin } from './skins.js?v=202701021317';
+import { Avatar } from './avatar.js?v=202701021347';
+import { WEAPONS, weaponStats, wdef, armorDamage } from './weapons.js?v=202701021347';
+import { CHARMS } from './charms.js?v=202701021347';
+import { randomSkin } from './skins.js?v=202701021347';
 
 export const BOT_NAMES = ['Гром', 'Сокол', 'Кобра', 'Волк', 'Тень', 'Ястреб', 'Барс', 'Рысь', 'Шторм', 'Призрак', 'Медведь', 'Комар'];
 // react — реакция (с), turn — резвость мыши, err — ошибка прицела (рад), lead — как ведёт бегущего, ctl — контроль отдачи,
@@ -51,8 +51,7 @@ export class Bot {
   pickWeapon() {
     const id = BOT_WEAPONS[(Math.random() * BOT_WEAPONS.length) | 0];
     const w = WEAPONS[id];
-    const pick = (arr) => arr[(Math.random() * arr.length) | 0];
-    this.arm(id, { optic: pick(w.slots.optic), muzzle: pick(w.slots.muzzle), under: pick(w.slots.under), side: 'none', skin: randomSkin(id, w.model) });
+    this.arm(id, { skin: randomSkin(id, w.model) });
   }
   // взять оружие (в режиме бомбы — купленное); у пистолета модель — в cfg.model
   arm(id, cfg) {

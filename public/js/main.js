@@ -6,35 +6,35 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202701021317';
-import { TouchControls } from './touch.js?v=202701021317';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202701021317';
-import { World, MAPS } from './world.js?v=202701021317';
-import { Player } from './player.js?v=202701021317';
-import { WEAPONS, NADE_IDS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202701021317';
-import { SpecView, FL } from './specview.js?v=202701021317';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202701021317';
-import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202701021317';
-import { FIRE_DEAGLE } from './deagle.js?v=202701021317';
-import { ViewAnim } from './viewarms.js?v=202701021317';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202701021317';
-import { Bot } from './bots.js?v=202701021317';
-import { NetTrack } from './nettrack.js?v=202701021317';
-import { FX } from './fx.js?v=202701021317';
-import { Audio } from './sound.js?v=202701021317';
-import { HUD } from './hud.js?v=202701021317';
-import { Net } from './net.js?v=202701021317';
-import { initUI, toast } from './ui.js?v=202701021317';
-import { BombMode, c4ViewModel } from './bomb.js?v=202701021317';
-import { BombNet } from './bombnet.js?v=202701021317';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202701021317';
-import { FfaMode } from './shop.js?v=202701021317';
-import { Drops } from './drops.js?v=202701021317';
-import { Radar } from './radar.js?v=202701021317';
-import { nadeViewModel, nadePlay, nadeStep, nadeLen, nadeMeta, nadeWarm } from './nadeview.js?v=202701021317';
-import { NadeHand } from './nadehand.js?v=202701021317';
-import { Nades, NADE, NADE_MAX } from './nades.js?v=202701021317';
-import { Flames } from './nadefx.js?v=202701021317';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202701021347';
+import { TouchControls } from './touch.js?v=202701021347';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202701021347';
+import { World, MAPS } from './world.js?v=202701021347';
+import { Player } from './player.js?v=202701021347';
+import { WEAPONS, NADE_IDS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202701021347';
+import { SpecView, FL } from './specview.js?v=202701021347';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202701021347';
+import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202701021347';
+import { FIRE_DEAGLE } from './deagle.js?v=202701021347';
+import { ViewAnim } from './viewarms.js?v=202701021347';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202701021347';
+import { Bot } from './bots.js?v=202701021347';
+import { NetTrack } from './nettrack.js?v=202701021347';
+import { FX } from './fx.js?v=202701021347';
+import { Audio } from './sound.js?v=202701021347';
+import { HUD } from './hud.js?v=202701021347';
+import { Net } from './net.js?v=202701021347';
+import { initUI, toast } from './ui.js?v=202701021347';
+import { BombMode, c4ViewModel } from './bomb.js?v=202701021347';
+import { BombNet } from './bombnet.js?v=202701021347';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202701021347';
+import { FfaMode } from './shop.js?v=202701021347';
+import { Drops } from './drops.js?v=202701021347';
+import { Radar } from './radar.js?v=202701021347';
+import { nadeViewModel, nadePlay, nadeStep, nadeLen, nadeMeta, nadeWarm } from './nadeview.js?v=202701021347';
+import { NadeHand } from './nadehand.js?v=202701021347';
+import { Nades, NADE, NADE_MAX } from './nades.js?v=202701021347';
+import { Flames } from './nadefx.js?v=202701021347';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -74,14 +74,6 @@ const audio = new Audio();
 const hud = new HUD();
 const player = new Player(world);
 const net = new Net();
-
-// постоянные источники света игрока (чтобы не перекомпилировать шейдеры)
-const flashlight = new THREE.SpotLight(0xfff2dc, 0, 50, 0.36, 0.5, 1.5);
-scene.add(flashlight, flashlight.target);
-const laser = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 1, 4, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5),
-  new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-const laserDot = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xff3030, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-laserDot.scale.setScalar(0.03); laser.visible = laserDot.visible = false; scene.add(laser, laserDot);
 
 // Оружие и руки от первого лица рисуются вторым проходом своей камерой с узким обзором (как viewmodel_fov в CS2):
 // при широком обзоре мира ствол у самой камеры растягивается и уходит по диагонали.
@@ -136,8 +128,8 @@ function vmToWorld(v) {
 // ---------- смена руки (как «Сменить руку» в CS2, по умолчанию H) ----------
 // В левой руке слой оружия и рук рисуется зеркально по вертикальной оси экрана: все анимации ножей и оружия,
 // хват и движения правой руки повторяет левая. Логика, IK и клипы остаются «правыми» — отражается только картинка
-// этого прохода (проекция vmCam по X и обход граней). То, что от оружия рисуется в мире (трассеры, вспышка, лазер,
-// фонарь, выпавший магазин), отражаем отдельно. Смена руки — мгновенная, без анимации.
+// этого прохода (проекция vmCam по X и обход граней). То, что от оружия рисуется в мире (трассеры, вспышка,
+// выпавший магазин), отражаем отдельно. Смена руки — мгновенная, без анимации.
 const HANDS = { mir: false };
 function setHands(left) { HANDS.mir = !!left; }
 setHands(settings.vmHand === 'left');
@@ -165,7 +157,7 @@ function vmFlip(on) {
   }
 }
 // Оружие рисуется «правым» и отражается картинкой — значит и свет для него ставим зеркально (солнце, вспышка
-// выстрела, фонарь): после отражения кадра оружие освещено с той же стороны, что и мир вокруг.
+// выстрела): после отражения кадра оружие освещено с той же стороны, что и мир вокруг.
 const _lv = new THREE.Vector3();
 function flipLights(on) {
   for (const L of vmLights) {
@@ -294,13 +286,13 @@ const remotes = new Map();
 
 // ================= Оружие игрока =================
 let vanim = null;   // руки от первого лица и анимации оружия (создаётся после загрузки моделей)
-const W = { reloadDur: 1, idx: 2, prevIdx: 0, prevId: null, c4: false, c4m: null, nade: null, nadeM: {}, inspectT: -1, melee: null, tipPrev: null, models: {}, ammo: {}, reloadT: 0, nextShot: 0, ads: 0, kick: 0, kickRot: 0, kickYaw: 0, fireT: -1, fireK: 0, burstN: 0, lastShotT: -9, recDelay: 0.1, recP: 0, recY: 0, recTP: 0, recTY: 0, driftX: 0, driftY: 0, light: true, shootT: 0, twoHand: false, bob: 0, step: 0, mvS: 0, hb: 0, airS: 0, air1: 0, airT: 0, swY: 0, swP: 0, lookY: null, lookP: null, triggerHeld: false, lastTrigger: false };
+const W = { reloadDur: 1, idx: 2, prevIdx: 0, prevId: null, c4: false, c4m: null, nade: null, nadeM: {}, inspectT: -1, melee: null, tipPrev: null, models: {}, ammo: {}, reloadT: 0, nextShot: 0, ads: 0, kick: 0, kickRot: 0, kickYaw: 0, fireT: -1, fireK: 0, burstN: 0, lastShotT: -9, recDelay: 0.1, recP: 0, recY: 0, recTP: 0, recTY: 0, driftX: 0, driftY: 0, shootT: 0, twoHand: false, bob: 0, step: 0, mvS: 0, hb: 0, airS: 0, air1: 0, airT: 0, swY: 0, swP: 0, lookY: null, lookP: null, triggerHeld: false, lastTrigger: false };
 for (const w of WEAPON_ORDER) W.ammo[w] = WEAPONS[w].mag;
-// в 4-м слоте режима бомбы — бомба (W.c4): у неё своя модель и нет обвесов
-const C4CFG = { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default' };
+// в 4-м слоте режима бомбы — бомба (W.c4): у неё своя модель
+const C4CFG = { skin: 'default' };
 const curId = () => SV?.e ? SV.id : W.c4 ? 'c4' : W.nade || WEAPON_ORDER[W.idx];
 const curCfg = () => SV?.e ? SV.cfg || C4CFG : W.c4 || W.nade ? C4CFG : loadout[curId()];
-const special = () => SV?.e ? SV.special : W.c4 || !!W.nade;   // в руках бомба или граната: нет ни патронов, ни обвесов
+const special = () => SV?.e ? SV.special : W.c4 || !!W.nade;   // в руках бомба или граната: нет патронов
 const NO_ROT = [0, 0, 0], HR_B = [0, 0, 0];
 // Поле зрения задано для экрана 16:9. На вытянутых экранах (телефон 20:9) сохраняем ширину обзора,
 // а не высоту — иначе по горизонтали выходит 120°+ и оружие по краям растягивается и выглядит кривым.
@@ -708,7 +700,7 @@ function haptic(ctrl, power, ms) {
 }
 
 function readXRInput() {
-  const inp = { mx: 0, my: 0, sprint: false, jump: false, fire: false, firePressed: false, reload: false, next: false, light: false, grab: false, turn: 0 };
+  const inp = { mx: 0, my: 0, sprint: false, jump: false, fire: false, firePressed: false, reload: false, next: false, grab: false, turn: 0 };
   const btn = (ctrl, i) => !!ctrl?.userData.source?.gamepad?.buttons[i]?.pressed;
   const edge = (key, v) => { const was = xr.prevButtons[key]; xr.prevButtons[key] = v; return v && !was; };
   const axes = (ctrl) => { const a = ctrl?.userData.source?.gamepad?.axes || []; return [a[2] ?? a[0] ?? 0, a[3] ?? a[1] ?? 0]; };
@@ -717,7 +709,6 @@ function readXRInput() {
   inp.mx = dz(ox); inp.my = -dz(oy);
   inp.sprint = btn(o, 3);
   inp.jump = edge('jump', btn(o, 4));
-  inp.light = edge('light', btn(o, 5));
   inp.grab = btn(o, 1);
   inp.use = btn(o, 0);   // режим бомбы: левый курок — заложить или обезвредить
   inp.fire = btn(g, 0); inp.firePressed = edge('fire', inp.fire);
@@ -747,7 +738,6 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && !e.repeat && drops.near && !(bomb.active && bomb.act)) W.takeQ = true;   // короткое нажатие не теряется и при низкой частоте кадров
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyF') inspect();
-  if (e.code === 'KeyL') toggleLight();
   if (e.code === settings.keyHands && !e.repeat) switchHands();   // смена руки (клавиша — в настройках, по умолчанию H)
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -784,7 +774,6 @@ const touch = IS_MOBILE || /[?&]touch/.test(location.search) ? new TouchControls
   wheel: (on, take, nade) => openWheel(on, take, nade),
   nade: () => selectSlot(3),
   wheelMove: (dx, dy, dead) => moveWheel(dx, dy, dead),
-  light: () => toggleLight(),
   drop: () => dropHeld(),
   take: () => { W.takeQ = true; },
   watch: (x) => { if (!bomb.active || player.alive || !state.running || state.paused || !bomb.spec) return false; bomb.specNext(x < 0.5 ? -1 : 1); return true; },   // наблюдение: справа — следующий, слева — предыдущий
@@ -805,7 +794,6 @@ document.addEventListener('pointerlockchange', () => {
   if (!locked && state.running && !state.paused && !state.vr && !state.menuOpen) pause(false);
 });
 
-function toggleLight() { W.light = !W.light; audio.click(); }
 // осмотр оружия (F): нож делает флипы, остальное оружие поворачивается боком
 function inspect() {
   const wm = curModel();
@@ -869,7 +857,7 @@ class Remote {
     this.avatar.update(dt, { pos: this.pos, yaw: this.yaw, pitch: this.pitch, moving: this.moving, shooting: !!(this.flags & 4), crouch: !!(this.flags & 2) });
   }
   get weaponId() { return WEAPON_ORDER[this.w] || NADE_IDS[this.w - WEAPON_ORDER.length] || 'ak'; }
-  // обвесы и скин текущего оружия; в «Закладке бомбы» модель пистолета — купленная
+  // скин текущего оружия; в «Закладке бомбы» модель пистолета — купленная
   get cfg() {
     const wid = this.weaponId, c = this.loadout[wid], m = wid === 'pistol' && this.inv?.pistol;
     if (!m || c.model === m) return c;
@@ -1153,8 +1141,7 @@ function fire(now, heavy = false, pressed = true) {   // pressed — кнопк�
 }
 // отдача камеры и клип выстрела; cam — насколько дёргается камера (у игрока по сети отдача уже во взгляде)
 function recoil(id, w, wm, st, now, cam = 1) {
-  const crouchBipod = curCfg().under === 'bipod' && pl.crouching ? 0.6 : 1;
-  const rec = st.recoil * crouchBipod;
+  const rec = st.recoil;
   if (state.vr) { W.kick += 0.02 * rec; W.kickRot += 0.05 * rec; haptic(xr.gunCtrl, Math.min(1, 0.3 + rec * 0.15), 30 + rec * 10); if (W.twoHand) haptic(xr.offCtrl, 0.3, 30); }
   else {
     const adsK = (W.ads > 0.5 ? 0.7 : 1) * cam;
@@ -1529,7 +1516,6 @@ function leave() {
   if (state.mode === 'online') { net.close(); state.mapReady = state.mapId === world.id; $('online-go').classList.add('hidden'); $('net-status').textContent = ''; }
   state.mode = null;
   curModel().group.removeFromParent();
-  flashlight.intensity = 0; laser.visible = laserDot.visible = false;
   $('pause-box').classList.add('hidden'); $('menu').classList.remove('hidden');
   hud.show(false);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1551,7 +1537,6 @@ function updateGame(dt, now, real = dt) {
     if (inp.swap) { swapSlot(slots().indexOf(curId())); id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats; }
     if (inp.next) { cycleWeapon(1, true); id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats; }
     if (inp.reload) startReload();
-    if (inp.light) toggleLight();
     // поворот
     if (settings.turn === 'snap') {
       if (Math.abs(inp.turn) > 0.7 && xr.snapReady) { turnRig(-Math.sign(inp.turn) * THREE.MathUtils.degToRad(settings.snapAngle)); xr.snapReady = false; }
@@ -1749,20 +1734,6 @@ function updateGame(dt, now, real = dt) {
     vanim?.pose(dt, armsOn && player.alive, armsOn ? { off: xr.offGrip, twoHand: W.twoHand } : null);
   }
   nadeFlames(wm, now);
-  // --- фонарь и лазер ---
-  const cfg = curCfg();
-  if (cfg.side === 'flashlight' && W.light && wm.lightAnchor && player.alive) {
-    wm.lightAnchor.getWorldPosition(flashlight.position); wm.lightTarget.getWorldPosition(flashlight.target.position);
-    if (HANDS.mir && !state.vr) { mirrorPt(flashlight.position); mirrorPt(flashlight.target.position); }
-    flashlight.intensity = 45;
-  } else flashlight.intensity = 0;
-  if (cfg.side === 'laser' && W.light && wm.laserOrigin && player.alive) {
-    vmToWorld(wm.laserOrigin.getWorldPosition(_v1)); wm.group.getWorldQuaternion(_q1); if (HANDS.mir && !state.vr) mirrorQuat(_q1); _v2.set(0, 0, -1).applyQuaternion(_q1);
-    const res = resolveShot(_v1, _v2, 120, me);
-    laser.position.copy(_v1); laser.quaternion.copy(_q1); laser.scale.set(1, 1, res.dist);
-    laserDot.position.copy(res.point).addScaledVector(_v2, -0.01); laserDot.scale.setScalar(0.012 + res.dist * 0.004);
-    laser.visible = laserDot.visible = true;
-  } else laser.visible = laserDot.visible = false;
   // --- другие ---
   for (const b of bots) { b.update(dt, now); if (!bomb.active || (bomb.phase !== 'freeze' && bomb.phase !== 'over')) nades.botThink(b, dt); }
   nades.update(state.mode === 'online' ? real : dt); blindTick(state.mode === 'online' ? real : dt);
@@ -2032,7 +2003,7 @@ renderer.setAnimationLoop(() => {
     setScoped(pl.alive && isFullScope(wm) && W.ads > 0.85);
     if (wm.scope && pl.alive && !isFullScope(wm) && (state.vr || W.ads > 0.3)) {
       camera.getWorldPosition(_v1);
-      updateScope(wm, renderer, scene, _v1, [wm.group, laser, laserDot, ...(hud.vr ? [hud.vr.head.mesh, hud.vr.vign] : [])], HANDS.mir && !state.vr);
+      updateScope(wm, renderer, scene, _v1, [wm.group, ...(hud.vr ? [hud.vr.head.mesh, hud.vr.vign] : [])], HANDS.mir && !state.vr);
     }
     if (renderer.xr.isPresenting) camera.layers.enable(VM_LAYER); else { camera.layers.disable(VM_LAYER); syncVM(); updateVmShade(dt); }
     updateCharm(wm, state.paused && state.mode !== 'online' ? 0 : dt);

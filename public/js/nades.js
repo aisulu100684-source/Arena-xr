@@ -1,9 +1,9 @@
 // Гранаты в мире: полёт с отскоками, взрыв, вспышка, дым (обтекает стены), огонь по полу, ложная стрельба; урон, боты, сеть.
 // Время и размеры — как в CS2: дым 18 с, «Молотов» 7 с, зажигательная 5,5 с, ложная 15 с; радиусы пересчитаны в метры (1 юнит = 1,905 см).
 import * as THREE from 'three';
-import { buildNade } from './nademodels.js?v=202701021317';
-import { NadeFX } from './nadefx.js?v=202701021317';
-import { WEAPONS, NADE_IDS } from './weapons.js?v=202701021317';
+import { buildNade } from './nademodels.js?v=202701021347';
+import { NadeFX } from './nadefx.js?v=202701021347';
+import { WEAPONS, NADE_IDS } from './weapons.js?v=202701021347';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), R = Math.random;
 const _a = V(), _b = V(), _c = V(), _n = V(), _q = Q(), DOWN = V(0, -1, 0), UP = V(0, 1, 0);
@@ -218,5 +218,5 @@ export class Nades {
     b.eye(_eye2); const v = this.solve(_eye2.clone(), to, id !== 'he' && id !== 'flash'); if (!v) return; s.th = { id, v, t: 0.55 }; s.cd = 9 + R() * 10; b.throwT = 0.6; b.throwY = Math.atan2(-v.x, -v.z); b.throwP = Math.min(0.9, Math.atan2(v.y, Math.hypot(v.x, v.z)));
   }
 }
-const NCFG = { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default' };
+const NCFG = { skin: 'default' };
 const NEAR = [[0, 0, 0], [0.35, 0, 0], [-0.35, 0, 0], [0, 0, 0.35], [0, 0, -0.35], [0, 0.3, 0], [0, -0.3, 0]], _eye = V(), _eye2 = V();
