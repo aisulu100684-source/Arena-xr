@@ -1,9 +1,9 @@
 // Гранаты в мире: полёт с отскоками, взрыв, вспышка, дым (обтекает стены), огонь по полу, ложная стрельба; урон, боты, сеть.
 // Время и размеры — как в CS2: дым 18 с, «Молотов» 7 с, зажигательная 5,5 с, ложная 15 с; радиусы пересчитаны в метры (1 юнит = 1,905 см).
 import * as THREE from 'three';
-import { buildNade } from './nademodels.js?v=202701020739';
-import { NadeFX } from './nadefx.js?v=202701020739';
-import { WEAPONS, NADE_IDS } from './weapons.js?v=202701020739';
+import { buildNade } from './nademodels.js?v=202701020952';
+import { NadeFX } from './nadefx.js?v=202701020952';
+import { WEAPONS, NADE_IDS } from './weapons.js?v=202701020952';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), R = Math.random;
 const _a = V(), _b = V(), _c = V(), _n = V(), _q = Q(), DOWN = V(0, -1, 0), UP = V(0, 1, 0);
@@ -190,7 +190,7 @@ export class Nades {
       const g = this.decoys[i], L = this.listener(); g.t += dt;
       if (g.t > DECOY_T) { g.m.removeFromParent(); this.decoys.splice(i, 1); this.gfx.pop(g.p); this.audio.nadeAt('decoy_pop', g.p, L); if (g.own) for (const e of this.ents()) if (e.alive && !this.ally(g.src, e) && e.pos.distanceTo(g.p) < 1.6) this.hurt(e, 5, g.src, 'decoy'); continue; }
       if ((g.next -= dt) > 0) continue;
-      g.left ??= 0; if (g.left <= 0) { g.left = 1 + (R() * 5 | 0); const b = this.bots.filter((x) => x.alive && !x.target && x !== g.src && !this.ally(g.src, x) && x.pos.distanceTo(g.p) < 26); if (b.length && R() < 0.6) b[R() * b.length | 0].lastSeen = g.p.clone(); }
+      g.left ??= 0; if (g.left <= 0) { g.left = 1 + (R() * 5 | 0); const b = this.bots.filter((x) => x.alive && !x.target && x !== g.src && !this.ally(g.src, x) && x.pos.distanceTo(g.p) < 26); if (b.length && R() < 0.6) { const x = b[R() * b.length | 0]; x.hear(g.p, x.pos.distanceTo(g.p), true); } }
       const w = g.gun ||= this.gunOf(g.src), W = WEAPONS[w.id] || WEAPONS.ak; this.audio.shot(w.id, false, g.p, L, w.model); this.fx.muzzleFlash(_eye2.copy(g.p).setY(g.p.y + 0.08), UP, false);
       g.left--; g.next = g.left > 0 ? 60 / W.rpm * (1 + R() * 0.15) : 0.7 + R() * 1.9; g.m.position.y += 0; g.m.rotateY((R() - 0.5) * 0.3);
     }
@@ -212,10 +212,10 @@ export class Nades {
     const s = this.bt.get(b) || { cd: 3 + R() * 5 }; this.bt.set(b, s); if (!b.alive) { s.th = null; return; } const N = b.inv?.nades; if (!N?.length) return;
     if (s.th) { s.th.t -= dt; if (s.th.t <= 0) { const q = s.th; s.th = null; const k = N.indexOf(q.id); if (k >= 0 && b.alive) { N.splice(k, 1); b.eye(_eye2); this.botThrow(b, q.id, _eye2.clone().addScaledVector(q.v, 0.03), q.v); } b.avatar.setWeapon(b.weaponId, b.cfg); } else { b.nextShot = Math.max(b.nextShot, performance.now() / 1000 + 0.35); b.avatar.setWeapon(s.th.id, NCFG); } return; }
     if ((s.cd -= dt) > 0) return; s.cd = 0.8 + R() * 1.2;
-    const e = b.target?.alive ? b.target.pos : b.lastSeen; if (!e) return; const d = e.distanceTo(b.pos); if (d < 6.5 || d > 24) return; const lost = !b.target;
-    const want = N.filter((id) => id === 'flash' ? R() < 0.6 : id === 'smoke' ? b.hp < 60 || (b.team && R() < 0.25) : id === 'decoy' ? lost && R() < 0.4 : lost ? R() < 0.9 : R() < 0.45); if (!want.length) return;
+    const w = !b.target && !b.mem && b.nadeAt, e = b.target?.alive ? b.target.pos : b.mem ? b.mem.p : w ? w.p : null; if (!e) return; const d = e.distanceTo(b.pos); if (d < 6.5 || d > 24) return; const lost = !b.target;
+    const want = N.filter((id) => w ? w.ids.includes(id) : id === 'flash' ? R() < 0.6 : id === 'smoke' ? b.hp < 60 || (b.team && R() < 0.25) : id === 'decoy' ? lost && R() < 0.4 : lost ? R() < 0.9 : R() < 0.45); if (w) b.nadeAt = null; if (!want.length) return;
     const id = want[R() * want.length | 0], to = V(e.x, e.y + 0.1, e.z); if (id === 'smoke') to.lerp(b.pos, 0.35); if (this.bots.some((x) => x !== b && x.alive && this.ally(b, x) && x.pos.distanceTo(to) < 4.5) || (this.ally(b, this.me) && this.me.alive && this.me.pos.distanceTo(to) < 5)) return;
-    b.eye(_eye2); const v = this.solve(_eye2.clone(), to, id !== 'he' && id !== 'flash'); if (!v) return; s.th = { id, v, t: 0.55 }; s.cd = 9 + R() * 10; b.yaw = Math.atan2(-v.x, -v.z);
+    b.eye(_eye2); const v = this.solve(_eye2.clone(), to, id !== 'he' && id !== 'flash'); if (!v) return; s.th = { id, v, t: 0.55 }; s.cd = 9 + R() * 10; b.throwT = 0.6; b.throwY = Math.atan2(-v.x, -v.z); b.throwP = Math.min(0.9, Math.atan2(v.y, Math.hypot(v.x, v.z)));
   }
 }
 const NCFG = { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default' };

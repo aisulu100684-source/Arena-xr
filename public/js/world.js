@@ -1,13 +1,13 @@
 // Карта: загрузка, варианты качества материалов, коллизии (BVH), точки появления, свет и небо.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { loadGLTF, dropGLTF } from './assets.js?v=202701020739';
-import { settings } from './settings.js?v=202701020739';
-import { NavGrid } from './nav.js?v=202701020739';
-import { MapMats, SPEC } from './mapmat.js?v=202701020739';
-import { REV } from './maps/rev.js?v=202701020739';
-import { META as SANDS } from './maps/meta-sands.js?v=202701020739';
-import { META as CARAVAN } from './maps/meta-caravan.js?v=202701020739';
+import { loadGLTF, dropGLTF } from './assets.js?v=202701020952';
+import { settings } from './settings.js?v=202701020952';
+import { NavGrid } from './nav.js?v=202701020952';
+import { MapMats, SPEC } from './mapmat.js?v=202701020952';
+import { REV } from './maps/rev.js?v=202701020952';
+import { META as SANDS } from './maps/meta-sands.js?v=202701020952';
+import { META as CARAVAN } from './maps/meta-caravan.js?v=202701020952';
 
 export const MAPS = {
   sponza: {
@@ -15,14 +15,14 @@ export const MAPS = {
     baked: true, lite: true, size: 3e6,
     probe: [2.2], skyTop: 0x5e95d6, skyHorizon: 0xdfe4ea, fog: 0xcfd6de,
     sun: { dir: [0.25, 1, 0.12], color: 0xfff0dc, intensity: 4.6 }, hemi: [0xdfe4ee, 0x9a8466, 1.2],
-    exclude: () => false,
+    exclude: () => false, nav: { step: 1, probe: [2.2] },
   },
   arena: {
     name: 'Тренировочная арена', desc: 'Промзона: башня, лестницы, мосты и укрытия. Самая лёгкая карта',
     baked: true, lite: true, size: 1.5e6,
     probe: [1.6, 4.2], skyTop: 0x3b6fb5, skyHorizon: 0xd6dee6, fog: 0xc6d0da,
     sun: { dir: [0.5, 0.75, 0.3], color: 0xfff4e4, intensity: 3.6 }, hemi: [0xdfe4ee, 0x8a8d92, 1.2],
-    exclude: () => false, connect: false,
+    exclude: () => false, connect: false, nav: { step: 1, probe: [1.6, 4.2] },
   },
   sands: {
     name: 'Пески', desc: 'Пустынный город для закладки бомбы: длинная улица с воротами, площадь с балконом, крытые ходы и двор B',

@@ -11,8 +11,8 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/meta-caravan.js).
 import * as THREE from 'three';
-import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202701020739';
-import { teamBots } from './teampick.js?v=202701020739';
+import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202701020952';
+import { teamBots } from './teampick.js?v=202701020952';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -245,7 +245,7 @@ export class BombMode extends BuyMode {
     }
     // бомба — случайному террористу
     this.bombState = 'carried'; this.carrier = pick(this.ents.filter(e => e.team === 'T')); this.site = null;
-    this.defuser = null; this.defT = 0; this.plantT = 0; this.fetcher = null; this.noPick = null; this.call = null;
+    this.defuser = null; this.defT = 0; this.plantT = 0; this.fetcher = null; this.noPick = null; this.call = null; this.flip = false;
     this.obj.c4.visible = false; this.obj.glow.visible = false; this.obj.marker.visible = false;
     this.phase = 'freeze'; this.t = TM.freeze; this.buyT = TM.freeze + TM.buy; this.bombT = 0;
     this.tSite = Math.random() < 0.5 ? 'A' : 'B';
@@ -371,6 +371,7 @@ export class BombMode extends BuyMode {
   onDeath(e) {
     if (!this.active) return;
     if (this.carrier === e) this.dropBomb(e, false);
+    if (e.team === 'T' && this.phase === 'live') this.tLost = (this.tLost || 0) + 1;
     if (this.defuser === e) { this.defuser = null; this.defT = 0; }
     if (e.isMe) { this.plantT = 0; this.lockMove = false; this.closeBuy(); this.ctx.hud.progress(null); }
   }
@@ -630,35 +631,88 @@ export class BombMode extends BuyMode {
     return (this.navCache[key] = L);
   }
   navNear(p, r0, r1) { const nav = this.ctx.world.nav; return nav ? nav.nodes.filter(n => { const d = Math.hypot(n.x - p.x, n.z - p.z); return d >= r0 && d <= r1 && Math.abs(n.y - p.y) < 3; }).map(n => n.p) : []; }
+  // план на раунд. Террористы: рывок на точку, заход с двух сторон, «разойтись по карте и зайти вместе» или обман —
+  // шумят у одной точки, а идут на другую. Спецназ: каждый раз другая расстановка, кто-то выходит вперёд посмотреть
   planBots() {
-    const c = this.ctx, M = this.meta;
-    const ts = c.bots.filter(b => b.team === 'T'), cts = c.bots.filter(b => b.team === 'CT');
-    const site = this.tSite, R = M.routes[site];
+    const c = this.ctx, M = this.meta, W = (o) => { let r = Math.random() * Object.values(o).reduce((a, b) => a + b, 0); for (const k in o) if ((r -= o[k]) <= 0) return k; return Object.keys(o)[0]; };
+    const ts = shuffle(c.bots.filter(b => b.team === 'T')), cts = shuffle(c.bots.filter(b => b.team === 'CT'));
+    // одну и ту же точку много раундов подряд не берут
+    const P = this.past ||= []; if (P.length > 1 && P[0] === this.tSite && P[1] === this.tSite && Math.random() < 0.75) this.tSite = this.tSite === 'A' ? 'B' : 'A';
+    P.unshift(this.tSite); P.length = Math.min(P.length, 2);
+    const site = this.tSite, oth = site === 'A' ? 'B' : 'A', R = M.routes[site], n = ts.length;
+    this.strat = W({ rush: 0.9, split: 1.3, spread: 1.6, fake: n > 2 ? 0.8 : 0 });
+    this.execT = { rush: 0, split: 16, spread: 20 + Math.random() * 24, fake: 24 + Math.random() * 12 }[this.strat]; this.exec = this.strat === 'rush'; this.tLost = 0;
+    const main = (Math.random() * R.length) | 0;
     ts.forEach((b, i) => {
-      const via = R[(i + (Math.random() < 0.5 ? 1 : 0)) % R.length];
-      const spots = this.navIn(M.sites[site].box);
-      b.bm = { via: this.ground(via[0], via[1]), stage: 'via', spot: spots.length ? pick(spots).clone() : this.ground(...M.sites[site].c) };
+      let s = site, v = this.strat === 'rush' ? main : this.strat === 'split' ? i % R.length : (Math.random() * R.length) | 0;
+      if (this.strat === 'fake' && i < Math.max(1, n * 0.3 | 0) && this.carrier !== b) s = oth;
+      if (this.strat === 'spread' && i % 3 === 1 && this.carrier !== b) s = oth;
+      const r = M.routes[s], q = r[v % r.length];
+      b.bm = { stage: 'via', home: s, via: this.near(q[0], q[1], 4), slow: this.carrier === b ? 2.2 : Math.random() * 1.4, lag: Math.random() * 2.5 };
     });
-    const order = shuffle(['A', 'B']).concat(['mid']).concat(shuffle(['A', 'B', 'A', 'B', 'A', 'B', 'mid']));
-    const used = { A: 0, B: 0, mid: 0 };
-    cts.forEach((b, i) => { const s = order[i % order.length]; b.bm = { hold: this.holdOf(s, used[s]++), site: s }; });
+    // спецназ: сколько на A, B и в середине; бывает, что на точке стоит почти вся команда
+    const k = cts.length, form = W({ even: 3, stackA: 0.7, stackB: 0.7, mid: 0.9 }), L = [];
+    for (let i = 0; i < k; i++) L.push(form === 'even' ? ['A', 'B', i < 3 && Math.random() < 0.6 ? 'mid' : 'A', 'B', 'A'][i % 5] : form === 'mid' ? ['mid', 'A', 'B', 'mid', 'A'][i % 5] : [form[5], form[5], form[5] === 'A' ? 'B' : 'A', form[5], 'mid'][i % 5]);
+    cts.forEach((b, i) => {
+      const s = L[i]; b.bm = { site: s, anchor: s !== 'mid' && !cts.some((o, j) => j < i && o.bm.site === s && o.bm.anchor), moveT: 14 + Math.random() * 16, lag: 0.5 + Math.random() * 2.5 };
+      b.bm.hold = this.holdOf(s, b);
+      // выйти вперёд: занять проход пораньше, потом вернуться на точку
+      if (!b.bm.anchor && Math.random() < 0.15 + b.aggr * 0.35) { const r = pick(M.routes[s === 'mid' ? pick(['A', 'B']) : s]); b.bm.push = { p: this.near(r[0], r[1], 5), until: 10 + Math.random() * 14 }; }
+    });
   }
-  holdOf(site, i) {
-    const H = this.meta.hold[site], h = H[i % H.length];
-    return { pos: this.ground(h[0] + (Math.random() - 0.5) * 0.8, h[1] + (Math.random() - 0.5) * 0.8), look: V(h[2], 1.4, h[3]) };
+  // случайная точка сетки рядом с заданным местом: не всем в один пиксель
+  near(x, z, r) { const g = this.ground(x, z), L = this.navNear(g, 0, r); return (L.length ? pick(L) : g).clone(); }
+  // позиции обороны точки: заданные для карты и найденные самим — угол, откуда виден вход
+  spotsOf(site) {
+    const key = 'sp' + site; if (this.navCache[key]) return this.navCache[key];
+    const M = this.meta, nav = this.ctx.world.nav, L = (M.hold[site] || []).map((h) => ({ pos: this.ground(h[0], h[1]), look: V(h[2], 1.4, h[3]), w: 0.5 }));
+    if (nav) {
+      const c = site === 'mid' ? M.hold.mid[0] : M.sites[site].c, E = site === 'mid' ? M.hold.mid.map((h) => [h[2], h[3]]) : M.entries[site], a = V(), b = V(), cen = this.ground(c[0], c[1]);
+      for (const p of shuffle(this.navNear(cen, 2, site === 'mid' ? 9 : 15))) {
+        if (L.length > 15) break;
+        const n = nav.nodes.find((q) => q.p === p); nav.sight(n); if (n.near < 2 || n.near > 8 || L.some((q) => q.pos.distanceTo(p) < 2.2)) continue;
+        for (const e of shuffle(E.slice())) { const g = this.ground(e[0], e[1]), d = g.distanceTo(p); if (d < 6 || d > 30 || !this.ctx.world.visible(a.set(p.x, p.y + 1.5, p.z), b.set(g.x, g.y + 1.3, g.z))) continue; L.push({ pos: p.clone(), look: V(g.x, g.y + 1.4, g.z), w: 0 }); break; }
+      }
+    }
+    return (this.navCache[key] = L);
   }
+  // свободная позиция: не там, где уже стоит свой, и не та же, что в прошлый раз
+  holdOf(site, b) {
+    const L = this.spotsOf(site), mates = this.ctx.bots.filter((o) => o !== b && o.team === 'CT' && o.alive && o.bm?.hold), last = b.lastHold; let best = L[0], bs = -1e9;
+    for (const q of L) {
+      let s = Math.random() * 1.6 + q.w; for (const m of mates) { const d = m.bm.hold.pos.distanceTo(q.pos); if (d < 5) s -= 2.5 - d * 0.4; else if (m.bm.site === site && m.bm.hold.look.distanceTo(q.look) < 1) s -= 0.5; }
+      if (last && last.distanceTo(q.pos) < 3) s -= 1.3;
+      if (s > bs) { bs = s; best = q; }
+    }
+    b.lastHold = best.pos; return best;
+  }
+  // места на точке и вокруг неё, разнесённые между своими; need — обязательно видеть эту точку
+  spread(b, c, r0, r1, key, need) {
+    const L = shuffle(this.navNear(c, r0, r1).slice()), M = this.ctx.bots.filter((o) => o !== b && o.alive && o.team === b.team && o.bm?.[key]), nav = this.ctx.world.nav, a = V(), t = need && V(need.x, need.y + 0.4, need.z); let best = null, bs = -1e9, n = 0;
+    for (const p of L) {
+      if (++n > 24) break; let s = Math.random();
+      for (const m of M) { const d = m.bm[key].distanceTo(p); if (d < 5) s -= 1.5 - d * 0.25; }
+      const q = nav.nodes.find((x) => x.p === p); nav.sight(q); if (q.near > 1 && q.near < 8) s += 0.6;
+      if (t && !this.ctx.world.visible(a.set(p.x, p.y + 1.5, p.z), t)) s -= 2;
+      if (s > bs) { bs = s; best = p; }
+    }
+    return (best || c).clone();
+  }
+  lookTo(site, b) { const E = this.meta.entries[site]; b.eN = ((b.eN ?? ((Math.random() * 9) | 0)) + 1); const e = E[b.eN % E.length]; return this.ground(e[0], e[1]).setY(1.4); }
   // идти к точке по сетке навигации; null — уже на месте
   go(b, p, walk) {
-    if (!b.goal || b.goal.distanceToSquared(p) > 0.04) b.goTo(p);
-    if (b.stuckT > 1.6) { b.goTo(p); b.stuckT = 0; }
-    const wp = b.steer();
-    return wp ? { move: wp, walk } : null;
+    const B = b.bm, d = Math.hypot(p.x - b.pos.x, p.z - b.pos.z);
+    if (B.at && B.at.distanceToSquared(p) < 0.04 && d < 1.5) return null;   // пришёл: шаг в сторону на позиции — не повод идти заново
+    if (!b.goal || b.goal.distanceToSquared(p) > 0.04) b.goTo(p, { fresh: true });
+    const wp = b.steer(); if (wp) { B.at = null; return { move: wp, walk }; }
+    if (d < 1.6) { B.at = p.clone(); return null; }
+    b.goTo(p, { fresh: true }); const q = b.steer(); if (q) return { move: q, walk }; B.at = p.clone(); return null;
   }
   botPlan(b, dt) {
     if (!this.active || !b.team) return null;
     if (this.phase === 'freeze') return { frozen: true };
     if (this.phase === 'end' || this.phase === 'over') return b.target ? null : { look: null };
-    const B = b.bm || (b.bm = {});
+    const B = b.bm || (b.bm = { stage: 'site', site: 'mid', lag: 1, moveT: 15 }); this.dtB = dt;
     // закладка: прерывается, если появился противник, а до конца ещё далеко
     if (B.act === 'plant') {
       if (this.carrier !== b || this.phase !== 'live') B.act = null;
@@ -683,7 +737,7 @@ export class BombMode extends BuyMode {
     if (run) return run;
     if (b.target && b.target.alive) {
       // спецназ сообщает своим, где видел террористов — остальные подтягиваются к этой точке
-      if (b.team === 'CT' && this.phase === 'live' && !this.call) this.call = this.siteNear(b.target.pos, 22);
+      if (b.team === 'CT' && this.phase === 'live') { const s = this.siteNear(b.target.pos, 22); if (s && (!this.call || (s !== this.call && this.t < this.callT - 12))) { this.call = s; this.callT = this.t; for (const o of this.ctx.bots) if (o.bm) { o.bm.rotated = false; o.bm.rotT = null; } } }
       return null;   // бой — в bots.js
     }
     return b.team === 'T' ? this.planT(b, B) : this.planCT(b, B);
@@ -708,58 +762,95 @@ export class BombMode extends BuyMode {
       B.flee = best ? best.clone() : this.ground(...this.meta.spawns[b.team][0]);
     }
     const m = this.go(b, B.flee);
-    return m ? { ...m, flee: true } : null;
+    return m ? { ...m, flee: true, urgent: true } : null;
   }
+  // на сколько террористов живых больше
+  lead() { let d = 0; for (const e of this.ents) if (e.alive) d += e.team === 'T' ? 1 : -1; return d; }
   planT(b, B) {
-    const M = this.meta;
+    const M = this.meta, el = TM.round - this.t, me = this.ctx.me;
     if (this.bombState === 'planted') {
-      // после закладки — держать подходы к бомбе
-      if (!B.post) {
-        const eye = V(), bp = _w.copy(this.bombPos).setY(this.bombPos.y + 0.4);
-        const L = shuffle(this.navNear(this.bombPos, 4, 13));
-        const p = L.find(q => this.ctx.world.visible(eye.set(q.x, q.y + 1.5, q.z), bp)) || L[0] || this.bombPos;
-        const en = M.entries[this.site]; const e = pick(en);
-        B.post = { pos: p.clone(), look: V(e[0], 1.4, e[1]) };
-      }
-      return this.go(b, B.post.pos) || { look: B.post.look };
+      // после закладки — держать подходы к бомбе с разных сторон, иногда менять место
+      if (!B.post || ((B.postT -= this.dtB) < 0 && !b.mem)) { B.post = this.spread(b, this.bombPos, 4, 16, 'post', this.bombPos); B.postT = 9 + Math.random() * 12; B.plook = this.lookTo(this.site, b); }
+      const near = b.pos.distanceTo(B.post) < 8 && b.pos.distanceTo(this.bombPos) < 20, m = this.go(b, B.post, near); if (m) return { ...m, urgent: !near };
+      // слышно, что разминируют, — идти мешать
+      if (this.defuser && this.defT > 0.6 && !this.ctx.world.visible(V(b.pos.x, b.pos.y + 1.5, b.pos.z), V(this.bombPos.x, this.bombPos.y + 0.9, this.bombPos.z))) { B.post = this.spread(b, this.bombPos, 2, 8, 'post', this.bombPos); b.mem = null; }
+      return { look: B.plook };
     }
     if (this.bombState === 'dropped') {
-      // ближайший к бомбе бот идёт её подобрать
+      // ближайший к бомбе бот идёт её подобрать, остальные прикрывают
       if (!this.fetcher || !this.fetcher.alive || this.fetcher.team !== 'T') {
         let best = null, bd = Infinity;
         for (const e of this.ctx.bots) if (e.alive && e.team === 'T') { const d = e.pos.distanceTo(this.bombPos); if (d < bd) { bd = d; best = e; } }
         this.fetcher = best;
       }
-      if (this.fetcher === b) return this.go(b, this.bombPos) || { look: this.bombPos };
+      if (this.fetcher === b) return this.go(b, this.bombPos) || { move: this.bombPos, look: this.bombPos };
     }
-    // к точке: через свой проход, потом на место (носитель — к месту закладки)
-    if (B.stage === 'via' && B.via) { const m = this.go(b, B.via); if (m) return m; B.stage = 'site'; }
+    // бомба у игрока: идёт он к другой точке — команда за ним
+    if (this.carrier === me && me.alive) { const s = this.siteNear(me.pos, 20); if (s && s !== this.tSite) { this.tSite = s; this.exec = true; for (const o of this.ctx.bots) if (o.team === 'T' && o.bm) { o.bm.stage = 'site'; o.bm.spot = null; } } }
+    // пора заходить: по времени, когда собрались, или если уже завязался бой у точки
+    if (!this.exec) {
+      const grp = this.ctx.bots.filter((o) => o.alive && o.team === 'T' && o.bm?.home === this.tSite), ready = grp.filter((o) => o.bm.stage !== 'via').length;
+      if ((el > this.execT && ready >= grp.length * 0.6) || el > this.execT + 14 || this.t < 58 || this.lead() > 1) { this.exec = true; this.execAt = this.t; }
+    }
+    // потеряли двоих, а до точки не дошли — попробовать другую
+    if (this.tLost >= 2 && !this.flip && this.t > 50 && this.carrier?.isBot && !this.siteNear(this.carrier.pos, 15)) { this.flip = true; if (Math.random() < 0.55) { this.tSite = this.tSite === 'A' ? 'B' : 'A'; for (const o of this.ctx.bots) if (o.team === 'T' && o.bm) { o.bm.stage = 'site'; o.bm.spot = null; o.bm.plantSpot = null; } } }
+    if (B.stage === 'via') {
+      if (el < B.slow) return { look: null };   // выходят с базы не строем
+      const m = this.go(b, B.via, !this.exec && el > 9 && b.pos.distanceTo(B.via) < 9); if (m) return m;
+      B.stage = 'wait'; B.look = this.lookTo(B.home, b); B.repo = 6 + Math.random() * 7;
+      if (this.strat !== 'rush' && Math.random() < 0.7) b.nadeAt = { p: B.look.clone().setY(0), ids: ['flash', 'smoke', 'molotov', 'incendiary', 'he'] };
+    }
+    if (B.stage === 'wait') {
+      if (!this.exec) {
+        // ждёт своих у прохода: держит угол, изредка меняет место
+        if ((B.repo -= this.dtB) < 0) { B.repo = 7 + Math.random() * 8; B.via = this.spread(b, B.via, 2, 7, 'via'); B.look = this.lookTo(B.home, b); }
+        return this.go(b, B.via, true) || { look: B.look };
+      }
+      if ((B.lag -= this.dtB) > (this.carrier === b ? -1.5 : 0)) return { look: B.look };
+      B.stage = 'site';
+    }
+    const S = M.sites[this.tSite], low = this.t < 42;
     if (this.carrier === b) {
-      if (!B.plantSpot) { const S = M.sites[this.tSite]; const q = pick(S.plant); B.plantSpot = this.ground(q[0], q[1]); }
-      const m = this.go(b, B.plantSpot); if (m && b.pos.distanceTo(B.plantSpot) > 0.7) return m;
-      if (this.siteAt(b.pos) && b.onGround) { B.act = 'plant'; b.plantT = 0; return { busy: true }; }
-      B.plantSpot = null; return m;
+      if (!B.plantSpot) { const q = pick(S.plant); B.plantSpot = this.ground(q[0], q[1]); }
+      const m = this.go(b, B.plantSpot); if (m && b.pos.distanceTo(B.plantSpot) > 0.7) return { ...m, urgent: low };
+      if (this.siteAt(b.pos) && b.onGround) { if (b.mem && !low && b.focus(performance.now() / 1000)) return { look: b.mem.p }; B.act = 'plant'; b.plantT = 0; return { busy: true }; }
+      B.plantSpot = null; return m || { look: null };
     }
-    if (!B.spot) B.spot = this.ground(...M.sites[this.tSite].c);
-    if (!B.look) { const e = pick(M.entries[this.tSite]); B.look = V(e[0], 1.4, e[1]); }
-    return this.go(b, B.spot) || { look: B.look };
+    if (!B.spot) { B.spot = this.spread(b, this.ground(...S.c), 0, 11, 'spot'); B.look = this.lookTo(this.tSite, b); B.repo = 10 + Math.random() * 8; }
+    const m = this.go(b, B.spot, b.pos.distanceTo(B.spot) < 7 && !low); if (m) return m;
+    if ((B.repo -= this.dtB) < 0) B.spot = null;
+    return { look: B.look };
   }
   planCT(b, B) {
+    const el = TM.round - this.t;
     if (this.bombState === 'planted') {
       // самый близкий к бомбе разминирует, остальные прикрывают
-      let best = null, bd = Infinity;
-      for (const e of this.ctx.bots) if (e.alive && e.team === 'CT') { const d = e.pos.distanceTo(this.bombPos); if (d < bd) { bd = d; best = e; } }
+      let best = null, bd = Infinity, n = 0;
+      for (const e of this.ctx.bots) if (e.alive && e.team === 'CT') { n++; const d = e.pos.distanceTo(this.bombPos); if (d < bd) { bd = d; best = e; } }
+      const d = b.pos.distanceTo(this.bombPos), need = b.kit ? TM.kit : TM.defuse;
+      // подтягиваются вместе: первый ждёт у точки отставших, пока есть время
+      if (!B.in && d < 19 && d > 7) { const late = this.ctx.bots.some((o) => o !== b && o.alive && o.team === 'CT' && !o.bm?.in && o.pos.distanceTo(this.bombPos) > 21 && o.pos.distanceTo(this.bombPos) < 55); B.wait = (B.wait ?? 6) - this.dtB; if (late && n > 1 && B.wait > 0 && this.bombT > need + 11) { if (!b.nadeAt && !B.naded) { B.naded = true; b.nadeAt = { p: this.bombPos.clone(), ids: ['flash', 'he', 'smoke'] }; } return { look: this.bombPos }; } B.in = true; }
+      const rush = this.bombT < need + 9;
       if (best === b && (!this.defuser || this.defuser === b)) {
-        const m = this.go(b, this.bombPos);
-        if (!this.nearBomb(b)) return m || { move: this.bombPos };
+        const m = this.go(b, this.bombPos, !rush && d < 9);
+        if (!this.nearBomb(b)) return { ...(m || { move: this.bombPos }), urgent: rush };
+        // сначала проверить, что рядом никого, потом разминировать
+        if (!rush && b.mem && performance.now() / 1000 - b.mem.t < 2.5) return { look: b.mem.p };
         B.act = 'defuse'; return { busy: true, look: this.bombPos };
       }
-      if (!B.cover) { const L = this.navNear(this.bombPos, 3, 9); B.cover = (L.length ? pick(L) : this.bombPos).clone(); }
-      return this.go(b, B.cover) || { look: this.bombPos };
+      if (!B.cover || ((B.covT -= this.dtB) < 0)) { B.cover = this.spread(b, this.bombPos, 3, 11, 'cover'); B.covT = 6 + Math.random() * 7; B.clook = this.lookTo(this.site, b); }
+      return this.go(b, B.cover, d < 9) || { look: B.clook };
     }
-    // своя позиция; если союзник видел террористов у точки — перейти туда
-    if (this.call && B.site !== this.call && !B.rotated) { B.rotated = true; B.site = this.call; B.hold = this.holdOf(this.call, (Math.random() * 4) | 0); }
-    if (!B.hold) B.hold = this.holdOf('mid', 0);
-    return this.go(b, B.hold.pos) || { look: B.hold.look };
+    // союзник видел террористов у точки — часть команды переходит туда (один остаётся на своей)
+    if (this.call && B.site !== this.call && !B.rotated) {
+      B.rotT = (B.rotT ?? B.lag + (B.anchor ? 6 : 0)) - this.dtB;
+      if (B.rotT < 0) { B.rotated = true; B.push = null; if (!B.anchor || Math.random() < 0.5) { B.site = this.call; B.hold = this.holdOf(this.call, b); } }
+    }
+    // выход вперёд
+    if (B.push) { if (el > B.push.until || b.hp < 60) B.push = null; else return this.go(b, B.push.p, el > 8 && b.pos.distanceTo(B.push.p) < 8) || { look: null }; }
+    // время от времени меняет позицию: её уже могли запомнить
+    if ((B.moveT -= this.dtB) < 0 && !b.mem && el > 8) { B.moveT = 13 + Math.random() * 18; if (!B.anchor && !this.call && Math.random() < 0.3) B.site = pick(['A', 'B', 'mid']); B.hold = this.holdOf(B.site, b); }
+    if (!B.hold) { B.site ||= 'mid'; B.hold = this.holdOf(B.site, b); }
+    return this.go(b, B.hold.pos, b.pos.distanceTo(B.hold.pos) < 5 && el > 20) || { look: B.hold.look };
   }
 }

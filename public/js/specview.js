@@ -2,9 +2,9 @@
 // выстрелы, перезарядка, прицел, осмотр, нож, гранаты, бомба. Само оружие рисует main.js тем же путём, что и своё:
 // пока есть e, curId/curCfg/curModel и «чьими глазами» (p) берутся отсюда.
 import * as THREE from 'three';
-import { WEAPONS, wdef, weaponStats, buildWeapon, disposeWeapon } from './weapons.js?v=202701020739';
-import { knifeDraw, knifeInspect, knifeAttack } from './knife.js?v=202701020739';
-import { nadeLen, nadeMeta } from './nadeview.js?v=202701020739';
+import { WEAPONS, wdef, weaponStats, buildWeapon, disposeWeapon } from './weapons.js?v=202701020952';
+import { knifeDraw, knifeInspect, knifeAttack } from './knife.js?v=202701020952';
+import { nadeLen, nadeMeta } from './nadeview.js?v=202701020952';
 
 // что игрок сообщает о себе в флагах состояния (сверх «жив, присел, стреляет»): main.js, отправка 'st'
 export const FL = { reload: 8, air: 16, ads: 32, insp: 64, c4: 128, plant: 256, heavy: 512, atk: 10, ammo: 13 };   // atk — номер удара ножом (3 бита), ammo — патроны (8 бит)
@@ -50,7 +50,7 @@ export class SpecView {
   }
   begin(e) {
     const p = this.p; this.e = e;
-    p.pos.copy(e.pos); p.yaw = e.yaw; p.pitch = e.pitch || 0; p.eye = e.flags & 2 ? 1.02 : 1.62; p.vel.set(0, 0, 0); p.moving = 0; p.onGround = true;
+    p.pos.copy(e.pos); p.yaw = e.yaw; p.pitch = e.pitch || 0; p.eye = (e.isBot ? e.crouch : e.flags & 2) ? 1.02 : 1.62; p.vel.set(0, 0, 0); p.moving = 0; p.onGround = true;
     this.y = e.pos.y; this.vy = this.vp = 0; this.keep = 0; this.plantT = 0;
     this.re = this.insp = false; this.adsT = 0; this.atk = this.atkOf(e);
     this.ctx.clearBlind(); this.ctx.gloves(e.loadout?.gloves || 'default');
@@ -89,7 +89,7 @@ export class SpecView {
   // ---------- кадр ----------
   step(dt) {
     const e = this.e; if (!e) return;
-    const p = this.p, b = this.ctx.bomb(), f = e.isBot ? 0 : e.flags, { W, nadeHand } = this.ctx, va = this.ctx.vanim(), wm = this.gun;
+    const p = this.p, b = this.ctx.bomb(), f = e.isBot ? (e.crouch ? 2 : 0) : e.flags, { W, nadeHand } = this.ctx, va = this.ctx.vanim(), wm = this.gun;
     e.avatar.root.visible = false;   // своё тело из глаз не видно
     if (dt <= 0) return;
     // взгляд: у игрока по сети он уже плавный, у бота — мягко вдогонку (бот поворачивается рывками)

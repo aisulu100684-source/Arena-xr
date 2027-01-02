@@ -6,35 +6,35 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202701020739';
-import { TouchControls } from './touch.js?v=202701020739';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202701020739';
-import { World, MAPS } from './world.js?v=202701020739';
-import { Player } from './player.js?v=202701020739';
-import { WEAPONS, NADE_IDS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202701020739';
-import { SpecView, FL } from './specview.js?v=202701020739';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202701020739';
-import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202701020739';
-import { FIRE_DEAGLE } from './deagle.js?v=202701020739';
-import { ViewAnim } from './viewarms.js?v=202701020739';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202701020739';
-import { Bot } from './bots.js?v=202701020739';
-import { NetTrack } from './nettrack.js?v=202701020739';
-import { FX } from './fx.js?v=202701020739';
-import { Audio } from './sound.js?v=202701020739';
-import { HUD } from './hud.js?v=202701020739';
-import { Net } from './net.js?v=202701020739';
-import { initUI, toast } from './ui.js?v=202701020739';
-import { BombMode, c4ViewModel } from './bomb.js?v=202701020739';
-import { BombNet } from './bombnet.js?v=202701020739';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202701020739';
-import { FfaMode } from './shop.js?v=202701020739';
-import { Drops } from './drops.js?v=202701020739';
-import { Radar } from './radar.js?v=202701020739';
-import { nadeViewModel, nadePlay, nadeStep, nadeLen, nadeMeta, nadeWarm } from './nadeview.js?v=202701020739';
-import { NadeHand } from './nadehand.js?v=202701020739';
-import { Nades, NADE, NADE_MAX } from './nades.js?v=202701020739';
-import { Flames } from './nadefx.js?v=202701020739';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202701020952';
+import { TouchControls } from './touch.js?v=202701020952';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202701020952';
+import { World, MAPS } from './world.js?v=202701020952';
+import { Player } from './player.js?v=202701020952';
+import { WEAPONS, NADE_IDS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202701020952';
+import { SpecView, FL } from './specview.js?v=202701020952';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202701020952';
+import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202701020952';
+import { FIRE_DEAGLE } from './deagle.js?v=202701020952';
+import { ViewAnim } from './viewarms.js?v=202701020952';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202701020952';
+import { Bot } from './bots.js?v=202701020952';
+import { NetTrack } from './nettrack.js?v=202701020952';
+import { FX } from './fx.js?v=202701020952';
+import { Audio } from './sound.js?v=202701020952';
+import { HUD } from './hud.js?v=202701020952';
+import { Net } from './net.js?v=202701020952';
+import { initUI, toast } from './ui.js?v=202701020952';
+import { BombMode, c4ViewModel } from './bomb.js?v=202701020952';
+import { BombNet } from './bombnet.js?v=202701020952';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202701020952';
+import { FfaMode } from './shop.js?v=202701020952';
+import { Drops } from './drops.js?v=202701020952';
+import { Radar } from './radar.js?v=202701020952';
+import { nadeViewModel, nadePlay, nadeStep, nadeLen, nadeMeta, nadeWarm } from './nadeview.js?v=202701020952';
+import { NadeHand } from './nadehand.js?v=202701020952';
+import { Nades, NADE, NADE_MAX } from './nades.js?v=202701020952';
+import { Flames } from './nadefx.js?v=202701020952';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -820,7 +820,7 @@ function inspect() {
 // ================= Сущности =================
 const me = {
   id: 'me', isMe: true, get name() { return settings.name || 'Вы'; }, get pos() { return player.pos; }, get alive() { return player.alive; },
-  get moving() { return player.moving; }, kills: 0, deaths: 0,
+  get moving() { return player.moving; }, get crouching() { return player.crouching; }, kills: 0, deaths: 0,
   get yaw() { return player.yaw; }, get hp() { return player.hp; }, get weaponId() { return curId(); }, get cfg() { return curCfg(); },
   // режим бомбы: команда, деньги, броня, шлем, набор сапёра, купленное оружие
   team: null, money: 0, armor: 0, helmet: false, kit: false, inv: null,
@@ -892,7 +892,10 @@ const game = {
   onDeath(e) { bomb?.onDeath(e); drops.fromDead(e); },
   botArm(b) { if (!ffa?.active) return false; ffa.spawnBot(b); return true; },
   botPlan(b, dt, now) { return bomb?.active ? bomb.botPlan(b, dt, now) : null; },
+  // громкий звук: боты рядом слышат, откуда он (своих не проверяют)
+  noise(p, r, src) { for (const b of bots) { if (b === src || !b.alive || (b.team && b.team === src?.team)) continue; const d = b.pos.distanceTo(p); if (d < r) b.hear(p, d, true); } },
   botFire(bot, origin, dir, err) {
+    game.noise(bot.pos, bot.stats.silenced ? 16 : 55, bot);
     const n = bot.stats.pellets;
     const ends = [], mz = bot.muzzle(V());   // своя точка дула: общий _v2 мог испортиться при проверке попаданий
     for (let i = 0; i < n; i++) {
@@ -1096,6 +1099,7 @@ function fire(now, heavy = false, pressed = true) {   // pressed — кнопк�
   if (W.ammo[id] <= 0) { audio.empty(); W.nextShot = now + 0.25; startReload(); return; }
   // в очереди следующий выстрел — от срока прошлого, а не от кадра: ровно 600 выстр/мин при любом FPS (30 патронов за 2.9 с, как в видео)
   W.ammo[id]--; W.nextShot = (now - W.nextShot < 0.05 ? W.nextShot : now) + 60 / w.rpm; W.shootT = 0.35;
+  if (bots.length) game.noise(player.pos, st.silenced ? 16 : 55, me);
   hud.setAmmo(W.ammo[id], w.mag, false);
   // откуда и куда летит пуля: ровно в центр прицела — по камере этого кадра (раньше бралась камера прошлого кадра,
   // и при быстром повороте мыши пуля уходила вбок), без случайного разброса; у дробовика — постоянный узор дроби
