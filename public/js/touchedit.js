@@ -1,7 +1,7 @@
 // Раскладка кнопок на телефоне: где стоит, размер, прозрачность, скрыта ли. Хранится в settings.tl: { кнопка: { x, y, r, b, s, o, off, w, h } }.
 // x, y — отступ от ближнего края (r — от правого, b — от нижнего) без выреза экрана: на другом экране кнопка остаётся у своего края.
-import { settings, saveSettings, onSettingsChange } from './settings.js?v=202701020522';
-import { ICONS } from './icons.js?v=202701020522';
+import { settings, saveSettings, onSettingsChange } from './settings.js?v=202701020628';
+import { ICONS } from './icons.js?v=202701020628';
 
 const $ = (id) => document.getElementById(id);
 const HUD = { wcard: 'wcard', ncard: 'ncard', hp: 'hud-bottom', cash: 'bm-cash', radar: 'radar' }, GROWS = new Set(['hp', 'cash']);   // у этих ширина меняется — держатся углом, а не серединой

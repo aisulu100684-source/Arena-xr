@@ -1,9 +1,10 @@
 // HUD: DOM-интерфейс для ПК и 3D-панели для VR.
 import * as THREE from 'three';
-import { WEAPONS, ATTACHMENTS, PISTOLS } from './weapons.js?v=202701020522';
-import { knifeName } from './knife.js?v=202701020522';
-import { SKIN_BY_ID, rarityOf } from './skins.js?v=202701020522';
-import { ICONS } from './icons.js?v=202701020522';
+import { WEAPONS, ATTACHMENTS, PISTOLS } from './weapons.js?v=202701020628';
+import { knifeName } from './knife.js?v=202701020628';
+import { SKIN_BY_ID, rarityOf } from './skins.js?v=202701020628';
+import { ICONS } from './icons.js?v=202701020628';
+import { SpecHud } from './spechud.js?v=202701020628';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -92,7 +93,7 @@ export class HUD {
   // ---------- режим «Закладка бомбы» ----------
   bombMode(on) {
     document.body.classList.toggle('bm', !!on); this.bm = !!on; this._top = ''; this._ar = ''; this._board = '';
-    if (!on) { this.banner(null); this.progress(null); this.carry(0); this.spec(''); this.teamBoard(false); }
+    if (!on) { this.banner(null); this.progress(null); this.carry(0); this.spec(null); this.teamBoard(false); }
   }
   // деньги, тележка магазина и броня — в обоих режимах с покупками
   ecoMode(on) { document.body.classList.toggle('eco', !!on); this.eco = !!on; this._ar = ''; $('bm-money-fx').className = ''; $('bm-cash').dataset.my = ''; this.canBuy(false); }
@@ -137,7 +138,13 @@ export class HUD {
   }
   // бомба у игрока: 0 — нет, 1 — несёт, 2 — стоит на точке (значок мигает)
   carry(n) { if (n === this._cr) return; this._cr = n; $('c4-ind').setAttribute('class', n ? (n > 1 ? 'on site' : 'on') : ''); }
-  spec(t) { if (t === this._spec) return; this._spec = t; $('bm-spec').textContent = t; }
+  // наблюдение: d — за кем смотрим и команды (bomb.js); onPick — выбрали союзника в списке
+  spec(d) {
+    if (!d && !this.sp?.on) return; if (!this.sp) { this.sp = new SpecHud((e) => this.onPick?.(e)); this.sp.onBoard = () => this.onBoard?.(); }
+    const e = d?.e, id = d && (d.id || e.weaponId), c = (d && d.cfg) || e?.cfg || {};
+    this.sp.show(d, d && (id === 'knife' ? { name: knifeName(c), skin: SKIN_BY_ID[c.skin] && c.skin !== 'default' ? SKIN_BY_ID[c.skin].name : '', col: rarityOf(c.skin, id).color } : id === 'c4' ? { name: WEAPONS.c4.name, skin: '', col: '#fff' } : this.label(id, c)));
+  }
+  specAmmo(n, mag) { this.sp?.ammo(n, mag); }
   // что это за вещь: название, скин, цвет редкости, силуэт
   label(id, c = {}) {
     if (WEAPONS[id].nade) return { name: WEAPONS[id].name, skin: '', col: '#c9d1d9', icon: ICONS[id] };

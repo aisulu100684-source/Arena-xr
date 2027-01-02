@@ -156,6 +156,7 @@ const SLOT_KEYS = ['optic', 'muzzle', 'under', 'side', 'skin', 'model', 'charm']
 function sanitizeLoadout(l) {
   const out = {};
   if (!l || typeof l !== 'object') return out;
+  if (typeof l.gloves === 'string') out.gloves = clean(l.gloves, 20);
   for (const w of Object.keys(WEAPON_LIMITS)) {
     const src = l[w]; if (!src || typeof src !== 'object') continue;
     out[w] = {};

@@ -11,8 +11,8 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/meta-caravan.js).
 import * as THREE from 'three';
-import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202701020522';
-import { teamBots } from './teampick.js?v=202701020522';
+import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202701020628';
+import { teamBots } from './teampick.js?v=202701020628';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -545,7 +545,7 @@ export class BombMode extends BuyMode {
   }
   // вид бомбы от первого лица: внизу перед камерой, клавиатурой к себе; при закладке опускается и «набирается код»
   poseView(wm, dt, k) {
-    const g = wm.group, U = wm.model.userData, p = this.act === 'plant' ? Math.min(1, this.plantT / TM.plant) : 0;
+    const g = wm.group, U = wm.model.userData, p = k.plantT != null ? Math.min(1, k.plantT / TM.plant) : this.act === 'plant' ? Math.min(1, this.plantT / TM.plant) : 0;   // k.plantT — закладывает тот, за кем смотрим
     wm.drawT = Math.min(1, (wm.drawT ?? 1) + dt / 0.35); const e = (1 - wm.drawT) ** 2;
     wm.pl = Math.max(0, Math.min(1, (wm.pl || 0) + (p > 0 ? 1 : -1) * dt / 0.3)); const pl = wm.pl * wm.pl * (3 - 2 * wm.pl);
     const mv = Math.min(1, k.moving / 0.6) * (1 - pl);
@@ -563,26 +563,27 @@ export class BombMode extends BuyMode {
     g.visible = k.alive;
   }
 
-  // ---------- наблюдение после смерти (ПК): камера за плечом союзника, ЛКМ — следующий ----------
+  // ---------- наблюдение после смерти: глазами союзника (specview.js); когда он гибнет — секунду со стороны, потом следующий ----------
   specList() {
     const me = this.ctx.me, mates = this.ents.filter(e => !e.isMe && e.alive && e.team === me.team);
     return mates.length ? mates : this.ents.filter(e => !e.isMe && e.alive);
   }
-  specNext() { const L = this.specList(); if (!L.length) return; this.spec = L[(L.indexOf(this.spec) + 1) % L.length]; this.specSnap = true; }
+  specTo(e) { if (!e || !e.alive) return; this.spec = e; this.specHold = 0; }
+  specNext(d = 1) { const L = this.specList(), i = L.indexOf(this.spec); if (L.length) this.specTo(L[i < 0 ? 0 : (i + d + L.length) % L.length]); }
   specUpdate(dt) {
-    const c = this.ctx;
+    const c = this.ctx, s = this.spec;
     if (c.me.alive || !c.specOn()) { this.spec = null; return; }
     const L = this.specList();
-    if (!L.includes(this.spec)) { this.spec = L[0] || null; this.specSnap = true; }
-    const t = this.spec; if (!t) return;
-    const head = V(t.pos.x, t.pos.y + 1.62, t.pos.z), back = V(Math.sin(t.yaw), 0, Math.cos(t.yaw));
-    const want = _v.copy(back).multiplyScalar(2.3).add(head); want.y += 0.35;
+    if (s?.alive && L.includes(s)) {   // откуда отъезжать, если его убьют
+      this.specHold = 1.5; this.specPos.set(s.pos.x, s.pos.y + 1.62, s.pos.z); this.specYaw = s.yaw; this.specPitch = s.pitch || 0; return;
+    }
+    if (!s || !this.ents.includes(s) || s.alive || (this.specHold -= dt) <= 0) { if (L.length || !s) this.spec = L[0] || null; return; }
+    const head = V(s.pos.x, s.pos.y + 0.9, s.pos.z), want = _v.set(Math.sin(s.yaw), 0, Math.cos(s.yaw)).multiplyScalar(2.1).add(head); want.y += 1.1;
     const dir = want.clone().sub(head), L0 = dir.length(); dir.divideScalar(L0);
-    const h = c.world.raycast(head, dir, L0 + 0.3);
-    if (h) want.copy(head).addScaledVector(dir, Math.max(0.3, h.distance - 0.3));
-    if (this.specSnap) { this.specPos.copy(want); this.specSnap = false; } else this.specPos.lerp(want, 1 - Math.exp(-dt * 10));
-    const look = V(-Math.sin(t.yaw), 0, -Math.cos(t.yaw)).multiplyScalar(6).add(head).sub(this.specPos);
-    this.specYaw = Math.atan2(-look.x, -look.z); this.specPitch = Math.atan2(look.y, Math.hypot(look.x, look.z));
+    const h = c.world.raycast(head, dir, L0 + 0.3); if (h) want.copy(head).addScaledVector(dir, Math.max(0.3, h.distance - 0.3));
+    const k = 1 - Math.exp(-dt * 6); this.specPos.lerp(want, k);
+    const look = head.sub(this.specPos), d = Math.hypot(look.x, look.z); if (d < 0.4) return;
+    const dy = Math.atan2(-look.x, -look.z) - this.specYaw; this.specYaw += Math.atan2(Math.sin(dy), Math.cos(dy)) * k; this.specPitch += (Math.atan2(look.y, d) - this.specPitch) * k;
   }
   specCam(rig, camera) {
     if (!this.spec) return false;
@@ -598,17 +599,21 @@ export class BombMode extends BuyMode {
     const time = this.phase === 'freeze' ? this.t : this.phase === 'live' ? this.t : this.phase === 'planted' || this.phase === 'lobby' ? -1 : this.phase === 'warm' ? this.t : 0;
     hud.roundTop({ ct: this.score.CT, t: this.score.T, ctAlive: ca, tAlive: ta, time: time < 0 ? '' : mmss(time), bomb: this.bombState === 'planted', freeze: this.phase === 'freeze', my: me.team, round: this.round, note: this.topNote() });
     hud.setArmor(me.armor, me.helmet, me.kit);
-    // полоса действия
-    if (this.act === 'plant') hud.progress('Закладка бомбы…', this.plantT / TM.plant);
-    else if (this.act === 'defuse') hud.progress(me.kit ? 'Разминирование (набор сапёра)…' : 'Разминирование…', this.defT / (me.kit ? TM.kit : TM.defuse));
+    // полоса действия — своя или того, за кем смотрим
+    const s = me.alive ? null : this.spec, pt = s?.alive ? (s.isBot ? (s.bm?.act === 'plant' && this.carrier === s ? s.plantT : 0) : c.specPlant?.() || 0) : 0, d = this.act === 'defuse' ? me : s?.alive && this.defuser === s ? s : null;
+    if (this.act === 'plant' || pt > 0) hud.progress('Закладка бомбы…', (pt || this.plantT) / TM.plant);
+    else if (d) hud.progress(d.kit ? 'Разминирование (набор сапёра)…' : 'Разминирование…', this.defT / (d.kit ? TM.kit : TM.defuse));
     else hud.progress(null);
     // значок бомбы у того, кто её несёт; на точке A/B мигает — здесь можно закладывать
     hud.carry(me.alive && this.carrier === me && this.bombState === 'carried' ? (this.phase === 'live' && this.siteAt(me.pos) ? 2 : 1) : 0);
+    // убийства за раунд: запомнить, сколько было в начале
+    const rk = (this.match || 0) * 100 + this.round; if (rk !== this.k0rk) { this.k0rk = rk; for (const e of this.ents) e.k0 = e.kills || 0; }
     // наблюдение
-    if (!me.alive) {
-      const s = this.spec;
-      hud.spec(s ? `${s.name} · ${Math.max(0, Math.round(s.hp))}` : '');
-    } else hud.spec('');
+    hud.spec(s ? {
+      e: s, id: c.specId?.(), hp: Math.max(0, Math.round(s.hp)), armor: Math.round(s.armor || 0), helm: !!s.helmet, kit: !!s.kit, kills: (s.kills || 0) - (s.k0 ?? s.kills ?? 0),
+      mates: this.ents.filter(e => e.team === s.team).sort((a, b) => (a.isMe ? -1 : 0) - (b.isMe ? -1 : 0)), ct: this.ents.filter(e => e.team === 'CT'), t: this.ents.filter(e => e.team === 'T'),
+      score: this.score, time: this.bombState === 'planted' ? 'C4' : time < 0 ? '' : mmss(time), hot: this.bombState === 'planted', round: this.round, max: WIN * 2 - 1, carrier: this.bombState === 'carried' ? this.carrier : null,
+    } : null);
   }
   topNote() { return ''; }   // надпись под счётом (сетевой матч: ожидание, разминка)
   board(show) {

@@ -5,14 +5,14 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202701020522';
-import { makeSoldierMaterial, setGloveUniforms, setStdGloveTextures, GLOVES, GLOVE_CUT } from './charmat.js?v=202701020522';
-import { solveArm } from './avatar.js?v=202701020522';
-import { Inert } from './smooth.js?v=202701020522';
-import { nadeHands, nadeAttach } from './nadeview.js?v=202701020522';
-import { deagleDraw, deagleReload, deagleInspect, DGL_R, DGL_RS, DGL_L, DGL_HAND, DGL_PIV } from './deagle.js?v=202701020522';
-import { IS_MOBILE } from './settings.js?v=202701020522';
-import { uspsMech, deagleMech } from './weapons.js?v=202701020522';
+import { assets, loadGLTF } from './assets.js?v=202701020628';
+import { makeSoldierMaterial, setGloveUniforms, setStdGloveTextures, GLOVES, GLOVE_CUT } from './charmat.js?v=202701020628';
+import { solveArm } from './avatar.js?v=202701020628';
+import { Inert } from './smooth.js?v=202701020628';
+import { nadeHands, nadeAttach } from './nadeview.js?v=202701020628';
+import { deagleDraw, deagleReload, deagleInspect, DGL_R, DGL_RS, DGL_L, DGL_HAND, DGL_PIV } from './deagle.js?v=202701020628';
+import { IS_MOBILE } from './settings.js?v=202701020628';
+import { uspsMech, deagleMech } from './weapons.js?v=202701020628';
 
 const STD_VER = 1;   // версия файлов std_* стандартных перчаток
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));

@@ -1,6 +1,6 @@
 // Боец справа в окне магазина: своя маленькая сцена поверх затемнённого кадра. В руках — то, что сейчас в руках у игрока.
 import * as THREE from 'three';
-import { Avatar } from './avatar.js?v=202701020522';
+import { Avatar } from './avatar.js?v=202701020628';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 

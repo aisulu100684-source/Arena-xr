@@ -1,9 +1,9 @@
 // Гранаты в мире: полёт с отскоками, взрыв, вспышка, дым (обтекает стены), огонь по полу, ложная стрельба; урон, боты, сеть.
 // Время и размеры — как в CS2: дым 18 с, «Молотов» 7 с, зажигательная 5,5 с, ложная 15 с; радиусы пересчитаны в метры (1 юнит = 1,905 см).
 import * as THREE from 'three';
-import { buildNade } from './nademodels.js?v=202701020522';
-import { NadeFX } from './nadefx.js?v=202701020522';
-import { WEAPONS, NADE_IDS } from './weapons.js?v=202701020522';
+import { buildNade } from './nademodels.js?v=202701020628';
+import { NadeFX } from './nadefx.js?v=202701020628';
+import { WEAPONS, NADE_IDS } from './weapons.js?v=202701020628';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), R = Math.random;
 const _a = V(), _b = V(), _c = V(), _n = V(), _q = Q(), DOWN = V(0, -1, 0), UP = V(0, 1, 0);
@@ -103,7 +103,7 @@ export class Nades {
   // ---------- световая: сила по расстоянию и по тому, куда смотрел ----------
   dazzle(g) {
     const amt = (eye, dir) => { _b.subVectors(g.p, eye); const d = _b.length(); if (d > 42) return 0; _b.divideScalar(d); _c.copy(g.p).setY(g.p.y + 0.15).sub(eye); const L = _c.length(); if (this.world.raycast(eye, _c.divideScalar(L), L - 0.1) || this.blocks(eye, g.p)) return 0; const f = _b.dot(dir), a = f > 0.6 ? 1 : f > 0.2 ? 0.62 : f > -0.3 ? 0.3 : 0.14; return a * (1 - Math.max(0, d - 6) / 42); };
-    if (this.me.alive) { const e = this.camera.getWorldPosition(V()), k = amt(e, this.camera.getWorldDirection(V())); if (k > 0.03) { this.blind(k, 1.9 * k, 0.5 + 2.6 * k); this.audio.ring(k); } }
+    if (this.sees()) { const e = this.camera.getWorldPosition(V()), k = amt(e, this.camera.getWorldDirection(V())); if (k > 0.03) { this.blind(k, 1.9 * k, 0.5 + 2.6 * k); this.audio.ring(k); } }
     for (const b of this.bots) if (b.alive) { b.eye(_eye2); const k = amt(_eye2, V(-Math.sin(b.yaw), 0, -Math.cos(b.yaw))); if (k > 0.12) { b.blindT = Math.max(b.blindT || 0, performance.now() / 1000 + 0.6 + 3.6 * k); b.target = null; } }
   }
   // ---------- дым ----------

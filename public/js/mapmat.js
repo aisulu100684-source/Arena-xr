@@ -1,8 +1,8 @@
 // Материалы карт: фотографические текстуры + заранее просчитанный свет (scripts/maps/bake.py).
 // Свет карты лежит в двух картинках: доля видимого солнца и рассеянный свет; у мелких деталей — прямо в вершинах.
 import * as THREE from 'three';
-import { loadTexture } from './assets.js?v=202701020522';
-import { REV } from './maps/rev.js?v=202701020522';
+import { loadTexture } from './assets.js?v=202701020628';
+import { REV } from './maps/rev.js?v=202701020628';
 
 const DIR = 'assets/maps/tex/';
 // r — шероховатость, n — сила рельефа, two — двусторонний, flat — без повтора плитки, plain — без текстур
