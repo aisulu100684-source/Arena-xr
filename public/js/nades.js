@@ -1,9 +1,9 @@
 // Гранаты в мире: полёт с отскоками, взрыв, вспышка, дым (обтекает стены), огонь по полу, ложная стрельба; урон, боты, сеть.
 // Время и размеры — как в CS2: дым 18 с, «Молотов» 7 с, зажигательная 5,5 с, ложная 15 с; радиусы пересчитаны в метры (1 юнит = 1,905 см).
 import * as THREE from 'three';
-import { buildNade } from './nademodels.js?v=202701011906';
-import { NadeFX } from './nadefx.js?v=202701011906';
-import { WEAPONS, NADE_IDS } from './weapons.js?v=202701011906';
+import { buildNade } from './nademodels.js?v=202701020522';
+import { NadeFX } from './nadefx.js?v=202701020522';
+import { WEAPONS, NADE_IDS } from './weapons.js?v=202701020522';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), R = Math.random;
 const _a = V(), _b = V(), _c = V(), _n = V(), _q = Q(), DOWN = V(0, -1, 0), UP = V(0, 1, 0);

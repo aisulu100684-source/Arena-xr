@@ -2,9 +2,9 @@
 // Левая половина экрана — плавающий джойстик (дотянуть до края вперёд = бег),
 // правая — обзор пальцем. Кнопка огня тоже поворачивает камеру, пока палец на ней.
 
-import { touchLayout } from './touchedit.js?v=202701011906';
-import { NADE_IDS } from './weapons.js?v=202701011906';
-import { ICONS } from './icons.js?v=202701011906';
+import { touchLayout } from './touchedit.js?v=202701020522';
+import { NADE_IDS } from './weapons.js?v=202701020522';
+import { ICONS } from './icons.js?v=202701020522';
 const CART = '<svg viewBox="0 0 24 22.5" aria-hidden="true"><path d="M0 1.25H4.6L7.5 5.1H22.5L20.7 12.6H8" fill="none" stroke="#fff" stroke-width="2.45"/><path d="M7.2 14.8h14v2.45h-14z" fill="#fff"/><circle cx="9.9" cy="20.2" r="2.25" fill="#fff"/><circle cx="18.5" cy="20.2" r="2.25" fill="#fff"/></svg>';
 const LOB = '<svg viewBox="0 0 24 24" width="27" height="27" aria-hidden="true"><path d="M3 19C5 8 13 5 19 13" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="3.4 2.4"/><circle cx="19" cy="16.5" r="3.6" fill="#fff"/></svg>';
 const DROP = (() => { const [w, h, d] = ICONS.ak; return `<svg viewBox="0 0 ${w} ${h + 62}" aria-hidden="true"><path fill-rule="evenodd" fill="#fff" d="${d}"/><path fill="#fff" d="M94 68h12v9H94zM94 82h12v9H94zM86 97h28l-14 17z"/></svg>`; })();
@@ -16,12 +16,10 @@ const BTNS = [
   ['reload', 'R', 'reload', 'tap'],
   ['jump', '⤒', 'jump', 'hold'],
   ['crouch', '⤓', 'crouch', 'toggle'],
-  ['next', '⇄', 'next', 'tap'],
   ['drop', DROP, 'drop', 'tap'],    // выбросить оружие из рук
   ['light', '🔦', 'light', 'tap'],
   ['hands', '🤚', 'hands', 'tap'],   // сменить руку (как H в CS2)
   ['pause', 'II', 'pause', 'tap'],
-  ['use', '✋', 'use', 'hold'],      // заложить / обезвредить бомбу (режим «Закладка бомбы»), взять оружие с земли
   ['buy', CART, 'buy', 'tap'],      // магазин: тёмный круг с белой тележкой, виден только пока можно покупать
 ];
 const STICK_R = 56;
@@ -31,7 +29,7 @@ export class TouchControls {
   constructor(cb) {
     this.cb = cb;
     this.mx = 0; this.my = 0; this.sprint = false;
-    this.fire = false; this.ads = false; this.jump = false; this.crouch = false; this.use = false;
+    this.fire = false; this.ads = false; this.jump = false; this.crouch = false;
     this.active = false;
     this.touches = new Map(); // identifier → {kind, x, y, ox, oy, btn}
     document.documentElement.classList.add('touch');
@@ -88,13 +86,13 @@ export class TouchControls {
     if (!on) this.reset();
   }
   // режим игры: в «Закладке бомбы» видна кнопка «действие»
-  setMode(mode) { this.root.classList.toggle('bm', mode === 'bomb'); if (mode !== 'bomb') this.use = false; }
+  setMode(mode) { this.root.classList.toggle('bm', mode === 'bomb'); }
 
 
   reset() {
     this.touches.clear();
     this.mx = this.my = 0; this.sprint = false;
-    this.fire = false; this.jump = false; this.use = false;
+    this.fire = false; this.jump = false;
     this.stick.classList.add('hidden');
     for (const b of Object.values(this.btn)) b.classList.remove('down');
   }
@@ -130,7 +128,6 @@ export class TouchControls {
         el.classList.add('down');
         if (id === 'fire' || id === 'fire2') this.fire = true;
         else if (id === 'jump') this.jump = true;
-        else if (id === 'use') this.use = true;
         else if (id === 'ads' && this.stab) this.ads = true;
         else if (mode === 'toggle') { this[id] = !this[id]; el.classList.toggle('on', this[id]); }
         else this.cb[id]?.();
@@ -181,7 +178,6 @@ export class TouchControls {
         if (r.btn === 'fire' || r.btn === 'fire2') this.fire = [...this.touches.values()].some(o => o.btn === 'fire' || o.btn === 'fire2');
         if (r.btn === 'jump' && !still) this.jump = false;
         if (r.btn === 'ads' && this.stab && !still) this.ads = false;
-        if (r.btn === 'use' && !still) this.use = false;
       }
     }
   }

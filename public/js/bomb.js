@@ -11,8 +11,8 @@
 // • Матч до 7 побед, после 6-го раунда смена сторон (деньги, оружие и броня — с нуля). Выжившие оставляют оружие и броню.
 // Разметка карты (точки, базы, зоны закупки, позиции и маршруты ботов) — в world.meta (см. maps/meta-caravan.js).
 import * as THREE from 'three';
-import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202701011906';
-import { teamBots } from './teampick.js?v=202701011906';
+import { BuyMode, ECON, DEF_PISTOL } from './shop.js?v=202701020522';
+import { teamBots } from './teampick.js?v=202701020522';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _w = V(), DOWN = V(0, -1, 0);
@@ -226,7 +226,7 @@ export class BombMode extends BuyMode {
     if (e.isMe) this.ctx.spawnMe(p, yaw); else { e.spawnAt(p, yaw); e.bm = null; e.plantT = 0; }
   }
   // в заморозке бомба не лежит на земле: её получает кто-то из террористов
-  giveBomb() { const t = this.ents.filter((e) => e.team === 'T' && e.alive); if (t.length) { this.bombState = 'carried'; this.carrier = pick(t); this.obj.c4.visible = false; this.noPick = null; } }
+  giveBomb() { const t = this.ents.filter((e) => e.team === 'T' && e.alive); if (t.length) { this.bombState = 'carried'; this.carrier = pick(t); this.obj.c4.visible = false; this.noPick = null; this.ctx.refreshSlots(); } }
   newRound() {
     const c = this.ctx;
     if (this.round === HALF) this.swapSides();
@@ -468,12 +468,16 @@ export class BombMode extends BuyMode {
   playerAct(dt, inp) {
     const c = this.ctx, me = c.me;
     let act = null;
+    // «огонь», нажатый у бомбы, — разминирование (держать), а не выстрел; если в прицеле враг — всё-таки выстрел
+    const press = inp.fire && !this._fire; this._fire = !!inp.fire;
+    if (!inp.fire) this.defHold = false;
+    else if (press) this.defHold = !this.vr && me.alive && me.team === 'CT' && this.bombState === 'planted' && this.nearBomb(me) && !this.foeInSight();
     if (me.alive && !this.frozen && (this.phase === 'live' || this.phase === 'planted')) {
       if (this.carrier === me && this.phase === 'live') {
-        const want = (c.W.c4 && inp.fire) || inp.use;
+        const want = (c.W.c4 && inp.fire) || (this.vr && inp.use);   // бомбу надо достать самому (в VR — левый курок)
         if (want && this.siteAt(me.pos) && c.player.onGround) act = 'plant';
         else if (want && !this.siteAt(me.pos) && !this._warnT) { c.hud.message('Бомбу можно заложить только на точке A или B', 1.6); this._warnT = 1.6; }
-      } else if (me.team === 'CT' && this.bombState === 'planted' && inp.use && this.nearBomb(me) && (!this.defuser || this.defuser === me)) act = 'defuse';
+      } else if (me.team === 'CT' && this.bombState === 'planted' && (inp.use || this.defHold) && this.nearBomb(me) && (!this.defuser || this.defuser === me)) act = 'defuse';
     }
     if (this._warnT) this._warnT = Math.max(0, this._warnT - dt);
     if (act === 'plant') {
@@ -489,6 +493,13 @@ export class BombMode extends BuyMode {
     } else if (this.defuser === me) { this.defuser = null; this.defT = 0; }
     this.lockMove = !!act && this.bombState !== 'defused' && this.phase !== 'end';
     this.act = act;
+  }
+  foeInSight() {
+    const c = this.ctx, eye = c.camera.getWorldPosition(new THREE.Vector3()), dir = c.camera.getWorldDirection(new THREE.Vector3()), t = new THREE.Vector3();
+    return this.ents.some((e) => e.alive && e.team !== c.me.team && [1.1, 1.6].some((h) => {
+      t.set(e.pos.x, e.pos.y + h, e.pos.z); const d = t.distanceTo(eye); if (t.clone().sub(eye).dot(dir) / d < Math.cos(Math.max(0.14, Math.atan(0.5 / d)))) return false;
+      return c.world.visible(eye, t);
+    }));
   }
   nearBomb(e) { return Math.hypot(e.pos.x - this.bombPos.x, e.pos.z - this.bombPos.z) < 1.5 && Math.abs(e.pos.y - this.bombPos.y) < 1.6; }
 

@@ -6,34 +6,34 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202701011906';
-import { TouchControls } from './touch.js?v=202701011906';
-import { loadCoreAssets, setProgressHandler } from './assets.js?v=202701011906';
-import { World, MAPS } from './world.js?v=202701011906';
-import { Player } from './player.js?v=202701011906';
-import { WEAPONS, NADE_IDS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202701011906';
-import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202701011906';
-import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202701011906';
-import { FIRE_DEAGLE } from './deagle.js?v=202701011906';
-import { ViewAnim } from './viewarms.js?v=202701011906';
-import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202701011906';
-import { Bot } from './bots.js?v=202701011906';
-import { NetTrack } from './nettrack.js?v=202701011906';
-import { FX } from './fx.js?v=202701011906';
-import { Audio } from './sound.js?v=202701011906';
-import { HUD } from './hud.js?v=202701011906';
-import { Net } from './net.js?v=202701011906';
-import { initUI, toast } from './ui.js?v=202701011906';
-import { BombMode, c4ViewModel } from './bomb.js?v=202701011906';
-import { BombNet } from './bombnet.js?v=202701011906';
-import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202701011906';
-import { FfaMode } from './shop.js?v=202701011906';
-import { Drops } from './drops.js?v=202701011906';
-import { Radar } from './radar.js?v=202701011906';
-import { nadeViewModel, nadePlay, nadeStep, nadeLen, nadeMeta, nadeWarm } from './nadeview.js?v=202701011906';
-import { NadeHand } from './nadehand.js?v=202701011906';
-import { Nades, NADE, NADE_MAX } from './nades.js?v=202701011906';
-import { Flames } from './nadefx.js?v=202701011906';
+import { settings, saveSettings, storeSettings, onSettingsChange, IS_QUEST, IS_MOBILE } from './settings.js?v=202701020522';
+import { TouchControls } from './touch.js?v=202701020522';
+import { loadCoreAssets, setProgressHandler } from './assets.js?v=202701020522';
+import { World, MAPS } from './world.js?v=202701020522';
+import { Player } from './player.js?v=202701020522';
+import { WEAPONS, NADE_IDS, WEAPON_ORDER, applyPistol, buildWeapon, disposeWeapon, updateScope, updateDot, validLoadout, weaponStats, animateWeapon, armorDamage, wdef, setPistolModel, setKnifeModel, PRIMARIES, PISTOL_IDS } from './weapons.js?v=202701020522';
+import { knifeName, KNIFE_IDS, knifeDraw, knifeInspect, knifeAttack, animateKnife, ATTACK_TIME, HIT_AT, KNIFE_POSE } from './knife.js?v=202701020522';
+import { skinTime, trimArt, setStatCount, SKIN_BY_ID } from './skins.js?v=202701020522';
+import { FIRE_DEAGLE } from './deagle.js?v=202701020522';
+import { ViewAnim } from './viewarms.js?v=202701020522';
+import { Avatar, viewer, hitHeadBody } from './avatar.js?v=202701020522';
+import { Bot } from './bots.js?v=202701020522';
+import { NetTrack } from './nettrack.js?v=202701020522';
+import { FX } from './fx.js?v=202701020522';
+import { Audio } from './sound.js?v=202701020522';
+import { HUD } from './hud.js?v=202701020522';
+import { Net } from './net.js?v=202701020522';
+import { initUI, toast } from './ui.js?v=202701020522';
+import { BombMode, c4ViewModel } from './bomb.js?v=202701020522';
+import { BombNet } from './bombnet.js?v=202701020522';
+import { openTeamPick, cancelTeamPick, botRoster } from './teampick.js?v=202701020522';
+import { FfaMode } from './shop.js?v=202701020522';
+import { Drops } from './drops.js?v=202701020522';
+import { Radar } from './radar.js?v=202701020522';
+import { nadeViewModel, nadePlay, nadeStep, nadeLen, nadeMeta, nadeWarm } from './nadeview.js?v=202701020522';
+import { NadeHand } from './nadehand.js?v=202701020522';
+import { Nades, NADE, NADE_MAX } from './nades.js?v=202701020522';
+import { Flames } from './nadefx.js?v=202701020522';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -770,7 +770,6 @@ function turnView(dx, dy, base) {
 const touch = IS_MOBILE || /[?&]touch/.test(location.search) ? new TouchControls({
   look: (dx, dy) => { if (state.running && !state.paused && player.alive) turnView(dx, dy, 0.005 * (settings.touchSens ?? 1)); },
   reload: () => startReload(),
-  next: () => cycleWeapon(1),
   tap: () => { if (state.running && !state.paused && player.alive) tapWeapon(); },
   wheel: (on, take, nade) => openWheel(on, take, nade),
   nade: () => selectSlot(3),
@@ -1524,17 +1523,19 @@ function updateGame(dt, now, real = dt) {
       inp.fire ||= touch.fire; inp.ads ||= touch.ads;
     }
   }
-  // режим бомбы: раунды, закладка (ЛКМ с бомбой или E) и разминирование (E); в заморозке и при закладке стоять на месте
+  // режим бомбы: раунды, закладка («огонь» с бомбой в руках) и разминирование («огонь» или E у бомбы); в заморозке и при закладке стоять на месте
   if (bomb.active) {
-    if (!state.vr) inp.use = keys.has('KeyE') || !!touch?.use;
+    if (!state.vr) inp.use = keys.has('KeyE');
     if (bomb.net) bomb.update(real, state.paused ? {} : inp); else bomb.update(state.paused ? 0 : dt, inp);
     if (bomb.frozen || bomb.lockMove) { inp.mx = inp.my = 0; inp.jump = false; inp.sprint = false; }
     if (bomb.frozen) inp.fire = false;
+    if (!inp.fire) W.defOff = false; else if (bomb.act === 'defuse') W.defOff = true;   // разминируя, не стреляют — и потом тоже, пока кнопку не отпустят
+    if (W.defOff) inp.fire = false;
     id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats;   // оружие могло смениться (закладка, подбор)
   }
   ffa.update();
-  { // взять оружие с земли: E или кнопка «рука»; пока закладывают или разминируют — нет
-    const use = !state.vr && (keys.has('KeyE') || !!touch?.use), was = curId();
+  { // взять оружие с земли: E или касание плашки; пока закладывают или разминируют — нет
+    const use = !state.vr && keys.has('KeyE'), was = curId();
     groundTick(state.paused ? 0 : dt, use && !W.lastUse && !(bomb.active && bomb.act)); W.lastUse = use;
     if (curId() !== was) { id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats; }
   }
@@ -1585,7 +1586,7 @@ function updateGame(dt, now, real = dt) {
     if (w.bomb) W.holdOff = inp.fire; else if (w.nade) { nadeHand.input(W.holdOff ? false : inp.fire, inp.ads); if (!inp.fire) W.holdOff = false; if (curId() !== id) { id = curId(); w = WEAPONS[id]; wm = curModel(); st = wm.stats; } } else if (!inp.fire) W.holdOff = false;   // заложил бомбу с зажатой кнопкой — оружие не стреляет, пока её не отпустят
     const pressed = state.vr ? inp.firePressed : (inp.fire && !W.lastTrigger);
     if (w.melee) {
-      if (!state.vr) { if (inp.ads) fire(now, true); else if (inp.fire) fire(now, false); }
+      if (!state.vr) { if (inp.ads) fire(now, true); else if (inp.fire && !W.holdOff) fire(now, false); }
       else if (inp.firePressed) vrStab(wm, now);
       if (W.melee && now >= W.melee.at) { resolveMelee(W.melee.heavy); W.melee = null; }
     } else if (inp.fire && !W.holdOff) fire(now, false, pressed);   // любое оружие стреляет, пока кнопка зажата, — в своём темпе

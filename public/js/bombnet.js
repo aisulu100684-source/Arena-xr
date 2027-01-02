@@ -6,9 +6,9 @@
 // • Здоровье, деньги и вещи каждый игрок считает сам и рассылает (pv); гибель — событие die.
 // • Попадание — событие hit тому, в кого попали. rk — номер матча и раунда: сообщения прошлого раунда не учитываются.
 // Сообщения идут через net.send({ t: 'ev', d, to }) — одинаково для сервера (server.js) и для P2P-комнат.
-import { BombMode, TM, HALF } from './bomb.js?v=202701011906';
-import { ECON, DEF_PISTOL } from './shop.js?v=202701011906';
-import { WEAPON_LIMITS } from './net.js?v=202701011906';
+import { BombMode, TM, HALF } from './bomb.js?v=202701020522';
+import { ECON, DEF_PISTOL } from './shop.js?v=202701020522';
+import { WEAPON_LIMITS } from './net.js?v=202701020522';
 
 export const TEAM_MAX = 5;
 const WARM = 30;   // с, разминка перед матчем

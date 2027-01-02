@@ -249,7 +249,6 @@ html.touch #panel,html.touch #side,html.touch .rooms{touch-action:pan-y}
 .t-reload{right:calc(132px + env(safe-area-inset-right));bottom:76px}
 .t-jump{right:calc(36px + env(safe-area-inset-right));bottom:196px}
 .t-crouch{right:calc(196px + env(safe-area-inset-right));bottom:40px}
-.t-next{right:calc(198px + env(safe-area-inset-right));bottom:116px;font-size:20px}
 .t-light{right:calc(18px + env(safe-area-inset-right));top:62px;width:44px;height:44px;font-size:17px}
 .t-hands{right:calc(70px + env(safe-area-inset-right));top:62px;width:44px;height:44px;font-size:17px}
 .t-pause{left:calc(12px + env(safe-area-inset-left));top:8px;width:44px;height:44px;font-size:15px;border-radius:12px}
@@ -439,10 +438,7 @@ body.shopping #touch .t-btn{visibility:hidden}
 .sh-have p svg:last-child{height:calc(1.7*var(--u))}
 
 /* телефон: кнопка «действие» — только в режиме бомбы */
-.t-use{display:none!important}
-#touch.bm .t-use{display:flex!important}
 .t-btn.hidden{display:none!important}
-.t-use{right:calc(198px + env(safe-area-inset-right));bottom:182px;font-size:24px}
 /* телефон: радар справа от паузы, под ним место и деньги, кнопка магазина — тёмный круг правее */
 html.touch-play #radar{left:calc(66px + env(safe-area-inset-left));top:10px}
 html.touch-play .rd-name{font-size:12px;top:calc(100% + 5px)}
