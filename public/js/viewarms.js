@@ -5,8 +5,8 @@
 // настоящий магазин, рукоятку затвора, цевьё, затвор пистолета или болт винтовки.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { assets, loadGLTF } from './assets.js?v=202701020628';
-import { makeSoldierMaterial, setGloveUniforms, setStdGloveTextures, GLOVES, GLOVE_CUT } from './charmat.js?v=202701020628';
+import { assets } from './assets.js?v=202701020628';
+import { makeSoldierMaterial, setGloveTextures, GLOVES, GLOVE_CUT, GLOVE_VER } from './charmat.js?v=202701020628';
 import { solveArm } from './avatar.js?v=202701020628';
 import { Inert } from './smooth.js?v=202701020628';
 import { nadeHands, nadeAttach } from './nadeview.js?v=202701020628';
@@ -14,7 +14,6 @@ import { deagleDraw, deagleReload, deagleInspect, DGL_R, DGL_RS, DGL_L, DGL_HAND
 import { IS_MOBILE } from './settings.js?v=202701020628';
 import { uspsMech, deagleMech } from './weapons.js?v=202701020628';
 
-const STD_VER = 1;   // версия файлов std_* стандартных перчаток
 const sm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _v2 = V(), _v3 = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
@@ -1253,7 +1252,7 @@ export class ViewArms {
     const n = P.count, S = new Float32Array(n * 3), v = V();
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(bind); S[i * 3] = v.x; S[i * 3 + 1] = v.y; S[i * 3 + 2] = v.z; }
     const out = { skin: [], gold: [], face: [], white: [] };   // [{pos, idx, col?, w: [si, sw] | null}]
-    const skinTone = new THREE.Color('#e3b597'), rimFlag = [];
+    const skinTone = new THREE.Color('#c8946f'), rimFlag = [];
     for (const H of [this.R, this.L]) {
       if (!H.hand) continue;
       const wr = headOf(H.hand), el = headOf(H.fore), sh = headOf(H.upper), mid = headOf(H.fingers[1][0]);
@@ -1293,11 +1292,11 @@ export class ViewArms {
       for (let k = 1; k <= 8; k++) { const u = k / 8, c = el.clone().lerp(sh, u * 0.8); rings.push(ring(c, ell(wristR * 1.38 + wristR * 0.12 * u))); flags.push(0); }
       out.skin.push({ ...gridGeo(rings, true), rim: flags, side: H });
       // валик канта: тор вдоль края перчатки
-      const rr = Math.max(0.004, wristR * 0.16), tor = [];
+      const rr = Math.max(0.0022, wristR * 0.075), tor = [];
       for (let j = 0; j <= NA; j++) {
         const th = j / NA * Math.PI * 2, dir = e2.clone().multiplyScalar(Math.cos(th)).addScaledVector(e3, Math.sin(th));
         const c = C0.clone().addScaledVector(dir, profAt(th) + rr * 0.35).addScaledVector(ax, rr * 0.4), pts = [];
-        for (let q = 0; q < 12; q++) { const ph = q / 12 * Math.PI * 2; pts.push(c.clone().addScaledVector(dir, Math.cos(ph) * rr).addScaledVector(ax, Math.sin(ph) * rr * 1.1)); }
+        for (let q = 0; q < 12; q++) { const ph = q / 12 * Math.PI * 2; pts.push(c.clone().addScaledVector(dir, Math.cos(ph) * rr).addScaledVector(ax, Math.sin(ph) * rr * 1.5)); }
         tor.push(pts);
       }
       out.skin.push({ ...gridGeo(tor, true, true), rimAll: true, side: H });
@@ -1360,7 +1359,7 @@ export class ViewArms {
       return m;
     };
     const skinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
-    const tone = skinTone.clone().convertSRGBToLinear();
+    const tone = skinTone.clone();
     const skinColor = (g, k) => g.rimAll ? new THREE.Color(1, 1, 1) : tone.clone().multiplyScalar(0.92 + 0.16 * Math.abs(Math.sin(k * 12.9898) * 43758.5453 % 1));
     const group = new THREE.Group(); group.name = 'bare-arms';
     const meshes = [mk(out.skin, skinMat, skinColor), mk(out.gold, new THREE.MeshStandardMaterial({ color: 0xd9a845, metalness: 1, roughness: 0.28 })),
@@ -1376,57 +1375,34 @@ export class ViewArms {
     for (const m of this.bare.meshes) m.visible = on;
     if (on && rimHex) this.bare.setRim(new THREE.Color(rimHex));
   }
-  // стандартные перчатки: складки из расчёта ткани — часть в форме (смещения вершин std.bin), мелочь в текстурах
-  loadStd() {
-    if (this.std || !this.armMesh) return; this.std = {};
-    const geo = this.armMesh.geometry, tl = new THREE.TextureLoader(), s = IS_MOBILE ? '_s' : '', A = 'assets/gloves/', V_ = '?v=' + STD_VER;
+  // перчатки: форма (смещения вершин), рельеф и цвет запечены (scripts/gloves); пока грузятся — на руках прежние
+  loadGlove(g) {
+    const M = this.gloves ||= new Map(); let e = M.get(g.id); if (e) { M.delete(g.id); M.set(g.id, e); return e.p; }
+    const geo = this.armMesh.geometry, tl = new THREE.TextureLoader(), s = IS_MOBILE ? '_s' : '', A = 'assets/gloves/', V_ = '?v=' + GLOVE_VER;
     const tex = (n, srgb) => tl.loadAsync(A + n + s + '.webp' + V_).then((t) => { t.flipY = false; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; });
-    Promise.all([fetch(A + 'std.bin' + V_).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)), tex('std_n'), tex('std_c', true)]).then(([b, n, c]) => {
+    e = { p: Promise.all([fetch(A + g.n + '.bin' + V_).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)), tex(g.n + '_n'), tex(g.id === 'default' ? 'std_c' : g.id + '_c', true)]).then(([b, n, c]) => {
       const [total, m] = new Uint32Array(b, 0, 2), P = geo.attributes.position, N = geo.attributes.normal; if (total !== P.count) throw new Error('другая модель рук');
       const id = new Uint16Array(b, 8, m), rest = new DataView(b, 8 + m * 2), G = new Float32Array(total * 2);
-      const F = this.std.old = [geo.attributes.aFlat, geo.attributes.aFlatN], f = F[0].array.slice(), fn = F[1].array.slice();
+      const F = this.flat0 ||= [geo.attributes.aFlat, geo.attributes.aFlatN], f = F[0].array.slice(), fn = F[1].array.slice();
       for (let i = 0; i < m; i++) {
-        const v = id[i], g = (o, c_) => rest.getInt16((o * m + i * 3 + c_) * 2, true);
-        for (let k = 0; k < 3; k++) { f[v * 3 + k] += g(0, k) * 0.5e-6; fn[v * 3 + k] = g(3, k) / 32767 - N.getComponent(v, k); }
+        const v = id[i], q = (o, c_) => rest.getInt16((o * m + i * 3 + c_) * 2, true);
+        for (let k = 0; k < 3; k++) { f[v * 3 + k] += q(0, k) * 0.5e-6; fn[v * 3 + k] = q(3, k) / 32767 - N.getComponent(v, k); }
         for (let k = 0; k < 2; k++) G[v * 2 + k] = rest.getUint16((6 * m + i * 2 + k) * 2, true) / 65535;
       }
-      geo.setAttribute('aGUV', new THREE.BufferAttribute(G, 2)); this.std.now = [new THREE.BufferAttribute(f, 3), new THREE.BufferAttribute(fn, 3)];
-      setStdGloveTextures(this.mat, n, c); this.stdShape();
-    }).catch((e) => { this.std = null; console.warn('стандартные перчатки', e); });
+      return Object.assign(e, { n, c, f: new THREE.BufferAttribute(f, 3), fn: new THREE.BufferAttribute(fn, 3), uv: new THREE.BufferAttribute(G, 2) });
+    }).catch((err) => { M.delete(g.id); throw err; }) };
+    M.set(g.id, e);
+    for (const [k, o] of M) { if (M.size <= 3) break; if (k === this.gloveId || o === e || !o.n) continue; M.delete(k); o.n.dispose(); o.c.dispose(); }   // в памяти — не больше трёх пар
+    return e.p;
   }
-  stdShape() {
-    const s = this.std; if (!s?.now) return; const a = this.stdOn ? s.now : s.old, g = this.armMesh.geometry;
-    if (g.attributes.aFlat !== a[0]) { g.setAttribute('aFlat', a[0]); g.setAttribute('aFlatN', a[1]); }
-  }
-  // перчатки: рисунок в шейдере или 3D-модель, заранее подогнанная к кисти и привязанная к костям рук (scripts/glove-fit)
   setGloves(id) {
-    setGloveUniforms(this.mat, id);
-    this.stdOn = id === 'default' || !GLOVES.some(g => g.id === id); this.stdShape(); if (this.stdOn) this.loadStd();
-    const gd = GLOVES.find(g => g.id === id);
-    this.setBare(gd?.style === 10, gd?.b);
-    const want = gd?.model || null;
-    if (this.gloveModel === want) return;
-    this.gloveModel = want;
-    if (this.glove3d) { this.glove3d.parent?.remove(this.glove3d); this.glove3d = null; }
-    if (!want || !this.armMesh) return;
-    loadGLTF(`assets/gloves/${want}.glb`, 1e6).then((gl) => {
-      if (this.gloveModel !== want || !this.armMesh) return;
-      let src = null; gl.scene.traverse((o) => { if (o.isMesh && !src) src = o; });
-      const names = src.userData.bones || src.parent?.userData?.bones || [];
-      const arm = this.armMesh, sk = arm.skeleton, map = names.map(n => Math.max(0, sk.bones.findIndex(b => b.name === n)));
-      const geo = src.geometry.clone(), si = geo.attributes.skinIndex;
-      const idx = new Uint16Array(si.count * 4);
-      for (let i = 0; i < si.count; i++) for (let c = 0; c < 4; c++) idx[i * 4 + c] = map[si.getComponent(i, c)] ?? 0;
-      geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
-      const m = new THREE.SkinnedMesh(geo, src.material);
-      m.name = 'glove3d'; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true;
-      m.position.copy(arm.position); m.quaternion.copy(arm.quaternion); m.scale.copy(arm.scale);
-      arm.parent.add(m); m.updateMatrixWorld(true);
-      m.bind(sk, arm.bindMatrix);
-      if (src.material.map) src.material.map.anisotropy = 4;
-      this.glove3d = m;
-    }).catch((e) => console.warn('перчатки', e));
+    const g = GLOVES.find(x => x.id === id) || GLOVES[0]; if (!this.armMesh || this.gloveWant === g.id) return; this.gloveWant = g.id;
+    this.loadGlove(g).then((e) => {
+      if (this.gloveWant !== g.id) return; this.gloveId = g.id;
+      const a = this.armMesh.geometry; a.setAttribute('aFlat', e.f); a.setAttribute('aFlatN', e.fn); a.setAttribute('aGUV', e.uv); setGloveTextures(this.mat, g.id, e.n, e.c); this.setBare(!!g.bare, g.b);
+    }).catch((e) => { if (this.gloveWant === g.id) this.gloveWant = null; console.warn('перчатки', g.id, e); });
   }
+  gloveReady() { return this.gloveId === this.gloveWant; }
 
   dispose() { this.group.removeFromParent(); this.shell.removeFromParent(); for (const d of this.drops) d.o.removeFromParent(); }
 }

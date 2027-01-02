@@ -4,7 +4,7 @@ import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GA
 import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel, setKnifeModel } from './weapons.js?v=202701020628';
 import { KNIVES, KNIFE_IDS } from './knife.js?v=202701020628';
 import { skinsFor, rarityOf } from './skins.js?v=202701020628';
-import { GLOVES } from './charmat.js?v=202701020628';
+import { GLOVES, gloveArt } from './charmat.js?v=202701020628';
 import { MAPS } from './world.js?v=202701020628';
 import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202701020628';
 
@@ -159,8 +159,8 @@ export function initUI(app) {
     if (!w.melee) $('slots').insertAdjacentHTML('beforeend', `<div class="slot"><div class="slot-name">Брелок</div><div class="charms">` +
       CHARMS.map(c => `<button data-charm="${c.id}" class="${(cfg.charm || 'none') === c.id ? 'on' : ''}" title="${esc(c.name)}"><i${c.id === 'none' ? '' : ` style="background-image:url(${charmArt(c.id)})"`}></i><span>${esc(c.name)}</span></button>`).join('') + '</div></div>');
     // перчатки — общие для всех оружий
-    $('slots').insertAdjacentHTML('beforeend', `<div class="slot"><div class="slot-name">Перчатки</div><div class="chips gloves">` +
-      GLOVES.map(g => `<button data-glove="${g.id}" class="${(lo.gloves || 'default') === g.id ? 'on' : ''}"><i style="background:${g.css}"></i>${esc(g.name)}</button>`).join('') + '</div></div>');
+    $('slots').insertAdjacentHTML('beforeend', `<div class="slot"><div class="slot-name">Перчатки</div><div class="charms gloves">` +
+      GLOVES.map(g => `<button data-glove="${g.id}" class="${(lo.gloves || 'default') === g.id ? 'on' : ''}" title="${esc(g.name)}"><i style="background-image:url(${gloveArt(g.id)})"></i><span>${esc(g.name)}</span></button>`).join('') + '</div></div>');
     const skinBtn = (s) => `<button class="skin ${s.art || s.only ? 'own' : ''} ${cfg.skin === s.id ? 'on' : ''}" data-skin="${s.id}" style="--r:${rarityOf(s.id, current).color}" title="${esc(rarityOf(s.id, current).name)}"><i style="background:${s.css}"></i><span>${esc(s.label || s.name)}</span></button>`;
     // сверху — авторские скины этого оружия, ниже общие
     const fit = skinsFor(current, w.melee ? cfg.model : w.model), own = fit.filter(s => s.art || s.only);
