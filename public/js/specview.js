@@ -2,9 +2,9 @@
 // выстрелы, перезарядка, прицел, осмотр, нож, гранаты, бомба. Само оружие рисует main.js тем же путём, что и своё:
 // пока есть e, curId/curCfg/curModel и «чьими глазами» (p) берутся отсюда.
 import * as THREE from 'three';
-import { WEAPONS, wdef, weaponStats, buildWeapon, disposeWeapon } from './weapons.js?v=202701020628';
-import { knifeDraw, knifeInspect, knifeAttack } from './knife.js?v=202701020628';
-import { nadeLen, nadeMeta } from './nadeview.js?v=202701020628';
+import { WEAPONS, wdef, weaponStats, buildWeapon, disposeWeapon } from './weapons.js?v=202701020739';
+import { knifeDraw, knifeInspect, knifeAttack } from './knife.js?v=202701020739';
+import { nadeLen, nadeMeta } from './nadeview.js?v=202701020739';
 
 // что игрок сообщает о себе в флагах состояния (сверх «жив, присел, стреляет»): main.js, отправка 'st'
 export const FL = { reload: 8, air: 16, ads: 32, insp: 64, c4: 128, plant: 256, heavy: 512, atk: 10, ammo: 13 };   // atk — номер удара ножом (3 бита), ammo — патроны (8 бит)

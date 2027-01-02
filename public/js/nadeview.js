@@ -2,9 +2,9 @@
 // Всё в системе камеры (X вправо, Y вверх, −Z вперёд, метры). Ведёт кисть: точка ладони p, направление пальцев f, нормаль ладони n.
 // Граната лежит в кисти (g — сдвиг и поворот в осях кисти: X — к большому пальцу, Y — к пальцам, Z — от ладони) либо летит (toss) из руки в руку.
 import * as THREE from 'three';
-import { buildNade, buildLighter } from './nademodels.js?v=202701020628';
-import { bake, read, Inert } from './smooth.js?v=202701020628';
-import { GRIPS, SHAPES, HOOK, CLIPS } from './nadeclips.js?v=202701020628';
+import { buildNade, buildLighter } from './nademodels.js?v=202701020739';
+import { bake, read, Inert } from './smooth.js?v=202701020739';
+import { GRIPS, SHAPES, HOOK, CLIPS } from './nadeclips.js?v=202701020739';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 // каналы: правая кисть 0–26, граната в ней 27–33, левая кисть 34–60, прочее 61–66
