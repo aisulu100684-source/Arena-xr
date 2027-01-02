@@ -1,12 +1,12 @@
 // Оружие: характеристики, сборка модели с обвесами и скином, рабочая оптика, стрельба.
 import * as THREE from 'three';
-import { assets } from './assets.js?v=202701021118';
-import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202701021118';
-import { DGL_SLIDE, DGL_CYC } from './deagle.js?v=202701021118';
-import { buildKnife, KNIVES } from './knife.js?v=202701021118';
-import { settings, IS_MOBILE } from './settings.js?v=202701021118';
-import { attachCharm, CHARM_BY_ID } from './charms.js?v=202701021118';
-import { GLOVE_IDS } from './charmat.js?v=202701021118';
+import { assets } from './assets.js?v=202701021317';
+import { makeSkinMaterial, makeTexturedSkinMaterial, makeArtMaterial, skinFits, SKIN_BY_ID } from './skins.js?v=202701021317';
+import { DGL_SLIDE, DGL_CYC } from './deagle.js?v=202701021317';
+import { buildKnife, KNIVES } from './knife.js?v=202701021317';
+import { settings, IS_MOBILE } from './settings.js?v=202701021317';
+import { attachCharm, CHARM_BY_ID } from './charms.js?v=202701021317';
+import { GLOVE_IDS } from './charmat.js?v=202701021317';
 
 export const WEAPON_ORDER = ['pistol', 'smg', 'ak', 'm4', 'shotgun', 'sniper', 'knife'];
 export const PRIMARIES = ['ak', 'm4', 'sniper', 'smg', 'shotgun'];   // основное оружие: при себе только одно
@@ -20,13 +20,13 @@ export const WEAPONS = {
     name: 'Desert Eagle', cls: 'Пистолет', model: 'real/deagle', real: true, len: 0.27, att: 0.12,
     dmg: 53, head: 2.0, rpm: 267, auto: false, mag: 7, reload: 2.1, pellets: 1, spread: [0.022, 0.003], recoil: 2.6, range: 45, mobility: 1.0,
     mounts: { optic: [0.18, 0.5], under: [0.62, 0.88], sideUnder: true }, relief: 0.42,
-    hand: [0.075, -0.15, -0.39], hipRot: [-0.03, -0.02, 0.02], slots: { optic: ['none', 'reddot'], muzzle: ['none', 'silencer-short'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.075, -0.15, -0.39], hipRot: [-0.03, -0.02, 0.02], slots: { optic: ['none'], muzzle: ['none'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
   },
   smg: {
     name: 'MP5', cls: 'Пистолет-пулемёт', model: 'real/smg', real: true, len: 0.7, att: 0.165,
     dmg: 19, head: 1.8, rpm: 800, auto: true, mag: 30, reload: 1.9, pellets: 1, spread: [0.035, 0.006], recoil: 1.0, range: 35, mobility: 0.97,
     mounts: { optic: 'marker', under: 'marker' }, relief: 0.17,
-    hand: [0.1192, -0.2295, -0.268], hipRot: [-0.036, -0.081, 0.11], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.1192, -0.2295, -0.268], hipRot: [-0.036, -0.081, 0.11], slots: { optic: ['none'], muzzle: ['none'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
   },
   ak: {
     name: 'AK-47', cls: 'Штурмовая винтовка', model: 'real/ak', real: true, len: 0.88, att: 0.165,
@@ -39,26 +39,26 @@ export const WEAPONS = {
     hand: [0.1206, -0.1798, -0.3649], hipRot: [-0.0064, 0.0067, 0.1291],
     // прежняя база ближе к лицу: от неё идут перезарядка и осмотр (подобраны по видео), main.js плавно переводит к ней и обратно
     clipHand: [0.0952, -0.1626, -0.2286], clipRot: [-0.0244, -0.0639, -0.12],
-    slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
+    slots: { optic: ['none'], muzzle: ['none'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
   },
   m4: {
     name: 'M4A1', cls: 'Карабин', model: 'real/m4', real: true, len: 0.84, att: 0.165,
     dmg: 27, head: 2.0, rpm: 760, auto: true, mag: 30, reload: 2.1, pellets: 1, spread: [0.04, 0.003], recoil: 1.2, range: 75, mobility: 0.92,
     mounts: { optic: 'marker', under: 'marker' }, relief: 0.17,
-    hand: [0.1628, -0.2003, -0.392], hipRot: [0.0145, -0.016, 0.03], slots: { optic: ['none', 'reddot', 'scope-1', 'scope-2', 'scope-3'], muzzle: ['none', 'silencer-short', 'silencer-long'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.1628, -0.2003, -0.392], hipRot: [0.0145, -0.016, 0.03], slots: { optic: ['none'], muzzle: ['none'], under: ['none', 'grip'], side: ['none', 'flashlight', 'laser'] },
   },
   shotgun: {
     name: 'M870', cls: 'Дробовик', model: 'real/shotgun', real: true, len: 1.03, att: 0.165,
     dmg: 14, head: 1.5, rpm: 70, auto: false, mag: 6, reload: 2.6, pellets: 9, spread: [0.075, 0.055], recoil: 3.2, range: 14, mobility: 0.93,
     mounts: { optic: [0.33, 0.47], under: 'marker' }, relief: 0.2,
-    hand: [0.1229, -0.1965, -0.3002], hipRot: [-0.0334, -0.0577, 0.05], slots: { optic: ['none', 'reddot', 'scope-1'], muzzle: ['none'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
+    hand: [0.1229, -0.1965, -0.3002], hipRot: [-0.0334, -0.0577, 0.05], slots: { optic: ['none'], muzzle: ['none'], under: ['none'], side: ['none', 'flashlight', 'laser'] },
   },
   sniper: {
     name: 'AWP', cls: 'Снайперская винтовка', model: 'real/awp', real: true, len: 1.18, att: 0.165,
     dmg: 115, head: 2.5, rpm: 41, auto: false, mag: 10, reload: 3.67, pellets: 1, spread: [0.09, 0.0006], recoil: 4.5, range: 200, mobility: 0.85,
     mounts: { optic: null, under: 'marker' }, relief: 0.2,
     // у бедра — как в CS2 (подобрано по кадрам: прицел над правым нижним углом, рукоять затвора видна справа)
-    hand: [0.1059, -0.1801, -0.2416], hipRot: [-0.0289, -0.067, -0.0179], slots: { optic: ['builtin'], muzzle: ['none', 'silencer-long'], under: ['none', 'bipod'], side: ['none', 'laser'] },
+    hand: [0.1059, -0.1801, -0.2416], hipRot: [-0.0289, -0.067, -0.0179], slots: { optic: ['builtin'], muzzle: ['none'], under: ['none', 'bipod'], side: ['none', 'laser'] },
   },
   knife: {
     name: 'Нож', cls: 'Нож', melee: true, len: 0.22, att: 0.1,
@@ -95,16 +95,10 @@ export function armorDamage(ent, dmg, head, id, model) {
 export const ATTACHMENTS = {
   optic: {
     none: { name: 'Механический', zoom: 1.3 },
-    reddot: { name: 'Коллиматор', zoom: 1.45 },
-    'scope-1': { name: 'Прицел 2x', zoom: 2, reticle: 1 },
-    'scope-2': { name: 'Прицел 4x', zoom: 4, reticle: 2 },
-    'scope-3': { name: 'Прицел 8x', zoom: 8, reticle: 3 },
     builtin: { name: 'Снайперский 6x', zoom: 6, reticle: 2 },
   },
   muzzle: {
     none: { name: 'Нет' },
-    'silencer-short': { name: 'Глушитель', silenced: true, dmg: 0.95, recoil: 0.9 },
-    'silencer-long': { name: 'Длинный глушитель', silenced: true, dmg: 1.0, recoil: 0.82, spread: 0.85, mobility: 0.97 },
   },
   under: {
     none: { name: 'Нет' },
@@ -154,9 +148,9 @@ export function applyPistol(lo) {
 export function defaultLoadout() {
   return {
     pistol: { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default', charm: 'bomb', model: 'deagle' },
-    smg: { optic: 'reddot', muzzle: 'none', under: 'grip', side: 'none', skin: 'digital', charm: 'duck' },
-    ak: { optic: 'reddot', muzzle: 'none', under: 'none', side: 'none', skin: 'default', charm: 'chick' },
-    m4: { optic: 'scope-2', muzzle: 'silencer-short', under: 'grip', side: 'none', skin: 'forest', charm: 'skull' },
+    smg: { optic: 'none', muzzle: 'none', under: 'grip', side: 'none', skin: 'digital', charm: 'duck' },
+    ak: { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default', charm: 'chick' },
+    m4: { optic: 'none', muzzle: 'none', under: 'grip', side: 'none', skin: 'forest', charm: 'skull' },
     shotgun: { optic: 'none', muzzle: 'none', under: 'none', side: 'flashlight', skin: 'default', charm: 'bullet' },
     sniper: { optic: 'builtin', muzzle: 'none', under: 'none', side: 'none', skin: 'default', charm: 'cat' },
     knife: { optic: 'none', muzzle: 'none', under: 'none', side: 'none', skin: 'default', model: 'butterfly' },
@@ -205,7 +199,7 @@ export function weaponStats(id, cfg) {
   }
   return {
     dmg: w.dmg * dmg, rpm: w.rpm, recoil: w.recoil * recoil, spreadHip: w.spread[0] * spread * hip, spreadAds: w.spread[1] * spread,
-    mobility: w.mobility * mobility, zoom: ATTACHMENTS.optic[cfg.optic]?.zoom || 1.3, silenced: !!w.silenced || !!ATTACHMENTS.muzzle[cfg.muzzle]?.silenced,
+    mobility: w.mobility * mobility, zoom: ATTACHMENTS.optic[cfg.optic]?.zoom || 1.3, silenced: !!w.silenced,
     mag: w.mag, range: w.range, pellets: w.pellets, head: w.head,
   };
 }
@@ -336,18 +330,6 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-const DOT_FS = `
-uniform vec3 axis; uniform vec3 dotColor; uniform float size;
-varying vec2 vUv; varying vec3 vWorld;
-void main(){
-  vec3 vd = normalize(vWorld - cameraPosition);
-  float ang = acos(clamp(dot(vd, axis), -1.0, 1.0));
-  float core = 1.0 - smoothstep(size*0.6, size, ang);
-  float glow = (1.0 - smoothstep(size, size*3.5, ang)) * 0.35;
-  vec2 e = abs(vUv-0.5)*2.0; float frame = smoothstep(0.92, 1.0, max(e.x,e.y));
-  vec3 c = dotColor * (core*2.5 + glow) + vec3(0.25,0.35,0.3)*0.06;
-  gl_FragColor = vec4(c, clamp(core + glow + 0.07, 0.0, 1.0));
-}`;
 
 // ---------------- сборка модели ----------------
 // AWP: задняя муфта затвора в модели слита с коробкой — отделяем её (несвязный кусок сетки), чтобы она уходила назад вместе с
@@ -416,26 +398,17 @@ export function buildWeapon(id, cfg, opts = {}) {
   const parts = {};
   body.traverse((o) => {
     if (/^(Slide|BoltCarrier|Bolt|Pump|Magazine|ChargingHandle|Trigger|Hammer|Barrel|Silencer|SlideCatch|Round|MagRounds)$/.test(o.name) && !parts[o.name]) parts[o.name] = { o, p: o.position.clone(), q: o.quaternion.clone() };
-    if (o.name === 'RearSight' && cfg.optic !== 'none') o.visible = false;   // откидной целик убираем под оптику
-    if (o.name === 'OpticRail') o.visible = cfg.optic !== 'none' && cfg.optic !== 'builtin';
+    if (o.name === 'OpticRail') o.visible = false;   // планка под съёмную оптику
   });
 
   if (id === 'sniper' && !opts.lite) awpShroud(body, parts);
 
-  const out = { id, cfg, group, inner, scale: s, scope: null, dot: null, light: null, laser: null, stats: weaponStats(id, cfg), vkind: w.vkind || null, magLean: w.magLean || 0 };
+  const out = { id, cfg, group, inner, scale: s, scope: null, light: null, laser: null, stats: weaponStats(id, cfg), vkind: w.vkind || null, magLean: w.magLean || 0 };
   const mk = (x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); inner.add(o); return o; };
 
   // --- дуло ---
   if (M.Muzzle) a.muzzle.copy(M.Muzzle);
-  let muzzleX = a.muzzle.x;
-  if (cfg.muzzle !== 'none' && !w.silenced && assets.weapons[cfg.muzzle]) {   // встроенный глушитель — без дульного обвеса
-    const m = cloneSkinned(cfg.muzzle, cfg.skin === 'default' ? 'default' : cfg.skin, env);
-    m.scale.setScalar(A); m.position.set(a.muzzle.x - 0.02 * a.L, a.muzzle.y, a.muzzle.z);
-    inner.add(m);
-    const mb = new THREE.Box3().setFromObject(assets.weapons[cfg.muzzle]);
-    muzzleX = a.muzzle.x - 0.02 * a.L + mb.max.x * A;
-  }
-  out.muzzle = mk(muzzleX + 0.01 / s, a.muzzle.y, a.muzzle.z);
+  out.muzzle = mk(a.muzzle.x + 0.01 / s, a.muzzle.y, a.muzzle.z);
   out.parts = parts; out.anim = { fire: 9, reload: 0 };
 
   // --- прицел ---
@@ -450,46 +423,7 @@ export function buildWeapon(id, cfg, opts = {}) {
   } else if (om) {
     const t = a.top(om[0], om[1]);
     if (w.mounts.optic === 'marker' && M.OpticMount) { t.x = M.OpticMount.x; t.y = M.OpticMount.y; }
-    // райзер: линия прицеливания должна проходить над целиком/мушкой впереди
-    if (cfg.optic !== 'none') {
-      const front = a.top(om[1], 0.985);
-      const sightH = cfg.optic === 'reddot' ? 0.03 / s : (analyze(cfg.optic).eyepiece?.center.y || 0.2) * A;
-      const rise = Math.max(0, front.y + 0.006 / s - (t.y + sightH));
-      if (rise > 0.002 / s) {
-        const riser = new THREE.Mesh(new THREE.BoxGeometry((om[1] - om[0]) * a.L * 0.8, rise, 0.022 / s), makeSkinMaterial(cfg.skin, 'accent', new THREE.Color(0x151515), env));
-        riser.position.set(t.x, t.y + rise / 2, 0); inner.add(riser);
-        t.y += rise;
-      }
-    }
-    if (cfg.optic === 'reddot') {
-      const u = 1 / s; // метры -> единицы
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.045 * u, 0.012 * u, 0.028 * u), makeSkinMaterial(cfg.skin, 'accent', new THREE.Color(0x111111), env));
-      base.position.set(t.x, t.y + 0.006 * u, 0); inner.add(base);
-      const frameMat = makeSkinMaterial(cfg.skin, 'main', new THREE.Color(0x1a1a1a), env);
-      const hood = new THREE.Group(); hood.position.set(t.x + 0.008 * u, t.y + 0.03 * u, 0); inner.add(hood);
-      for (const [yy, zz, hh, ww] of [[0.019, 0, 0.006, 0.034], [-0.019, 0, 0.006, 0.034], [0, 0.016, 0.038, 0.004], [0, -0.016, 0.038, 0.004]]) {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.012 * u, hh * u, ww * u), frameMat); b.position.set(0, yy * u, zz * u); hood.add(b);
-      }
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.01 * u, 0.02 * u, 0.006 * u), frameMat); post.position.set(t.x - 0.012 * u, t.y + 0.016 * u, 0.016 * u); inner.add(post);
-      if (!opts.lite) {
-        const glassMat = new THREE.ShaderMaterial({
-          vertexShader: LENS_VS, fragmentShader: DOT_FS, transparent: true, depthWrite: false,
-          uniforms: { axis: { value: new THREE.Vector3(0, 0, -1) }, dotColor: { value: new THREE.Color(1, 0.08, 0.05) }, size: { value: 0.0032 } },
-        });
-        const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.03 * u, 0.034 * u), glassMat);
-        glass.rotation.y = -Math.PI / 2; glass.renderOrder = 5; hood.add(glass);
-        out.dot = glass;
-      }
-      sight = { pos: new THREE.Vector3(t.x, t.y + 0.03 * u, 0), r: 0.016 * u, dot: true };
-    } else if (cfg.optic.startsWith('scope') && assets.weapons[cfg.optic]) {
-      const sc = cloneSkinned(cfg.optic, cfg.skin, env);
-      sc.scale.setScalar(A); sc.position.set(t.x, t.y, 0); inner.add(sc);
-      const sa = analyze(cfg.optic);
-      const e = sa.eyepiece;
-      sight = { pos: new THREE.Vector3(t.x + e.center.x * A, t.y + e.center.y * A, e.center.z * A), r: e.radius * A, lensX: t.x + e.center.x * A };
-    } else {
-      sight = { pos: new THREE.Vector3(t.x, t.y + 0.004 / s, 0), r: 0, iron: true };
-    }
+    sight = { pos: new THREE.Vector3(t.x, t.y + 0.004 / s, 0), r: 0, iron: true };
   } else {
     sight = { pos: new THREE.Vector3(0.3 * a.L + a.box.min.x, a.box.max.y, 0), r: 0, iron: true };
   }
@@ -644,12 +578,6 @@ export function updateScope(wm, renderer, scene, eye, hideList, mirror = false) 
   if (mirror) st.setMaterial = setMat;
   for (const o of hideList) o.visible = true;
   renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = shadowAuto;
-}
-
-export function updateDot(wm) {
-  if (!wm.dot) return;
-  wm.group.getWorldQuaternion(_q);
-  wm.dot.material.uniforms.axis.value.set(0, 0, -1).applyQuaternion(_q);
 }
 
 // ---------- движение деталей: затвор, цевьё помпы, магазин ----------

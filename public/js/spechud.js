@@ -1,5 +1,5 @@
 // Экран наблюдения: сверху счёт и живые по командам, слева своя команда, снизу — за кем смотрим: здоровье, имя, значок, оружие, патроны.
-import { ICONS as EMB } from './teamicons.js?v=202701021118';
+import { ICONS as EMB } from './teamicons.js?v=202701021317';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

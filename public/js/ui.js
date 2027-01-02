@@ -1,12 +1,12 @@
 // Меню: вкладки, выбор карты, арсенал (обвесы и скины), настройки.
-import { CHARMS, charmArt } from './charms.js?v=202701021118';
-import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202701021118';
-import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel, setKnifeModel } from './weapons.js?v=202701021118';
-import { KNIVES, KNIFE_IDS } from './knife.js?v=202701021118';
-import { skinsFor, rarityOf } from './skins.js?v=202701021118';
-import { GLOVES, gloveArt } from './charmat.js?v=202701021118';
-import { MAPS } from './world.js?v=202701021118';
-import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202701021118';
+import { CHARMS, charmArt } from './charms.js?v=202701021317';
+import { settings, saveSettings, applyPreset, resetSettings, GRAPHICS_FIELDS, GAME_FIELDS, SENS_FIELDS, CS2_FACTOR, PRESETS, keyName, RESERVED_KEYS } from './settings.js?v=202701021317';
+import { WEAPONS, WEAPON_ORDER, ATTACHMENTS, SLOT_NAMES, PISTOLS, PISTOL_IDS, PRIMARIES, weaponStats, wdef, setPistolModel, setKnifeModel } from './weapons.js?v=202701021317';
+import { KNIVES, KNIFE_IDS } from './knife.js?v=202701021317';
+import { skinsFor, rarityOf } from './skins.js?v=202701021317';
+import { GLOVES, gloveArt } from './charmat.js?v=202701021317';
+import { MAPS } from './world.js?v=202701021317';
+import { fetchRooms, serverSetting, setServerSetting, resetNetMode, netStatus } from './net.js?v=202701021317';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -140,7 +140,7 @@ export function initUI(app) {
       // пули летят точно в прицел; у дробовика точность — по размеру узора дроби
       ['Точность', st.pellets > 1 ? 1 - Math.min(1, st.spreadHip / 0.09) : 1, st.pellets > 1 ? Math.round((1 - Math.min(1, st.spreadHip / 0.09)) * 100) : 100],
       ['Мобильность', st.mobility, Math.round(st.mobility * 100)],
-      ['Кратность', st.zoom / 8, st.zoom + 'x'],
+      ...(cfg.optic === 'builtin' ? [['Кратность', st.zoom / 8, st.zoom + 'x']] : []),
     ];
     const wname = w.melee ? (KNIVES[cfg.model] || KNIVES.butterfly).name : w.name;
     $('stats').innerHTML = `<div class="muted" style="margin-bottom:4px"><b style="color:var(--ink)">${esc(wname)}</b> · ${esc(w.cls)} · магазин ${w.mag}</div>` +
@@ -153,9 +153,9 @@ export function initUI(app) {
     else $('slots').innerHTML = (current === 'pistol' ? `<div class="slot"><div class="slot-name">Модель</div><div class="chips">` +
       PISTOL_IDS.map(k => `<button data-pistol="${k}" class="${(cfg.model || 'deagle') === k ? 'on' : ''}">${esc(PISTOLS[k].name)}</button>`).join('') + '</div></div>' : '') +
       ['optic', 'muzzle', 'under', 'side'].map(s => {
-      const opts = w.slots[s];
+      const opts = w.slots[s]; if (opts.length < 2) return '';   // выбирать не из чего
       return `<div class="slot"><div class="slot-name">${SLOT_NAMES[s]}</div><div class="chips">` +
-        opts.map(o => `<button data-slot="${s}" data-v="${o}" class="${cfg[s] === o ? 'on' : ''}" ${opts.length === 1 ? 'disabled' : ''}>${esc(ATTACHMENTS[s][o].name)}</button>`).join('') + '</div></div>';
+        opts.map(o => `<button data-slot="${s}" data-v="${o}" class="${cfg[s] === o ? 'on' : ''}">${esc(ATTACHMENTS[s][o].name)}</button>`).join('') + '</div></div>';
     }).join('');
     if (!w.melee) $('slots').insertAdjacentHTML('beforeend', `<div class="slot"><div class="slot-name">Брелок</div><div class="charms">` +
       CHARMS.map(c => `<button data-charm="${c.id}" class="${(cfg.charm || 'none') === c.id ? 'on' : ''}" title="${esc(c.name)}"><i${c.id === 'none' ? '' : ` style="background-image:url(${charmArt(c.id)})"`}></i><span>${esc(c.name)}</span></button>`).join('') + '</div></div>');

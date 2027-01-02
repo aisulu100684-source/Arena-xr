@@ -36,7 +36,7 @@ export class Radar {
     if (this.plan) this.img.src = `assets/radar/${id}.webp?v=202701011718`;
     this.places = PLACES[id] || []; this.name.textContent = ''; this.place = '';
   }
-  // кто-то выстрелил: противника показать там, откуда стрелял (своих и так видно)
+  // кто-то выстрелил без глушителя: противника показать там, откуда стрелял (своих и так видно)
   shot(e) { const p = e.pos, now = performance.now() / 1000, s = this.seen.get(e); if (s && now - s.t < LIVE) { s.end = Math.max(s.end, now + SHOT); s.x = p.x; s.z = p.z; } else this.seen.set(e, { x: p.x, z: p.z, t: -9, end: now + SHOT }); }
   spot(e, now) { let s = this.seen.get(e); if (!s) this.seen.set(e, s = { end: 0 }); s.t = now; s.end = Math.max(s.end, now + KEEP); }
   // видит ли союзник этого врага: смотрит в его сторону и между ними ни стены, ни дыма
@@ -65,7 +65,7 @@ export class Radar {
     };
     this.north.style.transform = `rotate(${yaw.toFixed(4)}rad)`;
     const M = w.meta?.sites; for (const s of ['A', 'B']) { const e = this.site[s]; e.style.display = M ? '' : 'none'; if (M) at(e, M[s].c[0], M[s].c[1], R * 0.87); }
-    // враги: видны, пока на них смотришь ты или союзник (и ещё чуть-чуть), и когда стреляют
+    // враги: видны, пока на них смотришь ты или союзник (и ещё чуть-чуть), и когда стреляют без глушителя
     const now = performance.now() / 1000, L = c.ents();
     if ((this.seeT -= dt) <= 0) {
       this.seeT = SEE; const eye = c.eye(), t = this._t ||= eye.clone();
