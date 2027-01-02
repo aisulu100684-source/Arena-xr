@@ -1,4 +1,6 @@
 from gb import *
+import pats as q_p
+from pats import *
 G=Glove(); out=sys.argv[1]; only=sys.argv[2].split(',') if len(sys.argv)>2 else None
 dors=ss(-side,-.15,.1); fd=np.abs(fs)   # тыл
 fing=(k>=1)&(k<=4)
@@ -39,10 +41,32 @@ th=(k==5); dt=(1.15-tt)*30; c=cov(dt)*th*ss(-np.abs(tph)+1.95,-.1,.1); G.lay(c,'
 for a in (1.75,-1.75): G.seam((np.abs(fph)-1.75)*fr if a>0 else -(np.abs(fph)-1.75)*fr,fl,.55*fing*(np.sign(fph)==np.sign(a))*ss(ft,.1,.3),stitch=False)
 # ---- манжета: трикотажная кайма с кантом
 cu=-12.5; yc=y; c=cov(yc-cu); G.lay(c*(1-inp*0),'cuff',.5); G.H+=c*.22*np.abs(np.sin(np.pi*hs/1.7)); q=np.exp(-((yc-cu)/.9)**2); G.H+=.5*q; G.lay(ss(q,.4,.6),'pipe')
-s=lambda a,b,c,e,pipe,slot,mesh,mesh2,cuff,thr: dict(side=dict(c=a,r=.55,w=.35),palm=dict(c=e,r=.92),palm2=dict(c=c,r=.8),mesh=dict(c=mesh,r=.42,w=.5),mesh2=dict(c=mesh2,r=.3),gap=dict(c='#0c0d0e',r=.9),ins=dict(c=b,r=.6),pipe=dict(c=pipe,r=.5),slotb=dict(c='#0a0a0b',r=.8),slot=dict(c=slot,r=.35),tip=dict(c=a,r=.34,w=.3),cuff=dict(c=cuff,r=.85),thread=dict(c=thr,r=.7))
+def s(a,b,c,e,pipe,slot,mesh,mesh2,cuff,thr,tip=None,f=None,side=None,dk=.45,lt=1.35):   # f — рисунок на сетке, side — рисунок боковины
+    o=s0(a,b,c,e,pipe,slot,mesh,mesh2,cuff,thr)
+    if f: o['mesh']['c']=f; o['mesh2']['c']=times(f,lt); o['gap']['c']=times(f,dk)
+    if side: o['side']['c']=side
+    if tip: o['tip']['c']=tip
+    return o
+s0=lambda a,b,c,e,pipe,slot,mesh,mesh2,cuff,thr: dict(side=dict(c=a,r=.55,w=.35),palm=dict(c=e,r=.92),palm2=dict(c=c,r=.8),mesh=dict(c=mesh,r=.42,w=.5),mesh2=dict(c=mesh2,r=.3),gap=dict(c='#0c0d0e',r=.9),ins=dict(c=b,r=.6),pipe=dict(c=pipe,r=.5),slotb=dict(c='#0a0a0b',r=.8),slot=dict(c=slot,r=.35),tip=dict(c=a,r=.34,w=.3),cuff=dict(c=cuff,r=.85),thread=dict(c=thr,r=.7))
 SK=dict(miami=s('#d01f78','#e9e4dc','#22a9b0','#3a2733','#22c3c6','#5ff0ee','#4b4f55','#8a8f96','#e6e2da','#f3b6d6'),
  night=s('#1f2023','#55585e','#8d1620','#17181a','#c41f2b','#ff3b3b','#3c3f44','#72767d','#2a2b2f','#a8202a'),
- ocean=s('#1e3f80','#e8ecef','#27518f','#16233c','#e8ecef','#bfe3ff','#43536b','#8fa4c2','#dfe3e6','#c9d8ea'),
+ ocean=s('#1f4488','#e8ecef','#7f9cc0','#1a2c50','#e8ecef','#f4faff','#43536b','#8fa4c2','#dfe3e6','#c9d8ea',f=caustic('#14307c','#2b66bd','#9cd3f2'),side=caustic('#14307c','#2b66bd','#9cd3f2'),dk=.6),
+ maze=s('#2f9a3c','#cfc9c0','#a9a39a','#8fbf3a','#d9d3ca','#8fe0e6','#3a4a44','#5f7a70','#d9d3ca','#bfe8a8',f=maze('#26332f','#4f8f86','#8fd6cf'),side=maze('#1f6f2c','#45b84f','#7fdc77'),tip='#2f9a3c',dk=.6),
+ volt=s('#1b1d20','#b9bec4','#2f7f9f','#15171a','#c9ced3','#6cc4f0','#2a2e33','#8a929a','#d5d9dd','#a9b0b7',f=cells(('#1d2125','#2b3036','#3c434b','#59636d'),'#0b0c0e',4.2,2),dk=.5),
+ chest=s('#4a1f92','#1b1a20','#2b2833','#1f3a5c','#1b1a20','#cdb8ff','#2b2340','#6d5aa0','#1d1c22','#9a78e0',f=trigrid('#17122a','#5a43a0',4.6,.25),side=trigrid('#4a1f92','#8d5be0',4.6,.3),dk=.6),
+ frog=s('#5a2018','#7a1f1a','#8d8a78','#3a1a18','#8b2a22','#d8ffd0','#5a2018','#7a3a2a','#7a1f1a','#c9624a',f=spots('#5c241a','#5fc75a','#34170f'),side=spots('#5c241a','#5fc75a','#34170f'),tip='#3c1614',dk=.55),
+ signal=s('#1b1c1e','#e0a81c','#3a3c40','#17181a','#e0a81c','#ffffff','#24292e','#6a737c','#e0a81c','#8a8f96',f=trigrid('#14191d','#56626d',5.2,.22),side=trigrid('#14191d','#56626d',5.2,.22),tip='#191a1c',dk=.6),
+ ruby=s('#7c1820','#dcd3cc','#8a7358','#6e5a45','#dcd3cc','#fff1ec','#7c1820','#b03a40','#dcd3cc','#e0a8a4',f=snake('#8a1c26','#2c0a0d',3.4),side=snake('#8a1c26','#2c0a0d',3.4),tip='#6e141b',dk=.55),
+ shemagh=s('#1a1719','#2b282b','#7a1c26','#1c1b1d','#2f2c2f','#5a5558','#3a1519','#7a1c26','#1e1c1e','#5a2a30',f=hound('#9a1f2c','#151315'),side=hound('#9a1f2c','#151315'),tip='#161415',dk=.5,lt=1.15),
+ forest=s('#2a221b','#171614','#c07a2c','#1b1917','#1d1b19','#b9c4bc','#3a2a1c','#7a5a34','#1b1a18','#8a5a2a',f=leaves('#17120e',('#c56a16','#8d4512','#3c2a1a','#e09a34','#2a2018'),'#8f9d94',nl=1300),side=leaves('#17120e',('#c56a16','#8d4512','#3c2a1a','#e09a34','#2a2018'),'#8f9d94',nl=1300),tip='#1c1a18',dk=.5,lt=1.15),
+ midnight=s('#101012','#0c0c0e','#1a1718','#0e0e10','#161618','#26262a','#131315','#222226','#0d0d0f','#2a2a2e',f=wood(('#121214','#1d1a1a','#0a0a0b'),9.),side=wood(('#121214','#1a1718','#0a0a0b'),9.),tip='#0e0e10',dk=.5),
+ blaze=s('#17130f','#e8741a','#b3350f','#171310','#ffb02e','#fff0b0','#3a1a10','#8a3a14','#141110','#f08a24',f=flame('#150e0c',('#7a1009','#c2350b','#e67812','#f7b52e')),side=flame('#150e0c',('#7a1009','#c2350b','#e67812','#f7b52e')),tip='#15110f',dk=.5,lt=1.2),
+ cream=s('#d9ccb0','#6b4630','#a88a66','#cbbd9f','#6b4630','#fff6e0','#d9ccb0','#efe6d0','#6b4630','#8a6242',f=pin('#dccfb4','#6b4630',5.2,.35,'#a88a66'),side=pin('#dccfb4','#6b4630',5.2,.35,'#a88a66'),tip='#6b4630',dk=.6,lt=1.1),
+ frosty=s('#86b9d8','#eef5f9','#c3d9e6','#5f8fb4','#f4fafc','#ffffff','#7fb0d0','#d6eaf5','#eaf3f8','#e2f0f8',f=frost('#2f78b4','#86bfe0','#f2fafe'),side=frost('#2f78b4','#86bfe0','#f2fafe'),tip='#3a7fb6',dk=.65,lt=1.15),
+ occult=s('#1a1422','#3b2456','#4a2f6b','#15121b','#c9a04a','#f2d68a','#1a1422','#3b2456','#17121e','#c9a04a',f=runes('#17101f','#d2a84e','#8a5fc0'),side=runes('#17101f','#d2a84e','#8a5fc0'),tip='#17121e',dk=.6,lt=1.2),
+ racer=s('#b3161c','#f0efec','#22232a','#8a1217','#f0efec','#ffffff','#b3161c','#d8464a','#1b1c20','#f0d0d0',f=racer('#b3161c','#f0efec','#16171a'),tip='#1b1c20',dk=.6,lt=1.1),
+ ultra=s('#3b0f9c','#f02fc0','#7a1fc0','#1f0f4a','#ff4fd0','#ffe0ff','#3b0f9c','#8a3ff0','#1c0f3c','#ff7fe0',f=bolts(('#12074a','#2f0c94','#5a14c0','#9a1cc0','#d02a9a'),'#d78cff'),side=bolts(('#12074a','#2f0c94','#5a14c0','#9a1cc0','#d02a9a'),'#d78cff'),tip='#e02fb4',dk=.55,lt=1.25),
+ beads=s('#3b2a66','#cbbfe6','#6a58a0','#2a2244','#cbbfe6','#ffffff','#3b2a66','#8a78c8','#2a2244','#b8a6e6',f=beads(('#2f1c70','#5233a6','#7d5ccc','#d9ccf6','#5233a6','#1f1150'),'#1a1233'),tip='#33245c',dk=.4,lt=1.05),
  sahara=s('#b08a52','#d9c7a0','#7a5a34','#5b442a','#4c311a','#f0d89a','#6e6048','#a3906c','#4c311a','#e6d2a4'),
  toxic=s('#2c2f34','#8e959c','#7fb324','#1c1e21','#9ee22e','#c8ff4a','#454a50','#7b828a','#25282c','#a9d84f'))
 SK={a:b for a,b in SK.items() if not only or a in only}

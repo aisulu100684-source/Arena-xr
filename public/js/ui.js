@@ -127,6 +127,7 @@ export function initUI(app) {
 
   // ---------- арсенал ----------
   let current = app.state.arsenalWeapon || 'ak';
+  let gloveKind = null;   // открытый вид перчаток
   function renderArsenal() {
     const lo = app.getLoadout();
     $('weapon-tabs').innerHTML = WEAPON_ORDER.map(w => `<button data-w="${w}" class="${w === current ? 'on' : ''}">${esc(WEAPONS[w].cls)}${w === lo.primary ? ' ✓' : ''}</button>`).join('');
@@ -159,8 +160,10 @@ export function initUI(app) {
     if (!w.melee) $('slots').insertAdjacentHTML('beforeend', `<div class="slot"><div class="slot-name">Брелок</div><div class="charms">` +
       CHARMS.map(c => `<button data-charm="${c.id}" class="${(cfg.charm || 'none') === c.id ? 'on' : ''}" title="${esc(c.name)}"><i${c.id === 'none' ? '' : ` style="background-image:url(${charmArt(c.id)})"`}></i><span>${esc(c.name)}</span></button>`).join('') + '</div></div>');
     // перчатки — общие для всех оружий
-    $('slots').insertAdjacentHTML('beforeend', `<div class="slot"><div class="slot-name">Перчатки</div><div class="charms gloves">` +
-      GLOVES.map(g => `<button data-glove="${g.id}" class="${(lo.gloves || 'default') === g.id ? 'on' : ''}" title="${esc(g.name)}"><i style="background-image:url(${gloveArt(g.id)})"></i><span>${esc(g.name)}</span></button>`).join('') + '</div></div>');
+    const glove = GLOVES.find(g => g.id === lo.gloves) || GLOVES[0], kinds = [...new Set(GLOVES.map(g => g.g))], kind = gloveKind || glove.g;
+    $('slots').insertAdjacentHTML('beforeend', `<div class="slot"><div class="slot-name">Перчатки</div><div class="chips">` +
+      kinds.map(k => `<button data-glovekind="${k}" class="${k === kind ? 'on' : ''}">${esc(k)}</button>`).join('') + '</div><div class="charms gloves">' +
+      GLOVES.filter(g => g.g === kind).map(g => `<button data-glove="${g.id}" class="${g === glove ? 'on' : ''}" title="${esc(g.name)}"><i style="background-image:url(${gloveArt(g.id)})"></i><span>${esc(g.name)}</span></button>`).join('') + '</div></div>');
     const skinBtn = (s) => `<button class="skin ${s.art || s.only ? 'own' : ''} ${cfg.skin === s.id ? 'on' : ''}" data-skin="${s.id}" style="--r:${rarityOf(s.id, current).color}" title="${esc(rarityOf(s.id, current).name)}"><i style="background:${s.css}"></i><span>${esc(s.label || s.name)}</span></button>`;
     // сверху — авторские скины этого оружия, ниже общие
     const fit = skinsFor(current, w.melee ? cfg.model : w.model), own = fit.filter(s => s.art || s.only);
@@ -171,6 +174,7 @@ export function initUI(app) {
   $('stats').addEventListener('click', (e) => { if (!e.target.closest('#take-primary')) return; const lo = app.getLoadout(); lo.primary = current; app.setLoadout(lo); renderArsenal(); });
   $('slots').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.glovekind) { gloveKind = b.dataset.glovekind; renderArsenal(); return; }
     const lo = app.getLoadout();
     if (b.dataset.charm) { lo[current].charm = b.dataset.charm; app.showSide?.(); } else if (b.dataset.glove) lo.gloves = b.dataset.glove; else if (b.dataset.knife) lo.knife = setKnifeModel(lo.knife, b.dataset.knife); else if (b.dataset.pistol) lo.pistol = setPistolModel(lo.pistol, b.dataset.pistol); else lo[current][b.dataset.slot] = b.dataset.v;
     app.setLoadout(lo); renderArsenal();

@@ -113,7 +113,8 @@ def bake(G,out,rel,skins):
         v=1+.05*nb+.035*noise(4,6)+.03*np.clip(GR,-2,2)*(1-M); ao=np.exp(-.62*hole)*G.sh; Cw=C.mean(1,keepdims=True)*.35+C*.65; C=C*v[:,None]; C=mix(C,Cw*1.5+.02,wear[:,None])*ao[:,None]
         R=np.clip(R+.10*(1-ao)-.08*wear+.02*GR*.5,.06,.98); enc=np.where(M>.5,np.clip(R,.0,.8)*.5,.46+.54*R)   # <.43 — металл
         save(srgb(C),f'{out}/{nm}_c',86)
-        if first: finish(G,out,rel,enc); first=False
+        if first and not os.environ.get('NOREL'): finish(G,out,rel,enc)
+        first=False
     print(rel,list(skins),round(time.time()-t0,1),'с')
 
 # --- эмблема: маска → расстояние до края (мм)
